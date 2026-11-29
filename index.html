@@ -34,6 +34,8 @@
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
 body{background:var(--bg);color:var(--ink);font-family:Heebo,"Arial Hebrew",system-ui,sans-serif;font-size:18px;line-height:1.6;
   -webkit-font-smoothing:antialiased;overflow-x:hidden;padding-bottom:var(--dockH)}
+/* Keep footer links above the agent launcher after a conversation, including on mobile. */
+body.chat-on{padding-bottom:max(var(--dockH),calc(144px + env(safe-area-inset-bottom)))}
 img,video{display:block;max-width:100%}
 a{color:inherit;text-decoration:none}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
@@ -191,6 +193,7 @@ footer a{border-bottom:1px solid transparent}footer a:hover{color:var(--ink2);bo
   transform:translateY(110%);transition:transform .3s var(--ease);visibility:hidden}
 .dock.on{transform:none;visibility:visible}
 .chat-on .dock,.cb-on .dock{display:none}
+.cb-on elevenlabs-convai{visibility:hidden}
 .dock .btn{flex:1;min-height:50px;font-size:16.5px;padding:0 14px}
 .dock .btn--o{flex:0 0 auto}
 @media(min-width:900px){.dock{display:none}}
