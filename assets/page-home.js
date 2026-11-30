@@ -90,8 +90,8 @@ document.querySelectorAll('.q > button').forEach(function(b){
   function openSupportTool(){
     try{ F.openSupport('agent'); }catch(e){}
     return document.getElementById('support')
-      ? 'OPENED: the help form is on screen. Nothing was sent yet: the customer writes an email and a description and sends it. Do not say a request was opened or passed on.'
-      : 'NOT OPENED: the help form could not be shown. Tell the customer the link "עזרה בהזמנה" is at the bottom of the page.'; }
+      ? 'OPENED: the contact form is on screen. Ask the customer to leave their name and phone OR email and send it. No order or payment is required. Nothing is saved until they submit; do not claim a request was sent or promise a response time.'
+      : 'NOT OPENED: the contact form could not be shown. Tell the customer the link "השארת פרטים" is at the bottom of the page.'; }
   // A paid order whose brief is still open is never paid again by accident: the server decides it is paid.
   function payTool(){
     var st=F.order?F.orderStatus().catch(function(){return null;}):Promise.resolve(null);
@@ -162,6 +162,7 @@ document.querySelectorAll('.q > button').forEach(function(b){
   F.observeSections();
   var helpSource=new URLSearchParams(location.search).get('help');
   if(['terms','accessibility'].indexOf(helpSource)!==-1) F.openSupport(helpSource);
+  if(helpSource==='contact') F.openSupport('home','contact');
   document.querySelectorAll('video[data-video]').forEach(function(x){ F.observeVideo(x,x.getAttribute('data-video')); });
 })();
 

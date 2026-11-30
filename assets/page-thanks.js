@@ -93,7 +93,7 @@
   }
   function supportTool() {
     try { F.openSupport('agent'); } catch (e) {}
-    return document.getElementById('support') ? 'OPENED: the help form is on screen with this order attached. Nothing was sent yet: the customer writes and sends it. Do not say a request was opened or passed on.'
+    return document.getElementById('support') ? 'OPENED: the contact form is on screen with this order attached. The customer leaves a name and phone OR email and sends it. Nothing was sent yet. Do not claim a request was sent or promise a response time.'
       : 'NOT OPENED: the help form could not be shown. Tell the customer the link is at the bottom of the page, under "עזרה בהזמנה".';
   }
   var tools = {

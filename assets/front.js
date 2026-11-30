@@ -650,26 +650,36 @@
       '.sup__x{background:transparent;color:#F4EFE6;box-shadow:inset 0 0 0 1.5px rgba(244,239,230,.25)}.sup__m{margin-top:12px;font-size:15px}.sup__m.err{color:#ffb4a8}.sup__m.ok{color:#b9e6b0}';
     document.head.appendChild(st);
   }
-  F.openSupport = function (source) {
+  F.openSupport = function (source, kind) {
+    var contact = kind === 'contact' || source === 'agent';
     supStyle();
     if (supEl) { supEl.querySelector('#supX').click(); }
     var previousFocus = document.activeElement, previousOverflow = document.body.style.overflow;
     var d = supDraft(), ord = F.supportOrder;
+    if ((d.kind || 'support') !== (contact ? 'contact' : 'support')) d = { name: '', phone: '', email: '', message: '', client_ref: uuid() };
+    d.kind = contact ? 'contact' : 'support';
     supEl = document.createElement('div'); supEl.className = 'sup'; supEl.id = 'support';
+    supEl.setAttribute('data-clarity-mask', 'true');
     supEl.innerHTML = '<form class="sup__c" role="dialog" aria-modal="true" aria-labelledby="supH" novalidate>' +
-      '<h2 id="supH">עזרה בהזמנה</h2><p>כתבו מה קרה. התשובה תגיע לאימייל שתכתבו כאן.</p>' +
-      '<label for="supEmail">אימייל</label><input id="supEmail" type="email" autocomplete="email" dir="ltr" required>' +
-      '<label for="supMsg">מה קרה?</label><textarea id="supMsg" required maxlength="3000"></textarea>' +
+      (contact ? '<h2 id="supH">נחזור אליכם לגבי הפרסומת</h2><p>השאירו שם וטלפון או אימייל. הפנייה תועבר לצוות FRONT — בלי צורך בהזמנה או בתשלום.</p>' +
+        '<label for="supName">שם</label><input id="supName" autocomplete="name" required maxlength="100">' +
+        '<label for="supPhone">טלפון</label><input id="supPhone" type="tel" autocomplete="tel" inputmode="tel" dir="ltr" maxlength="30">'
+        : '<h2 id="supH">עזרה בהזמנה</h2><p>כתבו מה קרה. התשובה תגיע לאימייל שתכתבו כאן.</p>') +
+      '<label for="supEmail">אימייל' + (contact ? ' (לא חובה אם מילאתם טלפון)' : '') + '</label><input id="supEmail" type="email" autocomplete="email" dir="ltr" maxlength="160"' + (contact ? '' : ' required') + '>' +
+      '<label for="supMsg">' + (contact ? 'על מה תרצו לדבר? (לא חובה)' : 'מה קרה?') + '</label><textarea id="supMsg"' + (contact ? '' : ' required') + ' maxlength="3000"></textarea>' +
       (ord ? '<p id="supOrd" style="margin-top:10px">ההזמנה ' + esc(ord.order_id) + ' מצורפת לפנייה.</p>'
-           : '<label for="supRef">מספר הזמנה, אם יש</label><input id="supRef" dir="ltr" maxlength="40" placeholder="FR-XXXX-XXXX">') +
-      '<div class="sup__b"><button type="submit" class="sup__go" id="supSend">שליחה</button><button type="button" class="sup__x" id="supX">סגירה</button></div>' +
+           : contact ? '' : '<label for="supRef">מספר הזמנה, אם יש</label><input id="supRef" dir="ltr" maxlength="40" placeholder="FR-XXXX-XXXX">') +
+      (contact ? '<label style="display:flex;gap:8px;align-items:flex-start"><input id="supConsent" type="checkbox" style="width:20px;flex:0 0 20px;margin-top:2px">אפשר ליצור איתי קשר לגבי הפנייה הזאת.</label>' : '') +
+      '<div class="sup__b"><button type="submit" class="sup__go" id="supSend">' + (contact ? 'שליחת בקשה לחזרה' : 'שליחה') + '</button><button type="button" class="sup__x" id="supX">סגירה</button></div>' +
       '<p class="sup__m" id="supMsgOut" role="status" aria-live="polite"></p></form>';
     document.body.appendChild(supEl);
     document.body.style.overflow = 'hidden';
     var current = supEl;
     var $s = function (id) { return current.querySelector('#' + id); };
     $s('supEmail').value = d.email || ''; $s('supMsg').value = d.message || ''; if ($s('supRef')) $s('supRef').value = d.order_ref || '';
-    var save = function () { var x = supDraft(); x.email = $s('supEmail').value; x.message = $s('supMsg').value; if ($s('supRef')) x.order_ref = $s('supRef').value; wr(S, SUP, x); };
+    if (contact) { $s('supName').value = d.name || ''; $s('supPhone').value = d.phone || ''; }
+    var save = function () { d.email = $s('supEmail').value; d.message = $s('supMsg').value; if ($s('supRef')) d.order_ref = $s('supRef').value;
+      if (contact) { d.name = $s('supName').value; d.phone = $s('supPhone').value; } wr(S, SUP, d); };
     supEl.addEventListener('input', save);
     var close = function () { if (supEl === current) { current.remove(); supEl = null; document.body.style.overflow = previousOverflow;
       if (previousFocus && previousFocus.isConnected && previousFocus.focus) previousFocus.focus(); } };
@@ -689,19 +699,24 @@
     supEl.querySelector('form').addEventListener('submit', function (e) {
       e.preventDefault();
       if (supSending) return;                              // a double click sends once (and the server dedupes by client_ref)
-      save(); var x = supDraft();
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(String(x.email).trim())) { say('צריך אימייל תקין, כדי שתהיה כתובת לתשובה.', 'err'); $s('supEmail').focus(); return; }
-      if (String(x.message).trim().length < 5) { say('כתבו כמה מילים על מה שקרה.', 'err'); $s('supMsg').focus(); return; }
+      save(); var x = Object.assign({}, d), email = String(x.email).trim(), phone = String(x.phone || '').replace(/[\s().-]/g, '');
+      if (contact && String(x.name || '').trim().length < 2) { say('כתבו את השם שלכם.', 'err'); $s('supName').focus(); return; }
+      if (contact && !phone && !email) { say('צריך טלפון או אימייל כדי שנוכל לחזור אליכם.', 'err'); $s('supPhone').focus(); return; }
+      if (contact && phone && !/^\+?[0-9]{9,15}$/.test(phone)) { say('בדקו שמספר הטלפון מלא ותקין.', 'err'); $s('supPhone').focus(); return; }
+      if ((!contact || email) && !/^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(email)) { say('צריך אימייל תקין, כדי שתהיה כתובת לתשובה.', 'err'); $s('supEmail').focus(); return; }
+      if (contact && !$s('supConsent').checked) { say('סמנו שאפשר ליצור איתכם קשר לגבי הפנייה.', 'err'); $s('supConsent').focus(); return; }
+      if (!contact && String(x.message).trim().length < 5) { say('כתבו כמה מילים על מה שקרה.', 'err'); $s('supMsg').focus(); return; }
       supSending = true; btn.disabled = true; btn.textContent = 'שולחים…'; say('');
-      var body = { client_ref: x.client_ref, email: x.email, message: x.message, source: source || 'home' };
+      var body = { client_ref: x.client_ref, email: email, message: String(x.message).trim(), source: source || 'home', is_test: qs.get('utm_source') === 'qa' };
+      if (contact) Object.assign(body, { kind: 'contact', name: x.name, phone: phone, contact_consent: true });
       if (ord) { body.order_id = ord.order_id; body.token = ord.token; } else if (x.order_ref) body.order_ref = x.order_ref;
-      api('/api/support', body).then(function (r) {
+      api('/api/support', body, { timeout: 20000 }).then(function (r) {
         if (!r || !r.saved) throw new Error('not_saved');
         wr(S, SUP, null);                                  // saved on the server: only now the draft is cleared
         track('support_requested', { order_attached: !!r.order_attached, source: body.source });
-        $s('supEmail').disabled = true; $s('supMsg').disabled = true; if ($s('supRef')) $s('supRef').disabled = true;
-        btn.hidden = true; say('הפנייה התקבלה. מספר הפנייה: ' + r.ref + '.', 'ok');
-      }, function (err) {
+        current.querySelectorAll('input,textarea').forEach(function (el) { el.disabled = true; });
+        btn.hidden = true; say((contact ? 'הבקשה נשמרה ונחזור אליכם בפרטים שמסרתם. ' : 'הפנייה התקבלה. ') + 'מספר הפנייה: ' + r.ref + '.', 'ok');
+      }).catch(function (err) {
         var m = err && err.message;
         btn.disabled = false; btn.textContent = 'לנסות שוב';
         if (m === 'invalid_email') return say('צריך אימייל תקין, כדי שתהיה כתובת לתשובה.', 'err');
@@ -711,10 +726,12 @@
         say('הפנייה לא נשלחה. מה שכתבתם נשאר כאן; אפשר לנסות שוב.', 'err');
       }).then(function () { supSending = false; });
     });
-    setTimeout(function () { if (current.isConnected) ($s('supEmail').value ? $s('supMsg') : $s('supEmail')).focus(); }, 0);
+    setTimeout(function () { if (current.isConnected) (contact ? $s('supName') : $s('supEmail').value ? $s('supMsg') : $s('supEmail')).focus(); }, 0);
     return supEl;
   };
   document.addEventListener('click', function (e) {
+    var contact = e.target.closest && e.target.closest('[data-contact]');
+    if (contact) { e.preventDefault(); F.openSupport(contact.getAttribute('data-contact') || 'home', 'contact'); return; }
     var b = e.target.closest && e.target.closest('[data-support]'); if (!b) return;
     e.preventDefault(); F.openSupport(b.getAttribute('data-support') || 'home');
   });
