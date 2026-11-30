@@ -36,9 +36,16 @@ export const POST = handle(async (request) => {
     source: ['home', 'thanks', 'agent', 'checkout', 'terms', 'accessibility'].includes(b.source) ? b.source : null,
     name: contact ? name : null, phone: contact ? phone : null, kind: contact ? 'contact' : 'support', isTest: b.is_test === true });
   if (!saved) throw httpError(409, 'conflict');
+  // The persisted request decides eligibility, including on retries whose body may have changed.
+  const isLead = saved.request_kind === 'contact' && !saved.is_test;
+  if (isLead) {
+    try { await serverEvent('callback_captured', { eventId: 'callback_captured:' + saved.id, at: saved.created_at }); }
+    catch (e) { console.error('[callback measurement]', e.message); } // a saved callback must remain successful
+  }
   if (!saved.duplicate) {
     if (b.is_test !== true) await serverEvent('support_requested', { eventId: 'support_requested:' + saved.id, orderId, props: { verified_order: !!orderId, source: b.source || null, kind: contact ? 'contact' : 'support' } });
     try { await flushSupport({ id: saved.id }); } catch (e) { console.error('[support notify]', e.message); }
   }
-  return json({ ok: true, saved: true, ref: supportRef(saved.id), order_attached: !!orderId });
+  return json({ ok: true, saved: true, ref: supportRef(saved.id), order_attached: !!orderId,
+    ...(isLead ? { lead_event_id: 'callback:' + b.client_ref } : {}) });
 });

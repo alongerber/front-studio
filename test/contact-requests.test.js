@@ -1,6 +1,6 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { freshDb, sql, mock, call, uuid4, basic } from './helpers.js';
+import { freshDb, sql, mock, call, uuid4, basic, failNext } from './helpers.js';
 import { POST } from '../api/support.js';
 import { GET as summary } from '../api/admin/summary.js';
 import { POST as recover } from '../api/admin/recover.js';
@@ -63,4 +63,52 @@ test('QA callbacks are clearly marked in the owner mail and never counted as a c
   assert.equal((await sql('SELECT is_test FROM support_requests'))[0].is_test, true);
   assert.match(new URLSearchParams(messages()[0].body).get('message'), /לא פנייה מלקוח/);
   assert.equal((await sql("SELECT * FROM events WHERE event_name = 'support_requested'")).length, 0);
+});
+
+test('a saved callback is measured once, retries keep its event id, and no personal data enters the event', async () => {
+  const body = request();
+  const first = await send(body), repeat = await send(body);
+  assert.equal(first.data.lead_event_id, 'callback:' + body.client_ref);
+  assert.equal(repeat.data.lead_event_id, first.data.lead_event_id);
+  const events = await sql("SELECT * FROM events WHERE event_name = 'callback_captured'");
+  assert.equal(events.length, 1);
+  assert.equal(JSON.stringify(events).includes(body.name), false);
+  assert.equal(JSON.stringify(events).includes(body.phone), false);
+  const r = await call(summary, 'GET', '/api/admin/summary', { headers: basic() });
+  assert.equal(r.data.contacts.callbacks, 1);
+  assert.equal(r.data.contacts.open_callbacks, 1);
+});
+
+test('a retry cannot relabel a saved test or support request into a Meta lead', async () => {
+  const qa = request({ is_test: true });
+  assert.equal((await send(qa)).data.lead_event_id, undefined);
+  assert.equal((await send({ ...qa, is_test: false })).data.lead_event_id, undefined);
+  const support = { client_ref: uuid4(), email: 'visitor@example.test', message: 'בקשת עזרה לבדיקה' };
+  await send(support);
+  assert.equal((await send(request({ client_ref: support.client_ref }))).data.lead_event_id, undefined);
+  assert.equal((await sql("SELECT * FROM events WHERE event_name = 'callback_captured'")).length, 0);
+});
+
+test('dashboard callback counts honor period, environment and test flags, beyond the 50-row list', async () => {
+  await send(request());
+  await sql(`INSERT INTO support_requests (client_ref,environment,email,message,request_kind,is_test,created_at)
+    SELECT gen_random_uuid(), 'test', '', 'fixture', 'contact', false, now() FROM generate_series(1,60)`);
+  await sql(`INSERT INTO support_requests (client_ref,environment,email,message,request_kind,is_test,created_at)
+    VALUES (gen_random_uuid(),'test','','old','contact',false,now()-interval '10 days'),
+    (gen_random_uuid(),'production','','other environment','contact',false,now()),
+    (gen_random_uuid(),'test','','qa','contact',true,now()),
+    (gen_random_uuid(),'test','','help','support',false,now())`);
+  const r = await call(summary, 'GET', '/api/admin/summary?days=7', { headers: basic() });
+  assert.equal(r.data.support.length, 50);
+  assert.deepEqual(r.data.contacts, { callbacks: 61, open_callbacks: 61, support_requests: 1, test_requests: 1 });
+});
+
+test('a measurement error does not lose the saved callback, and retry repairs the event', async () => {
+  // Fail the callback's event insert, after rate limiting and durable request save.
+  failNext(/INSERT INTO events/);
+  const body = request();
+  assert.equal((await send(body)).status, 200);
+  assert.equal((await sql('SELECT * FROM support_requests')).length, 1);
+  assert.equal((await send(body)).status, 200);
+  assert.equal((await sql("SELECT * FROM events WHERE event_name = 'callback_captured'")).length, 1);
 });

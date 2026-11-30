@@ -109,6 +109,8 @@ td.act{font-weight:600}
   </div>
 
   <div id="p-measure" role="tabpanel" aria-labelledby="t-measure" hidden>
+  <div class="tiles" id="contactCounts"></div>
+  <p class="muted" style="margin-bottom:14px">בקשות חזרה שנשמרו בטופס בטווח שנבחר, ללא בדיקות מסומנות. פתיחת צ׳אט אינה פנייה; בקשת חזרה אינה עדיין לקוח מתאים או מכירה. הספירה כוללת גם מי שסירב למדידת פרסום.</p>
   <div class="grid">
     <section class="card wide"><h2>טעינות האתר לפי קמפיין — גם בלי אישור עוגיות</h2><div style="overflow-x:auto"><table id="campaignLoads"></table></div><p class="muted">ספירת טעינות מצטברת בלבד, ללא זיהוי מבקרים. רענון נספר שוב; קישור מועתק שומר את תג הקמפיין. ״חלון פעיל״ נשלח כאשר קוד האתר מוכן והלשונית גלויה. בקשות שנחסמו אינן נספרות. הנתונים מתחילים מהתקנת המדידה החדשה ולא משחזרים כניסות קודמות. פירוט התנהגות וזמן שהייה עדיין מותנה בהסכמה.</p></section>
     <section class="card wide"><h2>טעינה ותקינות — ספירה מצטברת</h2><table id="diagnostics"></table><p class="muted">אותות מאז התקנת המדידה, לא אנשים ייחודיים ולא משפך אישי. בדיקות מסומנות מוצגות בנפרד. טעינה שנחסמה לפני שליחת האות אינה נמדדת.</p></section>
@@ -249,6 +251,8 @@ function load(){
   return api('/api/admin/summary?days='+$('days').value).then(function(d){
     $('login').hidden=true; $('app').hidden=false; $('env').textContent='· '+(d.environment==='production'?'לקוחות אמיתיים':'סביבת בדיקה ('+d.environment+')');
     LAST=d; renderOps(d); account(); renderSupport(d.support||[]);
+    var cc=d.contacts||{};
+    $('contactCounts').innerHTML=[['בקשות חזרה',cc.callbacks],['בקשות שטרם טופלו',cc.open_callbacks],['פניות תמיכה',cc.support_requests],['בדיקות — בנפרד',cc.test_requests]].map(function(p){return '<div class="tile"><b>'+esc(p[1]==null?'—':p[1])+'</b><span>'+p[0]+'</span></div>';}).join('');
     var DN={page_shell:'HTML נטען',app_ready:'קוד האתר מוכן',page_visible:'הדף בחלון פעיל',agent_requested:'בקשת פתיחת צ׳אט',agent_ui_ready:'הצ׳אט מוכן לכתיבה',agent_load_failed:'כשל טעינת צ׳אט',agent_config_failed:'כשל הגדרת צ׳אט',agent_render_timeout:'הצ׳אט לא הוצג בזמן'};
     var CN={front_perfume_20261129:'אתר — קמפיין קודם',front_perfume_website_20261130:'אתר — ניסוי מול וואטסאפ',other:'ללא תג קמפיין מוכר',not_classified:'גרסה ישנה — ללא סיווג'};
     $('campaignLoads').innerHTML='<tr><th>מקור לפי תג</th><th>דפדפן</th><th>סוג</th><th>HTML נטען</th><th>קוד מוכן</th><th>חלון פעיל</th><th>פתיחת צ׳אט</th><th>צ׳אט מוכן</th></tr>'+(d.campaign_loads||[]).map(function(r){return '<tr><td>'+esc(CN[r.campaign]||r.campaign)+'</td><td>'+esc(r.browser_context)+'</td><td>'+esc(r.is_test?'בדיקה':'לא סומן כבדיקה')+'</td><td>'+esc(r.html_loaded)+'</td><td>'+esc(r.app_ready)+'</td><td>'+esc(r.page_visible)+'</td><td>'+esc(r.agent_requested)+'</td><td>'+esc(r.agent_ready)+'</td></tr>';}).join('');

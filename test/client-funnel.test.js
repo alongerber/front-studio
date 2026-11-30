@@ -5,6 +5,20 @@ import vm from 'node:vm';
 const source=readFileSync(new URL('../assets/front.js',import.meta.url),'utf8');
 const tick=()=>new Promise(resolve=>setImmediate(resolve));
 
+test('Meta Lead requires a saved callback and ads consent; QA, failed saves and repeated responses are excluded',()=>{
+  const calls=[];
+  const ctx=vm.createContext({allowed:false, window:{fbq(){}}, F:{pixel:(...args)=>calls.push(args)}, AD:()=>ctx.allowed});
+  vm.runInContext(source.slice(source.indexOf('  var measuredCallbacks ='),source.indexOf('  /* ── consent banner')),ctx);
+  const saved={saved:true,lead_event_id:'callback:test'};
+  ctx.measureCallback(saved,false); assert.equal(calls.length,0);
+  ctx.allowed=true;
+  ctx.measureCallback(saved,true);
+  ctx.measureCallback({saved:false,lead_event_id:'callback:test'},false);
+  ctx.measureCallback({saved:true},false); assert.equal(calls.length,0);
+  ctx.measureCallback(saved,false);ctx.measureCallback(saved,false);
+  assert.equal(calls.length,1);assert.equal(calls[0][0],'Lead');assert.equal(calls[0][2],'callback:test');
+});
+
 test('analytics retries original event ids and drops a failed in-flight batch after revocation',async()=>{
   let failed=true; const bodies=[],timers=[];
   const ctx=vm.createContext({F:{ids:()=>({}),order:null,consentForServer:()=>({analytics:'granted'})},CFG:{version:'test'},location:{pathname:'/'},
