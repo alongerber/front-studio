@@ -1,6 +1,8 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { freshDb, call, uuid4 } from './helpers.js';
+import { freshDb, call, uuid4, failNext } from './helpers.js';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import { q } from '../lib/db.js';
 import { POST as diagnostic } from '../api/diagnostics.js';
 import { POST as track } from '../api/track.js';
@@ -19,10 +21,47 @@ test('operational counts aggregate without visitor records, cookies or arbitrary
   assert.equal(rows.length,1); assert.equal(Number(rows[0].total),2);
   assert.deepEqual(Object.keys(rows[0]).sort(),['browser_context','environment','event_name','hour','is_test','total']);
   assert.equal((await q('SELECT * FROM sessions')).length,0);
-  for (const extra of [{anonymous_id:uuid4()},{url:'https://private.test/?email=test@example.test'},{event:'arbitrary'}]) {
+  for (const extra of [{anonymous_id:uuid4()},{url:'https://private.test/?email=test@example.test'},{event:'arbitrary'},{campaign:'personal@example.test'}]) {
     assert.equal((await call(diagnostic,'POST','/api/diagnostics',{body:{...body,...extra},headers})).status,400);
   }
   assert.equal((await call(diagnostic,'POST','/api/diagnostics',{body,headers:{origin:'https://other.test'}})).status,403);
+});
+test('campaign load totals are independent of consent, separated from QA, and atomic with overall totals', async () => {
+  const campaign='front_perfume_website_20261130';
+  for (const qa of [false,true]) for (const event of ['page_shell','app_ready','page_visible']) {
+    assert.equal((await call(diagnostic,'POST','/api/diagnostics',{headers,body:{event,context:'mobile',qa,campaign}})).status,200);
+  }
+  const report=await summary(1);
+  assert.equal(report.consenting_sessions,0);
+  assert.equal(report.campaign_loads.length,2);
+  for (const row of report.campaign_loads) {
+    assert.equal(row.campaign,campaign); assert.equal(row.html_loaded,1);
+    assert.equal(row.app_ready,1); assert.equal(row.page_visible,1);
+  }
+  failNext(/INSERT INTO diagnostic_campaign_counts/);
+  assert.equal((await call(diagnostic,'POST','/api/diagnostics',{headers,body:{event:'page_shell',context:'mobile',qa:false,campaign}})).status,500);
+  const totals=await q("SELECT total FROM diagnostic_counts WHERE event_name='page_shell' AND NOT is_test");
+  assert.equal(Number(totals[0].total),1);
+});
+test('browser sends only allowlisted campaign labels and counts a visible ready page once', () => {
+  const source=readFileSync(new URL('../assets/diagnostics.js',import.meta.url),'utf8');
+  for (const tag of ['front_perfume_website_20261130','private@example.test']) {
+    const requests=[], listeners={};
+    const document={readyState:'complete',visibilityState:'hidden',addEventListener:(name,fn)=>{listeners[name]=fn;}};
+    const window={};
+    runInNewContext(source,{window,document,URLSearchParams,location:{search:'?utm_source=qa&utm_campaign='+encodeURIComponent(tag)+'&fbclid=private-click-id'},navigator:{userAgent:'iPhone FBAV/400'},requestAnimationFrame:fn=>fn(),fetch:(url,opts)=>{requests.push(JSON.parse(opts.body));return Promise.resolve();}});
+    window.FRONT.diagnostic('app_ready');
+    assert.equal(requests.length,2);
+    document.visibilityState='visible';listeners.visibilitychange();listeners.visibilitychange();
+    window.FRONT.diagnostic('app_ready');
+    assert.equal(requests.length,3);
+    assert.equal(requests[2].event,'page_visible');
+    for (const request of requests) {
+      assert.deepEqual(Object.keys(request).sort(),['campaign','context','event','qa']);
+      assert.equal(request.campaign,tag.startsWith('front_')?tag:'other');
+      assert.equal(request.qa,true);
+    }
+  }
 });
 test('report excludes marked QA, retains unknown visits, and exposes readiness independently from opening', async () => {
   for (const source of ['qa','meta']) {
