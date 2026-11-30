@@ -102,12 +102,13 @@
 
   /* ── consent banner (wording is a placeholder until the privacy policy text is decided) ── */
   var banner = null;
-  function showBanner(withChoices) {
+  function showBanner(withChoices, inline) {
     if (banner) banner.remove();
-    banner = document.createElement('div'); banner.className = 'cb'; banner.setAttribute('role', 'dialog'); banner.setAttribute('aria-label', 'הגדרות פרטיות');
+    var slot = inline && document.querySelector('[data-consent-slot]');
+    banner = document.createElement('div'); banner.className = slot ? 'cb cb--inline' : 'cb'; banner.setAttribute('role', slot ? 'region' : 'dialog'); banner.setAttribute('aria-label', 'הגדרות פרטיות');
     banner.setAttribute('data-clarity-mask', 'true');
     banner.innerHTML =
-      '<p class="cb__t">האתר משתמש בכלי מדידה לשיפור ולפרסום. אפשר לבחור.</p>' +
+      '<p class="cb__t">מדידת שימוש ופרסום מופעלת רק באישורכם. אפשר להמשיך גם בלי לאשר.</p>' +
       '<div class="cb__o"' + (withChoices ? '' : ' hidden') + '>' +
       '<label><input type="checkbox" id="cbA"' + (A() ? ' checked' : '') + '> מדידת שימוש באתר (כדי לשפר אותו)</label>' +
       '<label><input type="checkbox" id="cbD"' + (AD() ? ' checked' : '') + '> מדידת פרסום (Meta)</label></div>' +
@@ -115,11 +116,11 @@
       (withChoices ? '<button type="button" class="cb__p" id="cbSave">שמירה</button>' :
         '<button type="button" class="cb__p" id="cbAll">לאשר הכול</button><button type="button" id="cbNone">רק מה שהכרחי</button><button type="button" id="cbMore">לבחור</button>') +
       '</div>';
-    document.body.appendChild(banner);
+    (slot || document.body).appendChild(banner);
     var $ = function (id) { return banner.querySelector('#' + id); };
     if ($('cbAll')) $('cbAll').onclick = function () { setConsent(true, true); };
     if ($('cbNone')) $('cbNone').onclick = function () { setConsent(false, false); };
-    if ($('cbMore')) $('cbMore').onclick = function () { showBanner(true); };
+    if ($('cbMore')) $('cbMore').onclick = function () { showBanner(true, inline); };
     if ($('cbSave')) $('cbSave').onclick = function () { setConsent($('cbA').checked, $('cbD').checked); };
   }
   function hideBanner() { if (banner) { banner.remove(); banner = null; } }
@@ -356,7 +357,7 @@
       if (!w.isConnected || w !== widget) return;
       var sr = w.shadowRoot;
       var input = sr && sr.querySelector('textarea:not([disabled]),input[type="text"]:not([disabled]),[contenteditable="true"]');
-      if (input && input.getClientRects().length) {
+      if (input && input.getClientRects().length && getComputedStyle(w).visibility === 'visible' && getComputedStyle(input).visibility === 'visible') {
         track('agent_ui_ready', { load_ms: Date.now() - started }); diagnostic('agent_ui_ready'); F.bar(null); return;
       }
       if (Date.now() - started >= 12000) {
@@ -752,7 +753,7 @@
   // The server decides which pixel this environment may load (none in preview unless a separate test pixel is set).
   F.config().then(function (c) { CFG.pixel = (c && c.pixel_id) || ''; applyConsent(); }, function () {});
   if (consent.analytics === 'unset' || consent.ads === 'unset') {
-    if (document.body) showBanner(false); else document.addEventListener('DOMContentLoaded', function () { showBanner(false); });
+    if (document.body) showBanner(false, true); else document.addEventListener('DOMContentLoaded', function () { showBanner(false, true); });
   }
   document.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-consent-open]'); if (b) { e.preventDefault(); F.openConsent(); } });
   var landing = { };

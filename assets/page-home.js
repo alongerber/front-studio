@@ -8,11 +8,11 @@ var io=new IntersectionObserver(function(es){es.forEach(function(e){
 document.querySelectorAll('.rv').forEach(function(e){ if(RM) e.classList.add('in'); else io.observe(e); });
 
 /* top bar + mobile dock. The dock shows only once the hero buttons are off screen and the offer is not in view,
-   never over the consent banner or the agent, and the page gets bottom padding so it covers nothing. */
+   never over a floating privacy dialog or the agent. The initial inline notice does not block the dock. */
 var top=document.getElementById('top'),dock=document.getElementById('dock'),offer=document.getElementById('offer'),heroCta=document.getElementById('heroCta');
 var heroVisible=true, offerVisible=false;
 function paintDock(){
-  var cb=!!document.querySelector('.cb'); document.body.classList.toggle('cb-on',cb);
+  var cb=!!document.querySelector('.cb:not(.cb--inline)'); document.body.classList.toggle('cb-on',cb);
   var on=!heroVisible&&!offerVisible&&!cb&&!document.body.classList.contains('chat-on');
   dock.classList.toggle('on',on);
   document.documentElement.style.setProperty('--dockH',on&&innerWidth<900?dock.offsetHeight+'px':'0px');
