@@ -46,9 +46,9 @@ test('widget deadline rejects rather than leaving a permanent loading state',asy
 });
 test('anonymous browser signals omit credentials, referrer, identifiers and duplicate stages',async()=>{
   const calls=[]; const ctx=vm.createContext({window:{},location:{search:'?utm_source=qa&fbclid=private-click-id'},URLSearchParams,
-    navigator:{userAgent:'Android FBAV/400'},document:{readyState:'complete'},fetch:async(url,init)=>{calls.push({url,...init});}});
+    navigator:{userAgent:'Android FBAV/400'},document:{readyState:'complete',visibilityState:'hidden',addEventListener(){}},fetch:async(url,init)=>{calls.push({url,...init});}});
   vm.runInContext(readFileSync(new URL('../assets/diagnostics.js',import.meta.url),'utf8'),ctx);
   ctx.window.FRONT.diagnostic('page_shell');ctx.window.FRONT.diagnostic('app_ready');await tick();
   assert.equal(calls.length,2);assert.equal(calls[0].credentials,'omit');assert.equal(calls[0].referrerPolicy,'no-referrer');
-  assert.deepEqual(JSON.parse(calls[0].body),{event:'page_shell',context:'facebook',qa:true});
+  assert.deepEqual(JSON.parse(calls[0].body),{event:'page_shell',context:'facebook',qa:true,campaign:'other'});
 });
