@@ -1,0 +1,21 @@
+// Operational totals only. No cookies, IP hashes, raw user agents, URLs, identifiers or content are stored.
+import { q } from '../lib/db.js';
+import { cfg } from '../lib/config.js';
+import { json, handle, readJson } from '../lib/util.js';
+import { rateLimit } from '../lib/store.js';
+
+export const DIAGNOSTIC_EVENTS = new Set(['page_shell', 'app_ready', 'agent_requested', 'agent_ui_ready', 'agent_load_failed', 'agent_config_failed', 'agent_render_timeout']);
+const CONTEXTS = new Set(['facebook', 'instagram', 'mobile', 'desktop']);
+export const POST = handle(async request => {
+  const origin = request.headers.get('origin');
+  if (!origin || origin !== new URL(request.url).origin || request.headers.get('sec-fetch-site') === 'cross-site') return json({ ok: false }, 403);
+  const b = await readJson(request, 512);
+  if (!b || Object.keys(b).some(k => !['event', 'context', 'qa'].includes(k)) || !DIAGNOSTIC_EVENTS.has(b.event) || !CONTEXTS.has(b.context) || typeof b.qa !== 'boolean') return json({ ok: false }, 400);
+  // A fixed global bucket avoids introducing a visitor identifier for abuse protection.
+  await rateLimit('diagnostics:' + cfg.environment, 3000);
+  await q(`INSERT INTO diagnostic_counts (environment,hour,event_name,browser_context,is_test,total)
+           VALUES ($1,date_trunc('hour',now()),$2,$3,$4,1)
+           ON CONFLICT (environment,hour,event_name,browser_context,is_test)
+           DO UPDATE SET total=diagnostic_counts.total+1`, [cfg.environment,b.event,b.context,b.qa]);
+  return json({ ok: true });
+});

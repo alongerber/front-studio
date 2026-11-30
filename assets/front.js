@@ -1,6 +1,6 @@
 /* FRONT v5 · shared client: consent, ids, tracking, orders, checkout, Meital.
    Rules (see docs/ANALYTICS_CONTRACT.md):
-   - Nothing is measured before a consent choice. Analytics and ads are separate choices.
+   - Identified analytics require consent. Anonymous operational counters are separate (see contract).
    - The browser never sends Purchase and never decides an order id or a payment status.
    - Every failure here is swallowed: measurement must never break the page or the purchase. */
 (function () {
@@ -42,11 +42,11 @@
   var AD = function () { return consent.ads === 'granted'; };
 
   function setConsent(analytics, ads) {
-    var wasA = A(), wasAD = AD();
+    var wasA = A(), wasAD = AD(); consentEpoch++;
     consent = { analytics: analytics ? 'granted' : 'denied', ads: ads ? 'granted' : 'denied', ts: Date.now() };
     wr(L, CK, consent);
     syncConsent();                                     // an existing order follows the latest choice (before any reload)
-    if (!A()) { buffer.length = 0; queue.length = 0; setCookie('front_aid', '', 0); wr(L, 'front_ft', null); wr(L, 'front_sess', null); }
+    if (!A()) { buffer.length = 0; queue.length = 0; setCookie('front_aid', '', 0); wr(L, 'front_ft', null); wr(L, 'front_sess', null); clearTimeout(flushT); flushT = 0; retryAttempt = 0; }
     if ((wasA && !A()) || (wasAD && !AD())) {        // tools that already loaded cannot be unloaded: revoke and reload
       try { if (window.fbq && !AD()) fbq('consent', 'revoke'); } catch (e) {}
       location.reload(); return;
@@ -159,7 +159,7 @@
   F.agentLink = LINK;
 
   /* ── events ── */
-  var queue = [], buffer = [], flushT = 0;
+  var queue = [], buffer = [], flushT = 0, flushing = false, retryAttempt = 0, consentEpoch = 0;
   // Sent at once: these often happen right before the page is left (PayPal, WhatsApp).
   var URGENT = { checkout_clicked: 1, payment_cancelled: 1, whatsapp_click: 1, agent_start_requested: 1, consent_updated: 1 };
   function track(name, props, opts) {
@@ -172,15 +172,29 @@
   F.track = track;
   function flushSoon() { if (!flushT) flushT = setTimeout(function () { flushT = 0; flush(false); }, 4000); }
   function flush(beacon) {
-    if (!queue.length || !A()) return;
-    var ids = F.ids(), t = touches(), o = F.order;
+    if (!queue.length || !A() || flushing) return;
+    var ids = F.ids(), t = touches(), o = F.order, batch = queue.splice(0, 50), epoch = consentEpoch;
     var body = JSON.stringify({ consent: F.consentForServer(), anonymous_id: ids.anonymous_id, session_id: ids.session_id, first_touch: t.first, last_touch: t.last,
-      order_id: o && o.order_id || null, order_token: o && o.token || null, site_version: CFG.version, events: queue.splice(0, 50) });
+      order_id: o && o.order_id || null, order_token: o && o.token || null, site_version: CFG.version, events: batch });
+    function failed() {
+      if (!A() || epoch !== consentEpoch) return;
+      // Original ids are retained: a response lost after a successful write cannot duplicate events.
+      queue = batch.concat(queue).slice(0, 250);
+      retryAttempt = Math.min(retryAttempt + 1, 5);
+      clearTimeout(flushT);
+      flushT = setTimeout(function () { flushT = 0; flush(false); }, Math.min(30000, 1000 * Math.pow(2, retryAttempt)));
+    }
     try {
-      if (beacon && navigator.sendBeacon && navigator.sendBeacon('/api/track', new Blob([body], { type: 'text/plain' }))) return;
-      fetch('/api/track', { method: 'POST', body: body, headers: { 'content-type': 'text/plain' }, keepalive: true }).catch(function () {});
-    } catch (e) {}
-    if (queue.length) flushSoon();
+      if (beacon && navigator.sendBeacon && navigator.sendBeacon('/api/track', new Blob([body], { type: 'text/plain' }))) {
+        if (queue.length) flushSoon(); return;
+      }
+      flushing = true;
+      fetch('/api/track', { method: 'POST', body: body, headers: { 'content-type': 'text/plain' }, keepalive: true })
+        .then(function (r) {
+          if (r.status === 429 || r.status >= 500) throw new Error('temporary_tracking_failure');
+          retryAttempt = 0;
+        }).catch(failed).then(function () { flushing = false; if (queue.length && A()) flushSoon(); });
+    } catch (e) { flushing = false; failed(); }
   }
   F.flush = flush;
   var errCount = 0;
@@ -214,12 +228,16 @@
     if (body) { init.body = JSON.stringify(body); init.headers['content-type'] = 'application/json'; }
     if (opts.token) init.headers['x-order-token'] = opts.token;
     init.headers['x-front-proto'] = String(F.PROTO);       // the API refuses notes from a page older than this release
+    var controller = opts.timeout && window.AbortController ? new AbortController() : null;
+    var timeout = controller ? setTimeout(function () { controller.abort(); }, opts.timeout) : null;
+    if (controller) init.signal = controller.signal;
     return fetch(path, init).then(function (r) {
+      if (timeout) clearTimeout(timeout);
       return r.json().catch(function () { return {}; }).then(function (j) {
         if (!r.ok) { var e = new Error(j.error || ('http_' + r.status)); e.status = r.status; throw e; }
         return j;
       });
-    });
+    }, function (err) { if (timeout) clearTimeout(timeout); throw err; });
   }
   F.api = api;
 
@@ -297,14 +315,48 @@
 
   /* ── Meital (ElevenLabs widget). Only `elevenlabs-convai:call` is exposed by the widget:
         we record it as agent_start_requested, never as "connected". ── */
-  var widget = null, widgetLoaded = false, callStarted = false;
+  var widget = null, widgetLoad = null, widgetOpening = null, callStarted = false;
   // The link key is attached to an order only once a call was requested, so "waiting for call data" means a real call.
   var linkOrder = true;                                   // false: this conversation must not be tied to the stored (finished) order
   function attachLink() { if (F.order && linkOrder) api('/api/agent-link', { order_id: F.order.order_id, token: F.order.token, agent_link: LINK }).catch(function () {}); }
   F.loadAgent = function () {
-    if (widgetLoaded) return; widgetLoaded = true;
-    var t = document.createElement('script'); t.src = 'https://unpkg.com/@elevenlabs/convai-widget-embed@0.19.0'; t.async = true; document.head.appendChild(t);
+    if (window.customElements && customElements.get('elevenlabs-convai')) return Promise.resolve();
+    if (widgetLoad) return widgetLoad;
+    widgetLoad = new Promise(function (resolve, reject) {
+      var t = document.createElement('script'), settled = false;
+      var timer = setTimeout(function () { finish(new Error('script_timeout')); }, 12000);
+      function finish(err) {
+        if (settled) return; settled = true; clearTimeout(timer); t.onerror = null; t.onload = null;
+        if (err) { t.remove(); reject(err); } else resolve();
+      }
+      t.src = 'https://unpkg.com/@elevenlabs/convai-widget-embed@0.19.0'; t.async = true;
+      t.onerror = function () { finish(new Error('script_load_failed')); };
+      t.onload = function () {
+        if (!window.customElements) return finish(new Error('custom_elements_unavailable'));
+        customElements.whenDefined('elevenlabs-convai').then(function () { finish(); }, finish);
+      };
+      document.head.appendChild(t);
+    }).catch(function (err) { widgetLoad = null; throw err; });
+    return widgetLoad;
   };
+  function diagnostic(name) { try { if (F.diagnostic) F.diagnostic(name); } catch (e) {} }
+  function watchWidget(w, retry) {
+    var started = Date.now();
+    function check() {
+      if (!w.isConnected || w !== widget) return;
+      var sr = w.shadowRoot;
+      var input = sr && sr.querySelector('textarea:not([disabled]),input[type="text"]:not([disabled]),[contenteditable="true"]');
+      if (input && input.getClientRects().length) {
+        track('agent_ui_ready', { load_ms: Date.now() - started }); diagnostic('agent_ui_ready'); F.bar(null); return;
+      }
+      if (Date.now() - started >= 12000) {
+        track('agent_render_timeout', {}); diagnostic('agent_render_timeout');
+        F.bar('הצ׳אט מתעכב בטעינה. אפשר לנסות שוב או לפנות דרך טופס העזרה בתחתית האתר.', 'לנסות שוב', retry); return;
+      }
+      setTimeout(check, 200);
+    }
+    check();
+  }
   function expand(w) {
     var sr = w.shadowRoot; if (!sr) return false;
     var b = sr.querySelector('button[aria-label="פתיחה"],button[aria-label="Expand widget"],button[aria-expanded="false"]');
@@ -333,7 +385,7 @@
   // Before a conversation starts: the page must have every tool the agent may call. An old tab (code from before a
   // release) is stopped here and offered a refresh; the order and the chat link survive a reload (local/session storage).
   F.agentReady = function (tools) {
-    return api('/api/config?fresh=' + Date.now()).then(function (c) {
+    return api('/api/config?fresh=' + Date.now(), null, { timeout: 10000 }).then(function (c) {
       CFG.agent = (c && c.agent_id) || '';                   // the server decides which agent this environment uses
       if (!CFG.agent) return agentUnavailable(c && c.agent_error || 'no_agent');
       var need = (c && c.agent_client_tools) || [], have = Object.keys(tools || {});
@@ -349,7 +401,7 @@
   // No agent for this environment (missing configuration): say so plainly and offer WhatsApp. Never a test agent.
   function agentUnavailable(reason) {
     report('agent_unavailable', new Error(reason));
-    track('agent_unavailable', { reason: String(reason).slice(0, 60) });
+    track('agent_unavailable', { reason: String(reason).slice(0, 60) }); diagnostic('agent_config_failed');
     F.bar('השיחה עם מיטל לא זמינה כרגע. אפשר להזמין ישירות, ולשאלה או לבעיה יש טופס עזרה.', 'עזרה בהזמנה', function () {
       F.bar(null); F.openSupport('agent');
     });
@@ -357,17 +409,30 @@
   }
   // vars: {phase, known_context, payment_status, opening_line}. Ids are added here.
   F.openAgent = function (vars, tools, where, opts) {
-    return F.agentReady(tools).then(function (ok) { return ok ? openWidget(vars, tools, where, opts) : null; });
+    if (widgetOpening) return widgetOpening;
+    diagnostic('agent_requested');
+    F.bar('טוענים את הצ׳אט…');
+    var retry = function () { if (widget) { widget.remove(); widget = null; } return F.openAgent(vars, tools, where, opts); };
+    widgetOpening = F.agentReady(tools).then(function (ok) {
+      if (!ok) return null;
+      return F.loadAgent().then(function () {
+        var w = openWidget(vars, tools, where, opts); watchWidget(w, retry); return w;
+      });
+    }).catch(function (err) {
+      track('agent_load_failed', { reason: String(err && err.message || 'unknown').slice(0, 60) }); diagnostic('agent_load_failed');
+      F.bar('הצ׳אט לא נטען. אפשר לנסות שוב או לפנות דרך טופס העזרה בתחתית האתר.', 'לנסות שוב', retry);
+      return null;
+    }).then(function (w) { widgetOpening = null; return w; });
+    return widgetOpening;
   };
   function openWidget(vars, tools, where, opts) {
-    F.loadAgent();
     linkOrder = !(opts && opts.noOrder);
     track('agent_opened', {}, { cta: where || null });
     if (widget && expand(widget)) return widget;
     if (widget) widget.remove();
     var ids = F.ids();
     var dv = Object.assign({}, vars, {
-      front_link: LINK, anonymous_id: ids.anonymous_id || '', session_id: ids.session_id || '', order_id: F.order && linkOrder ? F.order.order_id : '', site_version: CFG.version,
+      front_qa: qs.get('utm_source') === 'qa' ? 'true' : 'false', front_link: LINK, anonymous_id: ids.anonymous_id || '', session_id: ids.session_id || '', order_id: F.order && linkOrder ? F.order.order_id : '', site_version: CFG.version,
       // What the agent may offer. Until the server confirms production: PayPal sandbox only, never Bit.
       payment_methods: !F.checkoutOpen ? 'ההזמנה עוד לא פתוחה לתשלום. אל תפעילי open_payment; לשאלה או לבעיה הפעילי open_support (טופס עזרה).'
         : F.live ? 'פייפאל (גם בכרטיס אשראי בלי חשבון)' + (F.bitEnabled ? ' או ביט' : '')
@@ -667,4 +732,5 @@
   landing.has_fbclid = !!(touchNow && touchNow.fbclid);
   landing.viewport = innerWidth + 'x' + innerHeight;
   track('landing_view', landing);
+  diagnostic('app_ready');
 })();

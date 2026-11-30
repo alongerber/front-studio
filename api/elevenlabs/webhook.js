@@ -94,18 +94,18 @@ export async function processElevenEvent(evt) {
   const anonymousId = order && order.anonymous_id || (typeof vars.anonymous_id === 'string' ? clip(vars.anonymous_id, 64) : null);
 
   await q(`INSERT INTO conversations (conversation_id, agent_id, agent_version, environment, anonymous_id, session_id, order_id, status, started_at,
-             duration_secs, user_turns, agent_turns, first_user_at_secs, data_collection, summary, transcript, termination_reason, link_key)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::timestamptz,$10,$11,$12,$13,$14::jsonb,$15,$16::jsonb,$17,$18)
+             duration_secs, user_turns, agent_turns, first_user_at_secs, data_collection, summary, transcript, termination_reason, link_key, is_test)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::timestamptz,$10,$11,$12,$13,$14::jsonb,$15,$16::jsonb,$17,$18,$19)
            ON CONFLICT (conversation_id) DO UPDATE SET status = EXCLUDED.status, duration_secs = EXCLUDED.duration_secs,
              user_turns = EXCLUDED.user_turns, agent_turns = EXCLUDED.agent_turns, first_user_at_secs = EXCLUDED.first_user_at_secs,
              data_collection = EXCLUDED.data_collection, summary = EXCLUDED.summary, transcript = EXCLUDED.transcript,
-             termination_reason = EXCLUDED.termination_reason, order_id = COALESCE(conversations.order_id, EXCLUDED.order_id), received_at = now()`,
+             termination_reason = EXCLUDED.termination_reason, order_id = COALESCE(conversations.order_id, EXCLUDED.order_id), received_at = now(), is_test = conversations.is_test OR EXCLUDED.is_test`,
     [convId, clip(d.agent_id, 80), clip(d.version_id || d.branch_id, 80), cfg.environment, anonymousId, sessionId, order && order.order_id || null,
      clip(d.status || evt.type, 40), startedAt, Number.isFinite(md.call_duration_secs) ? Math.round(md.call_duration_secs) : null,
      userTurns.length, agentTurns.length, firstUser && Number.isFinite(firstUser.time_in_call_secs) ? firstUser.time_in_call_secs : null,
      JSON.stringify(analysis.data_collection_results || null), clip(analysis.transcript_summary, 4000),
      JSON.stringify(transcript.map(t => ({ role: t.role, message: clip(t.message, 2000), t: t.time_in_call_secs ?? null }))),
-     clip(md.termination_reason, 200), linkKey]);
+     clip(md.termination_reason, 200), linkKey, vars.front_qa === 'true']);
 
   const base = { conversationId: convId, orderId: order && order.order_id || null, sessionId, anonymousId, channel: 'elevenlabs', agentVersion: clip(d.version_id, 80), at: startedAt };
   if (failed) await serverEvent('agent_error', { ...base, eventId: `agent_error:${convId}`, props: { status: d.status || evt.type, reason: clip(md.termination_reason || (d.failure_reason), 200) } });
