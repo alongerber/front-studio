@@ -90,6 +90,16 @@
     try { fbq('track', name, params || {}, eventId ? { eventID: eventId } : undefined); } catch (e) {}
   };
 
+  // A callback is a Lead only after the server saved it. Opening the agent is never a Lead.
+  var measuredCallbacks = {};
+  function measureCallback(result, isTest) {
+    if (isTest || !result || !result.saved || !result.lead_event_id || !AD() || !window.fbq) return;
+    var id = result.lead_event_id;
+    if (measuredCallbacks[id]) return;
+    F.pixel('Lead', { content_name: 'callback_request', content_category: 'business_video' }, id);
+    measuredCallbacks[id] = true;
+  }
+
   /* ── consent banner (wording is a placeholder until the privacy policy text is decided) ── */
   var banner = null;
   function showBanner(withChoices) {
@@ -666,7 +676,7 @@
         '<label for="supPhone">טלפון</label><input id="supPhone" type="tel" autocomplete="tel" inputmode="tel" dir="ltr" maxlength="30">'
         : '<h2 id="supH">עזרה בהזמנה</h2><p>כתבו מה קרה. התשובה תגיע לאימייל שתכתבו כאן.</p>') +
       '<label for="supEmail">אימייל' + (contact ? ' (לא חובה אם מילאתם טלפון)' : '') + '</label><input id="supEmail" type="email" autocomplete="email" dir="ltr" maxlength="160"' + (contact ? '' : ' required') + '>' +
-      '<label for="supMsg">' + (contact ? 'על מה תרצו לדבר? (לא חובה)' : 'מה קרה?') + '</label><textarea id="supMsg"' + (contact ? '' : ' required') + ' maxlength="3000"></textarea>' +
+      '<label for="supMsg">' + (contact ? 'איזה עסק יש לכם ומה תרצו לפרסם? (לא חובה)' : 'מה קרה?') + '</label><textarea id="supMsg"' + (contact ? '' : ' required') + ' maxlength="3000"></textarea>' +
       (ord ? '<p id="supOrd" style="margin-top:10px">ההזמנה ' + esc(ord.order_id) + ' מצורפת לפנייה.</p>'
            : contact ? '' : '<label for="supRef">מספר הזמנה, אם יש</label><input id="supRef" dir="ltr" maxlength="40" placeholder="FR-XXXX-XXXX">') +
       (contact ? '<label style="display:flex;gap:8px;align-items:flex-start"><input id="supConsent" type="checkbox" style="width:20px;flex:0 0 20px;margin-top:2px">אפשר ליצור איתי קשר לגבי הפנייה הזאת.</label>' : '') +
@@ -713,6 +723,7 @@
       api('/api/support', body, { timeout: 20000 }).then(function (r) {
         if (!r || !r.saved) throw new Error('not_saved');
         wr(S, SUP, null);                                  // saved on the server: only now the draft is cleared
+        if (contact) measureCallback(r, body.is_test);
         track('support_requested', { order_attached: !!r.order_attached, source: body.source });
         current.querySelectorAll('input,textarea').forEach(function (el) { el.disabled = true; });
         btn.hidden = true; say((contact ? 'הבקשה נשמרה ונחזור אליכם בפרטים שמסרתם. ' : 'הפנייה התקבלה. ') + 'מספר הפנייה: ' + r.ref + '.', 'ok');
