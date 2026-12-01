@@ -168,9 +168,7 @@
   "follow_redirects": false,
   "follow_redirects_allowed_domains": [],
   "dynamic_variables": {
-    "dynamic_variable_placeholders": {
-      "secret__front_sales_context": ""
-    }
+    "dynamic_variable_placeholders": {}
   },
   "assignments": [],
   "interruption_mode": "allow",
