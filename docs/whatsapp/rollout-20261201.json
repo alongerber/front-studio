@@ -1,0 +1,12 @@
+{
+  "date": "2026-12-01",
+  "before_site_commit": "6577853e905f61171b73324e95520a8e55fed8f8",
+  "before_site_deployment": "dpl_3vMjQEg2wgcuZuUuambp8ALXTzus",
+  "before_agent_version": "agtvrsn_1301m8rg74vae5a86n5k93qagxme",
+  "live_agent_version": "agtvrsn_7001m8rypw03fwcbg7rqnd9sw1w6",
+  "rollback": "Restore v12 in ElevenLabs and publish Main. Revert this rollout commit to restore sales-v1 bridge revision; website WhatsApp-first layout remains.",
+  "campaign_id": "120253427718970391",
+  "campaign_state": "Already active and approved, verified without a mutation",
+  "lifetime_budget_ils": 100,
+  "campaign_end": "2026-12-03T13:36:00+02:00"
+}

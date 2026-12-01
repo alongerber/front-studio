@@ -3,10 +3,9 @@
   "agent_id": "agent_4701m8q854f7f6gtmx56pq16ypkt",
   "branch_id": "agtbrch_1501m8q854fpernb2fm0dht3sv0f",
   "channel": "Custom Channel → WhatsApp",
-  "llm": "gpt-6.2-sol",
+  "llm": "claude-sonnet-5-5",
   "reasoning_effort": "medium",
   "max_tokens": 1600,
-  "service_tier": "standard",
   "temperature": "omitted",
   "backup_llm": "provider default",
   "text_only": true,
@@ -20,6 +19,15 @@
     "Incoming images/audio are not interpreted by this bridge.",
     "No WhatsApp live voice or outbound voice notes.",
     "Checkout uses the existing PayPal flow; no live monetary charge was made in QA.",
-    "AI summaries are hypotheses distinct from evidence quotes; no conversion guarantee."
-  ]
+    "AI summaries are hypotheses distinct from evidence quotes; no conversion guarantee.",
+    "Post-publication QA completed all 6 scenarios but still contains repetitive framing, weak ideas and unsupported assertions. Human stylistic acceptance remains unmet.",
+    "Existing manual takeovers stay paused. The revision starts a new provider conversation on the next eligible incoming message, preserving the customer card."
+  ],
+  "version_id": "agtvrsn_7001m8rypw03fwcbg7rqnd9sw1w6",
+  "version_label": "v13",
+  "published_at_local": "2026-12-01T16:04:00+02:00",
+  "first_message": "היי, מיטל מ־FRONT. מה העסק?",
+  "whatsapp_verbosity": "auto",
+  "sales_revision": "sales-v2-20261201",
+  "release_basis": "Explicit owner approval to publish after disclosure of failed stylistic acceptance; do not describe as fully QA-approved."
 }
