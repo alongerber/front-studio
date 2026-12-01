@@ -9,6 +9,7 @@ import * as adminOrder from '../api/admin/order.js';
 import * as summary from '../api/admin/summary.js';
 import * as login from '../api/admin/login.js';
 import { dueBaseFor, delayBusinessDays, israelDate, addBusinessDays } from '../lib/production.js';
+import { migrate } from '../lib/db.js';
 
 process.env.ADMIN_EMAIL = 'owner@front.test';
 beforeEach(freshDb);
@@ -225,7 +226,10 @@ test('OP9. a password is set only right after a mailed-link sign-in; then email 
 
 test('OP10. repeated wrong passwords are slowed down (rate limit)', async () => {
   const codes = [];
-  for (let i = 0; i < 7; i++) codes.push((await pwLogin('owner@front.test', 'nope nope nope')).status);
+  // PostgreSQL now() is fixed within a transaction: a wall-clock minute rollover must not split this burst.
+  await migrate(); await sql('BEGIN');
+  try { for (let i = 0; i < 7; i++) codes.push((await pwLogin('owner@front.test', 'nope nope nope')).status); }
+  finally { await sql('ROLLBACK'); }
   assert.deepEqual(codes.slice(0, 5), [401, 401, 401, 401, 401]);
   assert.equal(codes[6], 429);
 });

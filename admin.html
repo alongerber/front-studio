@@ -98,6 +98,7 @@ td.act{font-weight:600}
     <div class="envbar" id="envbar" hidden></div>
     <div class="tiles" id="tiles"></div>
     <section class="card" style="margin-bottom:14px"><h2>משימות לביצוע</h2><div id="tasks"></div></section>
+    <section class="card" id="whatsapp" style="margin-bottom:14px"><div class="bar"><h2>לקוחות בוואטסאפ</h2><label style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="waTests" style="width:auto">כולל בדיקות</label></div><p class="muted">כרטיס לקוח, סיכום מכירתי ותשלום מאומת. הסיכום הוא ניתוח מערכת; לצד כל פרט שמור הציטוט שעליו הוא מבוסס. הודעה ידנית שלך בוואטסאפ משהה את המענה האוטומטי ל־24 שעות.</p><p id="waStatus" role="status"></p><div id="waCards"></div><section id="waDetail" hidden></section></section>
     <section class="card" id="supcard" style="margin-bottom:14px"><h2>פניות ויצירת קשר</h2><p class="muted">פניות מהטופס באתר. הזמנה מסומנת "מאומתת" רק כשהפנייה נשלחה מעמוד ההזמנה עם הקישור שלה; מספר שהוקלד ביד הוא רק טענה ולא נבדק.</p><div class="scroll"><table id="support"></table></div><p class="muted" id="supmsg" role="status"></p></section>
     <section class="card"><div class="bar" style="margin-bottom:8px"><h2 style="margin:0">לקוחות והזמנות</h2>
       <label class="muted" style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="showAll" style="width:auto"> להציג גם הזמנות שהסתיימו או לא שולמו</label></div>
@@ -250,7 +251,7 @@ function renderSupport(list){
 function load(){
   return api('/api/admin/summary?days='+$('days').value).then(function(d){
     $('login').hidden=true; $('app').hidden=false; $('env').textContent='· '+(d.environment==='production'?'לקוחות אמיתיים':'סביבת בדיקה ('+d.environment+')');
-    LAST=d; renderOps(d); account(); renderSupport(d.support||[]);
+    LAST=d; renderOps(d); account(); renderSupport(d.support||[]); if(window.loadWaCustomers)window.loadWaCustomers();
     var cc=d.contacts||{};
     $('contactCounts').innerHTML=[['בקשות חזרה',cc.callbacks],['בקשות שטרם טופלו',cc.open_callbacks],['פניות תמיכה',cc.support_requests],['בדיקות — בנפרד',cc.test_requests]].map(function(p){return '<div class="tile"><b>'+esc(p[1]==null?'—':p[1])+'</b><span>'+p[0]+'</span></div>';}).join('');
     var DN={page_shell:'HTML נטען',app_ready:'קוד האתר מוכן',page_visible:'הדף בחלון פעיל',agent_requested:'בקשת פתיחת צ׳אט',agent_ui_ready:'הצ׳אט מוכן לכתיבה',agent_load_failed:'כשל טעינת צ׳אט',agent_config_failed:'כשל הגדרת צ׳אט',agent_render_timeout:'הצ׳אט לא הוצג בזמן'};
@@ -547,5 +548,6 @@ $('find').onclick=find; $('findId').addEventListener('keydown',function(e){ if(e
 if(!/^#login=/.test(location.hash)) load().catch(function(){ signedOut(); });
 })();
 </script>
+<script src="/assets/wa-admin.js"></script>
 </body>
 </html>

@@ -1,0 +1,181 @@
+{
+  "type": "webhook",
+  "name": "front_sales",
+  "description": "Scoped FRONT WhatsApp customer card, memory, sales summary, portfolio attachments, private checkout and server-verified payment. Always context at turn start. Save new evidenced facts. Send example only when relevant. Checkout only when customer requests to order/pay. Never invent tool success.",
+  "api_schema": {
+    "url": "https://front-studio.vercel.app/api/whatsapp/sales",
+    "method": "POST",
+    "path_params_schema": [],
+    "query_params_schema": [],
+    "request_body_schema": {
+      "id": "body",
+      "type": "object",
+      "description": "Choose action and its relevant parameters only.",
+      "required": true,
+      "properties": [
+        {
+          "id": "action",
+          "type": "string",
+          "description": "Action to perform. Always context first each turn.",
+          "dynamic_variable": "",
+          "constant_value": "",
+          "value_type": "llm_prompt",
+          "required": true,
+          "enum": [
+            "context",
+            "save_customer",
+            "send_example",
+            "checkout",
+            "payment_status"
+          ]
+        },
+        {
+          "id": "facts",
+          "type": "array",
+          "description": "Only newly stated facts with exact customer quote and message id returned by context.",
+          "required": false,
+          "value_type": "llm_prompt",
+          "items": {
+            "type": "object",
+            "description": "An evidenced customer statement.",
+            "properties": [
+              {
+                "id": "field",
+                "type": "string",
+                "description": "Allowed customer field from system prompt.",
+                "dynamic_variable": "",
+                "constant_value": "",
+                "value_type": "llm_prompt",
+                "required": true
+              },
+              {
+                "id": "value",
+                "type": "string",
+                "description": "Faithful concise value, no inference.",
+                "dynamic_variable": "",
+                "constant_value": "",
+                "value_type": "llm_prompt",
+                "required": true
+              },
+              {
+                "id": "quote",
+                "type": "string",
+                "description": "Exact substring of the inbound customer message.",
+                "dynamic_variable": "",
+                "constant_value": "",
+                "value_type": "llm_prompt",
+                "required": true
+              },
+              {
+                "id": "message_id",
+                "type": "string",
+                "description": "Exact id of that inbound message from context.",
+                "dynamic_variable": "",
+                "constant_value": "",
+                "value_type": "llm_prompt",
+                "required": true
+              }
+            ],
+            "required": true,
+            "value_type": "llm_prompt"
+          }
+        },
+        {
+          "id": "summary",
+          "type": "string",
+          "description": "Internal concise sales summary, for save_customer.",
+          "dynamic_variable": "",
+          "constant_value": "",
+          "value_type": "llm_prompt",
+          "required": false
+        },
+        {
+          "id": "objection",
+          "type": "string",
+          "description": "Internal sales hypothesis, not a verified fact.",
+          "dynamic_variable": "",
+          "constant_value": "",
+          "value_type": "llm_prompt",
+          "required": false
+        },
+        {
+          "id": "next_step",
+          "type": "string",
+          "description": "One concrete next step for Alon.",
+          "dynamic_variable": "",
+          "constant_value": "",
+          "value_type": "llm_prompt",
+          "required": false
+        },
+        {
+          "id": "stage",
+          "type": "string",
+          "description": "Sales stage, never proof of a sale.",
+          "dynamic_variable": "",
+          "constant_value": "",
+          "value_type": "llm_prompt",
+          "required": false,
+          "enum": [
+            "discovery",
+            "considering",
+            "ready",
+            "not_now",
+            "human_requested"
+          ]
+        },
+        {
+          "id": "asset_id",
+          "type": "string",
+          "description": "Actual FRONT portfolio example for send_example.",
+          "dynamic_variable": "",
+          "constant_value": "",
+          "value_type": "llm_prompt",
+          "required": false,
+          "enum": [
+            "perfume",
+            "architect",
+            "moving",
+            "bakery"
+          ]
+        },
+        {
+          "id": "format",
+          "type": "string",
+          "description": "Attachment format for send_example.",
+          "dynamic_variable": "",
+          "constant_value": "",
+          "value_type": "llm_prompt",
+          "required": false,
+          "enum": [
+            "image",
+            "video"
+          ]
+        }
+      ],
+      "value_type": "llm_prompt"
+    },
+    "request_headers": [
+      {
+        "type": "dynamic_variable",
+        "name": "x-front-sales-context",
+        "variable_name": "secret__front_sales_context"
+      }
+    ],
+    "content_type": "application/json",
+    "auth_connection": null
+  },
+  "response_timeout_secs": 25,
+  "follow_redirects": false,
+  "follow_redirects_allowed_domains": [],
+  "dynamic_variables": {
+    "dynamic_variable_placeholders": {}
+  },
+  "assignments": [],
+  "interruption_mode": "allow",
+  "pre_tool_speech": "auto",
+  "tool_call_sound": null,
+  "tool_call_sound_behavior": "auto",
+  "execution_mode": "immediate",
+  "tool_error_handling_mode": "auto",
+  "response_mocks": []
+}
