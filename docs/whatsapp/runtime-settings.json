@@ -1,0 +1,25 @@
+{
+  "updated_on": "2026-12-01",
+  "agent_id": "agent_4701m8q854f7f6gtmx56pq16ypkt",
+  "branch_id": "agtbrch_1501m8q854fpernb2fm0dht3sv0f",
+  "channel": "Custom Channel → WhatsApp",
+  "llm": "gpt-6.2-sol",
+  "reasoning_effort": "medium",
+  "max_tokens": 1600,
+  "service_tier": "standard",
+  "temperature": "omitted",
+  "backup_llm": "provider default",
+  "text_only": true,
+  "tool": "front_sales",
+  "endpoint": "https://front-studio.vercel.app/api/whatsapp/sales",
+  "auth": "Per-chat expiring HMAC capability in secret__front_sales_context; no secrets in repository",
+  "prompt_file": "agent-prompt.txt",
+  "tool_file": "front-sales-tool.json",
+  "owner_dashboard": "https://front-studio.vercel.app/admin#whatsapp",
+  "limitations": [
+    "Incoming images/audio are not interpreted by this bridge.",
+    "No WhatsApp live voice or outbound voice notes.",
+    "Checkout uses the existing PayPal flow; no live monetary charge was made in QA.",
+    "AI summaries are hypotheses distinct from evidence quotes; no conversion guarantee."
+  ]
+}
