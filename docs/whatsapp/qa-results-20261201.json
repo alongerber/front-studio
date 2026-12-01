@@ -1,0 +1,19 @@
+{
+  "summary": "האתר חי. הפרומפט החדש נכתב ונבדק, אך לא הועלה ל-Main מפני שלא עבר את מבחן האיכות שהוגדר. מיטל החיה נשארה v12.",
+  "production_agent_version": "agtvrsn_1301m8rg74vae5a86n5k93qagxme",
+  "production_model": "gpt-6.2-sol",
+  "production_reasoning": "medium",
+  "qa_branch_id": "agtbrch_5201m8rjp1q0edr9qnp91nat1gbe",
+  "qa_latest_version_id": "agtvrsn_3001m8rmny6kensbtfw27c8kgskj",
+  "qa_model": "claude-sonnet-5-5",
+  "qa_reasoning": "medium",
+  "qa_traffic_percent": 0,
+  "candidate_result": "לא עבר: מבני רעיון דומים חוזרים; טענה שהניקיון הוא יתרון שרק המשפץ הזה מציע, בלי מקור; רעיון אופניים שחסר בו פאנץ׳ ברור; הסברים מיותרים והובלה חוזרת לשאלה או לדוגמה. אין אישור קריאה עיוורת של אלון.",
+  "model_selection": "Sonnet נבחר להמשך עבודה בענף QA כי היה זול יותר ופחות בעייתי מ-Opus במדגם. לא נבחר מודל חדש לפרודקשן.",
+  "post_production_agent_qa": "לא בוצע: הסוכנת החדשה לא פורסמה לפרודקשן.",
+  "total_valid_scenarios": 24,
+  "total_customer_turns": 120,
+  "total_agent_replies": 120,
+  "initial_invalid_runs": "ניסיונות ראשוניים עם branch_id רק ב-init נותבו ל-Main והוצאו מההשוואה. הריצות התקפות משתמשות ב-branch_id בכתובת WebSocket ונבדקו מול מזהה גרסת הספק.",
+  "next_required": "עריכה נוספת של התנהגות הכתיבה או שינוי גישת ההפקה, אחריה שש שיחות נקיות, קריאה עיוורת, פרסום Main ושש שיחות אחרי הפרסום. בנפרד: הודעה אמיתית מהכפתור בפייסבוק ובאינסטגרם."
+}
