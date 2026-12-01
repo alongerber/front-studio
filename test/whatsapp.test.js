@@ -136,3 +136,8 @@ test('BSUID-only recipient, missing configuration and protected diagnostics',asy
   assert.equal((await call(status,'GET','/api/admin/whatsapp',{headers:basic()})).data.mode,'qa');
   delete process.env.WA_META_TOKEN;await send(inbound,incoming('m2'));assert.equal(agentCalls().length,1);
 });
+
+test('a chat without a delivery recipient holds callbacks without sending to Meta',async()=>{
+  await send(inbound,incoming());await sql('UPDATE wa_chats SET phone=NULL,bsuid=NULL');
+  assert.equal((await send(reply,output())).data.held,'paused_or_expired');assert.equal(metaCalls().length,0);
+});
