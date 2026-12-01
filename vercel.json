@@ -66,6 +66,23 @@
   ],
   "headers": [
     {
+      "source": "/whatsapp-checkout",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        },
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "no-referrer"
+        }
+      ]
+    },
+    {
       "source": "/assets/(.*)\\.(mp4|webp|jpg|png)",
       "headers": [
         {
