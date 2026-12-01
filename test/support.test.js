@@ -98,13 +98,17 @@ test('SU9. the page offers Meital the help-form tool', () => {
   assert.ok(CLIENT_TOOLS.includes('open_support'));
 });
 
-test('SU10. no personal contact in the marketing path or in Meital\'s instructions', async () => {
+test('SU10. only the approved business WhatsApp appears in marketing; order help stays private', async () => {
   const { readFile } = await import('node:fs/promises');
   const read = (f) => readFile(new URL('../' + f, import.meta.url), 'utf8');
   for (const f of ['index.html', 'thanks.html', 'assets/page-thanks.js', 'docs/agent/meital-v5-prompt.md']) {
     const t = await read(f);
-    for (const bad of ['גרבר', '055-950-1280', '0559501280', 'wa.me', 'tel:', 'data-wa'])
+    const prohibited = ['גרבר', '055-950-1280', '0559501280', 'tel:'];
+    if (f !== 'index.html') prohibited.push('wa.me', 'data-wa');
+    for (const bad of prohibited)
       assert.equal(t.includes(bad), false, f + ' contains ' + bad);
+    if (f === 'index.html') for (const m of t.matchAll(/https:\/\/wa\.me\/([^?"\s]+)/g))
+      assert.equal(m[1], '972559501280', 'only owner-approved business number');
   }
   const prompt = await read('docs/agent/meital-v5-prompt.md');
   assert.ok(prompt.includes('open_support') && !/וואטסאפ|show_whatsapp/.test(prompt), 'Meital routes people to the help form, never WhatsApp');

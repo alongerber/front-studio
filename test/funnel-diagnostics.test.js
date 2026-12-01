@@ -63,6 +63,27 @@ test('browser sends only allowlisted campaign labels and counts a visible ready 
     }
   }
 });
+test('WhatsApp link clicks count without consent, visitor identifiers or navigation interception', async () => {
+  const source=readFileSync(new URL('../assets/diagnostics.js',import.meta.url),'utf8');
+  for (const ua of ['iPhone FBAV/400','Android Instagram 400','Android Chrome/130']) {
+    const requests=[], listeners={};
+    runInNewContext(source,{window:{},document:{readyState:'complete',visibilityState:'hidden',addEventListener:(n,f)=>{listeners[n]=f;}},
+      URLSearchParams,location:{search:'?utm_source=qa'},navigator:{userAgent:ua},requestAnimationFrame:f=>f(),
+      fetch:(url,opts)=>{requests.push({url,opts,body:JSON.parse(opts.body)});return Promise.resolve();}});
+    for(let i=0;i<2;i++) listeners.click({target:{closest:s=>s==='a[data-wa]'?{}:null},preventDefault:()=>{throw Error('must navigate immediately');}});
+    const clicks=requests.filter(r=>r.body.event==='whatsapp_click');
+    assert.equal(clicks.length,2);
+    for(const r of clicks){
+      assert.equal(r.opts.keepalive,true);assert.equal(r.opts.credentials,'omit');assert.equal(r.opts.referrerPolicy,'no-referrer');
+      assert.deepEqual(Object.keys(r.body).sort(),['campaign','context','event','qa']);
+      assert.equal(r.body.context,ua.includes('Instagram')?'instagram':ua.includes('FBAV')?'facebook':'mobile');
+      assert.equal((await call(diagnostic,'POST','/api/diagnostics',{headers,body:r.body})).status,200);
+    }
+  }
+  assert.equal((await q('SELECT * FROM sessions')).length,0);
+  const report=await summary(1);
+  assert.equal(report.campaign_loads.reduce((n,r)=>n+r.whatsapp_clicks,0),6);
+});
 test('report excludes marked QA, retains unknown visits, and exposes readiness independently from opening', async () => {
   for (const source of ['qa','meta']) {
     const session=uuid4();

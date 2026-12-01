@@ -1,0 +1,19 @@
+{
+  "captured_before_changes": true,
+  "date": "2026-12-01",
+  "timezone": "Asia/Jerusalem",
+  "agent_id": "agent_4701m8q854f7f6gtmx56pq16ypkt",
+  "branch_id": "agtbrch_1501m8q854fpernb2fm0dht3sv0f",
+  "version_id": "agtvrsn_1301m8rg74vae5a86n5k93qagxme",
+  "version_label": "v12",
+  "published_at_local": "2026-12-01 11:50",
+  "model": "gpt-6.2-sol",
+  "reasoning_effort": "medium",
+  "max_tokens": 1600,
+  "site_commit": "a346c15306e018d31e58f0e8172675ec8f0022e2",
+  "site_deployment": "dpl_DaZ7nPbNEfTmJUY1iiZnitG1Vez1",
+  "site_url": "https://front-studio.vercel.app",
+  "site_deployment_url": "https://front-studio-kk1rvspma-alons-projects-65a14969.vercel.app",
+  "rollback_agent": "Restore the saved v12 snapshot in ElevenLabs version history, then publish to Main. The exact old prompt and runtime settings are in this directory.",
+  "rollback_site": "Promote deployment dpl_DaZ7nPbNEfTmJUY1iiZnitG1Vez1 to production, or redeploy commit a346c15306e018d31e58f0e8172675ec8f0022e2."
+}
