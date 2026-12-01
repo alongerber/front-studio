@@ -16,6 +16,7 @@
     toggle.onclick=function(){toggle.disabled=true;api('',{contact_id:c.contact_id,action:paused?'resume':'pause'}).then(function(){return detail(c.contact_id);}).catch(function(e){$('waStatus').textContent=e.message;toggle.disabled=false;});};
     el('h4','סיכום מכירתי — ניתוח מערכת לבדיקה',box);
     var a=c.analysis||{};el('p',(stages[a.stage]||'טרם סוכם')+' · עודכן '+date(c.analyzed_at),box);
+    if(a.checkout_link_created)el('p','נוצר קישור אישי להזמנה. זה אינו אישור תשלום; המצב המאומת מוצג למעלה.',box);
     [['תמונת מצב',a.summary],['ההתנגדות המרכזית',a.objection],['הצעד הבא',a.next_step]].forEach(function(p){el('p',p[0]+': '+(p[1]||'לא ידוע'),box);});
     var facts=el('details',null,box);el('summary','פרטים שנמסרו והציטוטים התומכים',facts);
     Object.entries(c.facts||{}).forEach(function(p){el('p',(labels[p[0]]||p[0])+': '+p[1].value,facts);var quote=el('blockquote','״'+p[1].quote+'״ · '+date(p[1].source_at),facts);quote.style.whiteSpace='pre-wrap';});

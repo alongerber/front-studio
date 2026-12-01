@@ -31,6 +31,7 @@ test('customer facts require quotes from this chat; concurrent saves merge; olde
   assert.deepEqual(r.data.rejected_fields,['business_name','budget']);
   await Promise.all([act('a',{action:'save_customer',facts:[f('business_type','מאפייה','יש לי מאפייה')]}),act('a',{action:'save_customer',facts:[f('concern','בזבוז כסף','חושש לבזבז כסף')]})]);
   let c=(await act('a',{action:'context'})).data.customer;assert.equal(c.facts.name.value,'דני');assert.equal(c.facts.concern.value,'בזבוז כסף');assert.equal(c.facts.business_type.value,'מאפייה');
+  assert.equal(c.analysis.summary,'חושש מהוצאה');assert.equal(c.analysis.stage,'considering');assert.equal(c.analysis.next_step,'להבין מה נכשל בעבר');
   await sql("INSERT INTO wa_messages(environment,id,contact_id,direction,body,message_at,status,created_at) VALUES('test','correction','a','in','בעצם קוראים לי דניאל',now(),'replied',now()+interval '1 second')");
   await act('a',{action:'save_customer',facts:[f('name','דניאל','קוראים לי דניאל','correction')]});await act('a',{action:'save_customer',facts:[f('name','דני','אני דני')]});
   c=(await act('a',{action:'context'})).data.customer;assert.equal(c.facts.name.value,'דניאל');assert.equal((await sql('SELECT count(*)::int n FROM wa_customer_updates'))[0].n,5);
@@ -51,6 +52,7 @@ test('takeover holds tools; ambiguous timeout cannot cause resend; failure is ne
 });
 test('one private checkout, concurrent redemption creates one order, wrong/tampered/expired link denied',async()=>{
   const links=await Promise.all([act('a',{action:'checkout'}),act('a',{action:'checkout'})]);assert.equal(links[0].data.url,links[1].data.url);
+  assert.equal((await act('a',{action:'context'})).data.customer.analysis.checkout_link_created,true);
   const r=await Promise.all([redeem(links[0].data.url),redeem(links[1].data.url)]);assert.equal(r[0].status,200);assert.equal(r[0].data.order_id,r[1].data.order_id);assert.equal(r[0].data.order.amount,'1290.00');assert.equal(r[0].data.order.currency,'ILS');
   assert.equal((await sql('SELECT count(*)::int n FROM orders'))[0].n,1);assert.equal((await sql('SELECT count(*)::int n FROM order_access'))[0].n,2);
   assert.equal((await redeem(links[0].data.url.slice(0,-4)+'abcd')).status,404);
