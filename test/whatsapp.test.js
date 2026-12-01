@@ -1,0 +1,138 @@
+import { test, beforeEach, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
+import { freshDb, sql, call, pg, basic } from './helpers.js';
+import { POST as inbound } from '../api/whatsapp/inbound.js';
+import { POST as reply } from '../api/whatsapp/agent-reply.js';
+import { GET as status } from '../api/admin/whatsapp.js';
+
+const settings = { WA_MODE:'qa',WA_QA_START_CODE:'FRONT-QA',WA_FORWARD_SECRET:'forward-test',
+  WA_ELEVENLABS_REPLY_SECRET:'reply-test',WA_ELEVENLABS_INBOUND_SECRET:'input-test',
+  WA_ELEVENLABS_INBOUND_URL:'https://api.us.elevenlabs.io/v1/convai/api-integrations/custom_channel/triggers/trigger_test/async_message',
+  WA_CONNECTION_ID:'connection-1',WA_PHONE_ID:'12345',WA_META_TOKEN:'send-test' };
+const now = () => String(Math.floor(Date.now()/1000));
+const incoming = (id='m1',text='FRONT-QA שלום',from='972500000001') => ({id,event:'messages',connection:{id:'connection-1'},
+  value:{metadata:{phone_number_id:'12345'},messages:[{id,from,type:'text',timestamp:now(),text:{body:text}}]}});
+const output = (ids=['m1'],text='שלום, איך אפשר לעזור?',conv='conv1') => ({version:'1',conversation_id:conv,user_message_ids:ids,status:'completed',
+  data:[{type:'agent_response',event:{agent_response:text,response_id:'r1'}}],error:null});
+const sign = (raw,secret,version='v1',t=now()) => `t=${t},${version}=` + createHmac('sha256',secret).update(t+'.'+raw).digest('hex');
+const send = (handler,data,extra={}) => { const raw=JSON.stringify(data), isIn=handler===inbound;
+  return call(handler,'POST','/api/whatsapp/' + (isIn?'inbound':'agent-reply'),{raw,headers:{[isIn?'x-ec-signature':'elevenlabs-signature']:
+    sign(raw,isIn?'forward-test':'reply-test',isIn?'v1':'v0'),...extra}}); };
+let calls, agentMode, metaMode, oldFetch;
+beforeEach(async()=>{
+  await freshDb(); Object.assign(process.env,settings); calls=[];agentMode=null;metaMode=null;oldFetch=globalThis.fetch;
+  globalThis.fetch=async(url,opts={})=>{
+    if(String(url).includes('hook.make.test'))return oldFetch(url,opts);
+    const body=JSON.parse(opts.body);calls.push({url:String(url),body,headers:opts.headers});
+    if(String(url).includes('elevenlabs.io')){
+      if(agentMode==='throw')throw new Error('network');
+      if(agentMode)await agentMode(body);
+      return Response.json({conversation_id:'conv1',status:'queued'},{status:202});
+    }
+    if(metaMode==='throw')throw new Error('timeout');
+    return metaMode==='fail' ? Response.json({error:{code:100}},{status:400}) : Response.json({messages:[{id:'wamid.sent1'}]});
+  };
+});
+afterEach(async()=>{globalThis.fetch=oldFetch;await pg.close();});
+const agentCalls=()=>calls.filter(c=>c.url.includes('elevenlabs.io'));
+const metaCalls=()=>calls.filter(c=>c.url.includes('graph.facebook.com'));
+
+test('full signed round trip, conversation continuity, duplicates and delivered/read evidence',async()=>{
+  assert.equal((await send(inbound,incoming())).status,200);
+  assert.equal(agentCalls().length,1);
+  assert.equal(agentCalls()[0].body.user_message_id,'m1');
+  assert.equal((await send(reply,output())).data.accepted,true);
+  assert.equal(metaCalls()[0].body.to,'972500000001');
+  assert.equal(metaCalls()[0].body.text.body,'שלום, איך אפשר לעזור?');
+  assert.equal((await send(reply,output())).data.duplicate,true);
+  await send(inbound,incoming());assert.equal(agentCalls().length,1);assert.equal(metaCalls().length,1);
+  await send(inbound,incoming('m2','מה המחיר?'));
+  assert.equal(agentCalls()[1].body.conversation_id,'conv1');
+  const d=incoming('status');delete d.value.messages;
+  for(const state of ['read','sent','delivered']){d.value.statuses=[{id:'wamid.sent1',status:state}];await send(inbound,d);}
+  assert.equal((await sql("SELECT delivery_status FROM wa_messages WHERE direction='out'"))[0].delivery_status,'read');
+});
+
+test('rejects altered bytes, stale signatures, wrong number, missing signature and oversized input',async()=>{
+  assert.equal((await send(inbound,incoming(),{'x-ec-signature':'t=1,v1='+'0'.repeat(64)})).status,401);
+  let d=incoming();d.value.metadata.phone_number_id='wrong';assert.equal((await send(inbound,d)).status,403);
+  const raw=JSON.stringify(incoming());
+  const r=await call(inbound,'POST','/api/whatsapp/inbound',{raw:raw+' ',headers:{'x-ec-signature':sign(raw,'forward-test')}});
+  assert.equal(r.status,401);
+  assert.equal((await call(inbound,'POST','/api/whatsapp/inbound',{raw})).status,401);
+  const huge=JSON.stringify({x:'א'.repeat(2200000)});
+  assert.equal((await call(inbound,'POST','/api/whatsapp/inbound',{raw:huge,headers:{'x-ec-signature':sign(huge,'forward-test')}})).status,413);
+  assert.equal(calls.length,0);
+});
+
+test('QA mode answers only a marked chat; kill switch holds an in-flight reply',async()=>{
+  await send(inbound,incoming('ordinary','שלום','972500000002'));assert.equal(agentCalls().length,0);
+  await send(inbound,incoming());process.env.WA_MODE='off';
+  assert.equal((await send(reply,output())).data.held,'paused_or_expired');assert.equal(metaCalls().length,0);
+});
+
+test('owner app echo stops an in-flight reply and subsequent messages for 24 hours',async()=>{
+  const d=incoming();d.value.messages[0].from_user_id='IL.bsuid';await send(inbound,d);
+  const echo=incoming();echo.event='smb_message_echoes';delete echo.value.messages;
+  echo.value.message_echoes=[{id:'owner1',to:'972500000001',timestamp:now(),type:'text',text:{body:'אלון כאן'}}];
+  await send(inbound,echo);
+  assert.equal((await send(reply,output())).data.held,'paused_or_expired');
+  d.value.messages[0].id='m2';await send(inbound,d);assert.equal(agentCalls().length,1);assert.equal(metaCalls().length,0);
+});
+
+test('original customer timestamp controls 24h window, not delivery or replay time',async()=>{
+  const d=incoming();d.value.messages[0].timestamp=String(Number(now())-86410);
+  await send(inbound,d);assert.equal(agentCalls().length,0);
+  await send(inbound,incoming('m2'));await sql("UPDATE wa_chats SET last_inbound_at=now()-interval '25 hours'");
+  assert.equal((await send(reply,output(['m2']))).data.held,'paused_or_expired');assert.equal(metaCalls().length,0);
+});
+
+test('rejects unknown ids, cross-chat response and mismatched conversation',async()=>{
+  await send(inbound,incoming());await send(inbound,incoming('m2','FRONT-QA שלום','972500000002'));
+  assert.equal((await send(reply,output(['unknown']))).status,409);
+  assert.equal((await send(reply,output(['m1','m2']))).status,409);
+  assert.equal((await send(reply,output(['m1'],'x','wrongconv'))).status,409);assert.equal(metaCalls().length,0);
+});
+
+test('overlapping coalesced callbacks cannot send twice',async()=>{
+  await send(inbound,incoming());await send(inbound,incoming('m2','מה מקבלים?'));
+  const r=await Promise.all([send(reply,output(['m1','m2'])),send(reply,output(['m2']))]);
+  assert.equal(r.every(x=>x.status===200),true);assert.equal(metaCalls().length,1);
+});
+
+test('callback can arrive before the queued acknowledgement',async()=>{
+  agentMode=async()=>{assert.equal((await send(reply,output())).data.accepted,true);};
+  await send(inbound,incoming());
+  assert.equal((await sql("SELECT status FROM wa_messages WHERE id='m1'"))[0].status,'replied');assert.equal(metaCalls().length,1);
+});
+
+test('ambiguous agent timeout is retained and never resubmitted as a new conversation',async()=>{
+  agentMode='throw';await send(inbound,incoming());await send(inbound,incoming());
+  assert.equal((await send(inbound,incoming('m2','המשך'))).status,503);
+  assert.equal(agentCalls().length,1);assert.equal((await sql("SELECT status FROM wa_messages WHERE id='m1'"))[0].status,'uncertain');
+  assert.equal((await send(reply,output())).data.accepted,true);
+});
+
+test('ambiguous Meta send is not retried; API acceptance is distinct from delivery',async()=>{
+  await send(inbound,incoming());metaMode='throw';
+  assert.equal((await send(reply,output())).data.held,'send_delivery_uncertain');
+  await send(reply,output());assert.equal(metaCalls().length,1);
+  const row=(await sql("SELECT status,delivery_status FROM wa_messages WHERE direction='out'"))[0];
+  assert.equal(row.status,'uncertain');assert.equal(row.delivery_status,null);
+});
+
+test('real unsupported media creates an owner follow-up, not a lead or fake email',async()=>{
+  process.env.WA_MODE='live';const d=incoming();d.value.messages[0].type='audio';delete d.value.messages[0].text;
+  await send(inbound,d);await send(inbound,d);assert.equal(agentCalls().length,0);
+  const rows=await sql("SELECT email,request_kind,source FROM support_requests");
+  assert.equal(rows.length,1);assert.equal(rows[0].email,'');assert.equal(rows[0].request_kind,'support');assert.equal(rows[0].source,'whatsapp');
+});
+
+test('BSUID-only recipient, missing configuration and protected diagnostics',async()=>{
+  const d=incoming();delete d.value.messages[0].from;d.value.messages[0].from_user_id='IL.123';await send(inbound,d);
+  await send(reply,output());assert.equal(metaCalls()[0].body.recipient,'IL.123');assert.equal(metaCalls()[0].body.to,undefined);
+  assert.equal((await call(status,'GET','/api/admin/whatsapp')).status,401);
+  assert.equal((await call(status,'GET','/api/admin/whatsapp',{headers:basic()})).data.mode,'qa');
+  delete process.env.WA_META_TOKEN;await send(inbound,incoming('m2'));assert.equal(agentCalls().length,1);
+});
