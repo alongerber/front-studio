@@ -66,6 +66,17 @@ test('rejects altered bytes, stale signatures, wrong number, missing signature a
   assert.equal(calls.length,0);
 });
 
+test('published sales revision starts a fresh provider conversation while preserving the customer card',async()=>{
+  await send(inbound,incoming());
+  await send(reply,output());
+  await sql("UPDATE wa_chats SET sales_version='sales-v1' WHERE contact_id='972500000001'");
+  await sql("UPDATE wa_customers SET analysis='{\"summary\":\"Existing customer context\"}'::jsonb WHERE contact_id='972500000001'");
+  await send(inbound,incoming('m2','חזרתי, נמשיך'));
+  assert.equal(agentCalls()[1].body.conversation_id,undefined);
+  assert.equal((await sql("SELECT sales_version FROM wa_chats WHERE contact_id='972500000001'"))[0].sales_version,'sales-v2-20261201');
+  assert.equal((await sql("SELECT analysis FROM wa_customers WHERE contact_id='972500000001'"))[0].analysis.summary,'Existing customer context');
+});
+
 test('QA mode answers only a marked chat; kill switch holds an in-flight reply',async()=>{
   await send(inbound,incoming('ordinary','שלום','972500000002'));assert.equal(agentCalls().length,0);
   await send(inbound,incoming());process.env.WA_MODE='off';
