@@ -3,10 +3,29 @@
   "before_site_commit": "6577853e905f61171b73324e95520a8e55fed8f8",
   "before_site_deployment": "dpl_3vMjQEg2wgcuZuUuambp8ALXTzus",
   "before_agent_version": "agtvrsn_1301m8rg74vae5a86n5k93qagxme",
-  "live_agent_version": "agtvrsn_7001m8rypw03fwcbg7rqnd9sw1w6",
+  "live_agent_version": "agtvrsn_3001m8rzjexbfvw8gxjtpj3fz64x",
   "rollback": "Restore v12 in ElevenLabs and publish Main. Revert this rollout commit to restore sales-v1 bridge revision; website WhatsApp-first layout remains.",
   "campaign_id": "120253427718970391",
   "campaign_state": "Already active and approved, verified without a mutation",
   "lifetime_budget_ils": 100,
-  "campaign_end": "2026-12-03T13:36:00+02:00"
+  "campaign_end": "2026-12-03T13:36:00+02:00",
+  "live_site_commit": "45483ef8dda7c914cbdb23cbdded765789fdd43b",
+  "live_site_deployment": "dpl_BJqR9AGtDMEBo7ABVhBB5qoboEu9",
+  "v13_delivery": {
+    "id": "reply:a151b279d07d858aa87fdc8e4a3147e8fb4924a81c1d83e15c3796b14729a831",
+    "body": "בדיקת QA: אני מיטל, הסוכנת הדיגיטלית של FRONT, ופרסומת של 30–40 שניות עולה 1,290 ₪.",
+    "status": "accepted",
+    "delivery_status": "delivered",
+    "conversation_id": "conv_9401m8rze1b7e0ev2krhagq7pydy",
+    "message_at": "2026-12-01T14:16:44.869Z"
+  },
+  "v14_delivery": {
+    "id": "reply:7257fb1051b538d45d8fd5fcf13ac1c126f8f641eaf99458f98a36c0a9f5148f",
+    "body": "בדיקת QA: אני מיטל מ־FRONT, ופרסומת של 30–40 שניות עולה 1,290 ₪.",
+    "status": "accepted",
+    "delivery_status": "delivered",
+    "conversation_id": "conv_1701m8rzkrptej0vnpz1bmgq3pwr",
+    "message_at": "2026-12-01T14:19:52.163Z"
+  },
+  "test_boundary": "Synthetic test input was injected at the authorized Custom Channel; real Meta delivered receipt confirms outbound WhatsApp. A Facebook/Instagram in-app browser click was not tested this turn."
 }

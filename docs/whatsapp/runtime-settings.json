@@ -23,11 +23,12 @@
     "Post-publication QA completed all 6 scenarios but still contains repetitive framing, weak ideas and unsupported assertions. Human stylistic acceptance remains unmet.",
     "Existing manual takeovers stay paused. The revision starts a new provider conversation on the next eligible incoming message, preserving the customer card."
   ],
-  "version_id": "agtvrsn_7001m8rypw03fwcbg7rqnd9sw1w6",
-  "version_label": "v13",
-  "published_at_local": "2026-12-01T16:04:00+02:00",
+  "version_id": "agtvrsn_3001m8rzjexbfvw8gxjtpj3fz64x",
+  "version_label": "v14",
+  "published_at_local": "2026-12-01T16:19:00+02:00",
   "first_message": "היי, מיטל מ־FRONT. מה העסק?",
   "whatsapp_verbosity": "auto",
   "sales_revision": "sales-v2-20261201",
-  "release_basis": "Explicit owner approval to publish after disclosure of failed stylistic acceptance; do not describe as fully QA-approved."
+  "release_basis": "Explicit owner approval to publish after disclosure of failed stylistic acceptance; do not describe as fully QA-approved.",
+  "followup_fix": "Natural self-introduction without formal digital-agent title; direct AI disclosure retained. One production Custom Channel response was delivered to the designated QA WhatsApp recipient."
 }
