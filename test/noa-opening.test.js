@@ -181,3 +181,16 @@ test('a production direction cannot replace the actual words of the ad',async()=
     {subject,choice:'rewrite',heard:'המזכרות',rewrite:'נועה מביטה על המזכרות. היא עונה להם בשקט.'});
   assert.equal((await generateNoaReply([user('עתיקות ומזכרות הולנדיות. עבור אנשים שאוהבים לעצב את הבית')])).reply,spoken);
 });
+
+
+test('the writer and editor cannot add an on-the-spot service promise to a bare brief',async()=>{
+  const subject='מראות', advertised='תיקון מראות במקום!', plain='שתי מראות נשברו השבוע. את שבע השנים סופרים במקביל?';
+  modelReturns({kind:'opening',subject,reply:advertised,alternative:plain},
+    {choice:'rewrite',subject,heard:'מראות',rewrite:advertised},
+    {choice:'2',subject,heard:'מראות',rewrite:''},
+    {kind:'opening',subject,reply:advertised,alternative:plain},
+    {choice:'1',subject,heard:'מראות',rewrite:''});
+  const result=await generateNoaReply([user('תיקון מראות')]);
+  assert.equal(result.reply,plain);
+  assert.equal((await generateNoaReply([user('תיקון מראות במקום')])).reply,advertised);
+});
