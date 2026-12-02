@@ -1,10 +1,13 @@
 // Public, non-secret configuration for the browser.
-import { cfg } from '../lib/config.js';
+import { cfg, catalogProduct } from '../lib/config.js';
 import { json, handle } from '../lib/util.js';
 import { CLIENT_TOOLS, PAGE_PROTOCOL } from '../lib/agent-tools.js';
 import { checkoutStatus } from '../lib/readiness.js';
 
-export const GET = handle(async () => {
+export const GET = handle(async request => {
+  const id = new URL(request.url).searchParams.get('product');
+  const product = id === null ? cfg.product : catalogProduct(id);
+  if (!product) return json({error:'unknown_product'}, 400);
   const agentId = cfg.elevenlabs.agentId || null;
   if (!agentId) console.error('[config] CONFIGURATION ERROR: ELEVENLABS_AGENT_ID is not set in ' + cfg.environment + '; the conversation is disabled (no fallback to the test agent)');
   return json({
@@ -17,8 +20,9 @@ export const GET = handle(async () => {
   checkout_open: checkoutStatus().open,
   bit_enabled: cfg.environment === 'production' && process.env.BIT_ENABLED === 'true' && /^972[0-9]{8,9}$/.test(process.env.BIT_WHATSAPP || ''),
   bit_phone: cfg.environment === 'production' && process.env.BIT_ENABLED === 'true' && /^972[0-9]{8,9}$/.test(process.env.BIT_WHATSAPP || '') ? process.env.BIT_WHATSAPP : null,
-  currency: cfg.product.currency,
-  amount: cfg.product.amount,
+  product: product.id,
+    currency: product.currency,
+  amount: product.amount,
   consent_mode: cfg.consentMode,
   pixel_id: cfg.meta.browserPixelId || null,          // null = no browser pixel here (preview without a separate test pixel)
   agent_id: agentId,                                  // null = no conversation in this environment

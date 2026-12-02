@@ -28,20 +28,23 @@ p,li{color:var(--ink2)}ul{padding-inline-start:22px;display:grid;gap:6px}
 <main id="main">
 <a class="brand" href="/">FRONT</a>
 <h1>תנאי ההזמנה</h1>
-<p class="upd">עודכן: 13 בנובמבר 2026</p>
+<p class="upd">עודכן ב־2 בדצמבר 2026</p>
 <p>אלה התנאים של הזמנת פרסומת מפרונט, העסק של אלון גרבר. הם מופיעים גם בחלון ההזמנה לפני התשלום.</p>
-<h2>המחיר והתשלום</h2>
+<h2 id="noa">הסרטון עם נועה · 590 ₪</h2>
+<p>סרטון אחד של כ־40 שניות בסט הקבוע ובהגשת נועה. המחיר הסופי כולל תסריט לאישור, הגשה, עריכה, כתוביות וסבב תיקונים אחד. את הכיוון ופרטי הקשר ממלאים לפני התשלום. מדיה והפצה בנפרד. <a href="/noa-order">להזמנה עם נועה</a></p>
+<section id="standard-package"><h2>ההפקה המותאמת של FRONT</h2>
 <ul>
 <li>פרסומת אחת למוצר או לשירות: 1,290 ₪. זה המחיר הסופי, בלי תוספות.</li>
 <li>התשלום מלא, בזמן ההזמנה ולפני האפיון.</li>
 </ul>
-<h2>מה כלול</h2>
+<h2>מה כלול בהפקה המותאמת</h2>
 <ul>
 <li>אפיון ורעיון, תסריט, דמות וקול, עריכה, מוזיקה, כתוביות ושילוב הלוגו הקיים.</li>
 <li>פרסומת באורך 30–40 שניות. אתם לא מצטלמים.</li>
 <li>התסריט נשלח לאישורכם לפני ההפקה.</li>
 <li>סבב תיקונים אחד על הפרסומת המוכנה, עם הערות מרוכזות על טקסט, כתוביות, מוזיקה וקצב. תיקון של טעות שלנו לא נספר בסבב.</li>
 </ul>
+</section>
 <h2>זמן אספקה</h2>
 <p>7 ימי עסקים מרגע ההזמנה. עיכוב מצדכם במסירת חומרים, בהשלמת האפיון או באישור התסריט דוחה את מועד המסירה בהתאם.</p>
 <h2>מה לא כלול</h2>
@@ -67,9 +70,17 @@ p,li{color:var(--ink2)}ul{padding-inline-start:22px;display:grid;gap:6px}
 <h2>קבלה</h2>
 <p>קבלה על התשלום נשלחת במייל אחרי שהתשלום מאושר.</p>
 <h2>שאלה לפני תשלום</h2>
-<p><a href="/?help=terms">פנו דרך טופס העזרה</a>.</p>
+<p><a id="terms-help" href="/?help=terms">פנו דרך טופס העזרה</a>.</p>
 
 <p style="margin-top:40px"><a href="/">חזרה לדף הבית</a></p>
 </main>
+<script>
+if (new URLSearchParams(location.search).get('offer') === 'noa') {
+  document.getElementById('standard-package').hidden = true;
+  document.querySelector('h1').textContent = 'תנאי ההזמנה עם נועה';
+  document.querySelectorAll('a[href="/"]').forEach(link => {link.href='/noa';});
+  document.getElementById('terms-help').href='/noa#brief';
+}
+</script>
 </body>
 </html>

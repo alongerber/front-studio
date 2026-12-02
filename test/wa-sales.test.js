@@ -81,3 +81,19 @@ test('owner summary notification is idempotent; admin access is protected and pa
   for(const action of ['pause','resume']){const r=await call(manage,'POST','/api/admin/wa-customers',{headers:basic(),body:{contact_id:'real',action}});assert.equal(r.status,200);}
   assert.equal((await sql("SELECT count(*)::int n FROM admin_audit WHERE action IN ('wa_pause','wa_resume')"))[0].n,2);
 });
+
+test('one WhatsApp contact gets distinct Noa and original checkouts; neither page redeems the other product',async()=>{
+  const {createCheckoutLink,redeemCheckout} = await import('../lib/wa-sales.js');
+  const {cfg}=await import('../lib/config.js');
+  const c={contact_id:'a',is_test:true};
+  const regular=await createCheckoutLink(c);
+  const noa=await createCheckoutLink(c,cfg.noa);
+  assert.match(noa.url,/\/noa-order#w=/);assert.equal(noa.amount,'590.00');
+  const token=l=>new URL(l.url).hash.slice(3);
+  await assert.rejects(redeemCheckout(token(noa)),/link_not_found/);
+  await assert.rejects(redeemCheckout(token(regular),cfg.noa.id),/link_not_found/);
+  const [a,b]=await Promise.all([redeemCheckout(token(noa),cfg.noa.id),redeemCheckout(token(noa),cfg.noa.id)]);
+  assert.equal(a.order_id,b.order_id);assert.equal(a.order.product,'noa_590');assert.match(a.resume_url,/\/noa-order#o=/);
+  const other=await redeemCheckout(token(regular));
+  assert.notEqual(a.order_id,other.order_id);assert.equal(other.order.product,'ad_1290');
+});

@@ -76,3 +76,10 @@ test('a repeated category cannot rescue a hook about a prop the viewer has never
   assert.equal(result.kind, 'opening');
   assert.equal(result.reply, clear);
 });
+
+test('an explicit Noa payment request gets the 590 checkout even when the model cannot run', async () => {
+  const calls = modelReturns();
+  const result = await generateNoaReply([user('אני רוצה לשלם על הסרטון שלך ב־590 ₪')], 'WhatsApp');
+  assert.equal(result.kind,'chat');assert.equal(calls.length,0);
+  assert.match(result.reply,/590 ₪/);assert.match(result.reply,/https:\/\/front-studio\.vercel\.app\/noa-order$/);
+});

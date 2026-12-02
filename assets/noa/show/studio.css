@@ -138,3 +138,26 @@ footer{border-top:1px solid var(--line)}
 }
 @media(max-width:400px) and (max-height:680px){.hero{padding-top:13px;gap:10px}.film-cover{height:clamp(142px,25svh,171px)}.terms{margin-block:10px}.nav{min-height:49px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important}}
+
+/* Warm studio light, ivory satin, dark curtains and the wood of Noa's director chair. */
+:root{--paper:#fbf6ef;--ink:#2d211e;--muted:#64534a;--line:#d8ccc1;--clay:#8f4033;--soft:#f0e7de}
+body{background:var(--paper)}header{background:#241d1b;color:#fff7ea;border-bottom:1px solid #51413a}
+header .mark small{color:#ebd7c4}header .mark i{color:#efad83}header .nav-write{border-color:#856f62}
+.hero{position:relative;isolation:isolate;color:#fff5e9;background:#2a211e}
+.hero::before{content:"";position:absolute;inset:0 calc((100% - 100vw)/2);background:radial-gradient(ellipse at 75% 28%,#49342c 0%,#2c221f 54%,#211b19 95%);z-index:-1;pointer-events:none}
+.hero-heading,.hero-pitch{position:relative}.hero .eyebrow{color:#e8b998;letter-spacing:.015em}
+.hero h1{font-size:clamp(3rem,4.8vw,5.4rem);max-width:12ch;line-height:1.02;margin:18px 0}
+.hero h1 em{color:#ffd2b1;max-width:12ch;font-size:1.05em;line-height:1.04}
+.hero .intro{color:#f4e8de;max-width:29em}.hero .button{background:#ffe0bd;color:#33231d}
+.hero .button:hover{background:#fff0d9}.hero .terms span{border-color:#927769}.hero .under-button{color:#efd9c8}.under-button a{font-weight:650;text-underline-offset:4px}
+.button,.order-cta,.talk-copy .button{background:#55362e}.button:hover,.order-cta:hover{background:#70483b}
+.film-cover{border:1px solid #806757;border-radius:18px;background:#3b2d27;box-shadow:0 17px 40px #1b110e33}
+.film-cover img{object-fit:cover;object-position:center 26%}.film-control{color:#fff3e6;background:rgba(39,27,22,.86);border:1px solid #a98d76}
+.play-disc{background:#fff0da}.play-disc::after{border-inline-end-color:#39281e}.ideas{background:#efe6da}
+.tiles button[aria-pressed=true]{border-color:#915a44}.quote-card{border-color:#c49a7b}.talk{background:#ede3da}
+.dialoghead img{object-fit:cover;object-position:center 18%}.order-cta{margin:12px 0}.hero .film-cover small{color:#f7e1cd}
+@media(min-width:701px){.hero{padding-block:clamp(26px,3.2vw,54px)}.hero .film-cover{height:clamp(420px,41vw,610px);max-width:640px}.hero .film-cover img{object-position:50% 26%}}
+@media(max-width:700px){.hero{padding-block:20px 26px;gap:12px}.hero h1{font-size:clamp(2.45rem,8.8vw,3.8rem);max-width:none;margin:8px 0 0}.hero h1 em{max-width:none}.hero .film-cover{height:clamp(180px,30svh,295px)}.hero .film-cover img{object-position:50% 26%}.hero .under-button{font-size:.85rem}}
+@media(max-width:400px) and (max-height:680px){.hero{padding-block:12px 22px;gap:9px}.hero h1{font-size:2.22rem}.hero .film-cover{height:clamp(150px,27svh,182px)}}
+
+.hero h1,.hero h1 em{text-wrap:balance}@media(min-width:701px){.hero h1,.hero h1 em{max-width:none}}

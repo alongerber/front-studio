@@ -9,7 +9,7 @@
   function title(c){return (c.facts&&c.facts.name&&c.facts.name.value)||(c.facts&&c.facts.business_name&&c.facts.business_name.value)||c.phone||c.contact_id;}
   function draw(c,messages){
     var box=$('waDetail');box.replaceChildren();box.hidden=false;box.style.cssText='margin-top:20px;border-top:1px solid #ddd;padding-top:16px';
-    el('h3',title(c)+(c.is_test?' · בדיקה':''),box);el('p',paid(c)+(c.order_id?' · '+c.order_id:''),box);
+    el('h3',title(c)+(c.is_test?' · בדיקה':''),box);el('p',(c.product==='noa_590'?'נועה · 590 ₪ · ':'')+paid(c)+(c.order_id?' · '+c.order_id:''),box);
     var paused=c.paused_until&&new Date(c.paused_until)>new Date();
     el('p',paused?'המענה האוטומטי מושהה עד '+date(c.paused_until):'המענה האוטומטי פעיל כשהערוץ פעיל וחלון השיחה פתוח.',box);
     var toggle=el('button',paused?'החזרת המענה האוטומטי':'אני לוקח את השיחה — השהיה ל־7 ימים',box);
@@ -25,7 +25,7 @@
   }
   function detail(contact){selected=contact;return api('?contact='+encodeURIComponent(contact)+'&tests='+($('waTests').checked?'1':'0')).then(function(r){if(selected!==contact)return;if(r.cards[0])draw(r.cards[0],r.messages);});}
   window.loadWaCustomers=function(){var n=++serial;$('waStatus').textContent='טוען כרטיסים…';return api('?tests='+($('waTests').checked?'1':'0')).then(function(r){if(n!==serial)return;var box=$('waCards');box.replaceChildren();$('waStatus').textContent=r.cards.length?r.cards.length+' שיחות מוצגות (עד 100 האחרונות).':'אין עדיין שיחות בטווח התצוגה.';
-      r.cards.forEach(function(c){var b=el('button',title(c)+' · '+(stages[c.analysis&&c.analysis.stage]||'טרם סוכם')+' · '+paid(c)+(c.is_test?' · בדיקה':''),box);b.style.cssText='display:block;width:100%;text-align:right;margin:8px 0;white-space:normal';b.onclick=function(){detail(c.contact_id).catch(function(e){$('waStatus').textContent=e.message;});};});
+      r.cards.forEach(function(c){var b=el('button',title(c)+' · '+(stages[c.analysis&&c.analysis.stage]||'טרם סוכם')+' · '+(c.product==='noa_590'?'נועה · 590 ₪ · ':'')+paid(c)+(c.is_test?' · בדיקה':''),box);b.style.cssText='display:block;width:100%;text-align:right;margin:8px 0;white-space:normal';b.onclick=function(){detail(c.contact_id).catch(function(e){$('waStatus').textContent=e.message;});};});
       if(selected&&r.cards.some(function(c){return c.contact_id===selected;}))return detail(selected);$('waDetail').hidden=true;
     }).catch(function(e){$('waStatus').textContent=e.message;});};
   $('waTests').onchange=window.loadWaCustomers;

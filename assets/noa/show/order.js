@@ -1,0 +1,91 @@
+const F = window.FRONT;
+const el = id => document.getElementById(id);
+const form = el('details');
+const status = el('status');
+const params = new URLSearchParams(location.hash.slice(1));
+const supplied = params.has('o') || params.has('t');
+const waLink = params.get('w');
+const test = new URLSearchParams(location.search).get('test') === '1';
+let processing = false;
+function resumeLocation(credentials) {
+  history.replaceState(null, '', F.resumeUrl(credentials));
+}
+function showOrder(data) {
+  if (data.product !== 'noa_590' || Number(data.amount) !== 590 || data.currency !== 'ILS') throw Error('wrong_offer');
+  const locked = data.paid || data.refunded || data.status === 'pending';
+  el('after').hidden = !locked;
+  el('pay').hidden = true;
+  form.hidden = locked;
+  if (locked) {
+    el('heading').textContent = data.refunded ? 'ההזמנה הוחזרה' : data.paid ? 'התשלום התקבל' : 'ממתינים לאישור PayPal';
+    status.textContent = data.refunded ? 'ההחזר נרשם להזמנה שלך.' : data.paid ?
+      (data.brief_done ? 'הכיוון לסרטון אצלנו. השלב הבא הוא התסריט שלך לאישור.' : 'התשלום אומת. אפשר לכתוב לי עם מספר ההזמנה להמשך.') :
+      'אחרי שיגיע אישור התשלום אפשר יהיה להתקדם. אין צורך לשלם שוב.';
+    el('order-ref').textContent = 'מספר ההזמנה שלך: ' + data.order_id;
+    el('another').hidden = !data.paid && !data.refunded;
+    return;
+  }
+  const c = data.contact || {}, b = data.brief || {};
+  for (const [k,v] of Object.entries({name:c.name, phone:c.phone, email:c.email, business:b.business_name, direction:b.promote})) {
+    if (v) form.elements[k].value = v;
+  }
+  status.textContent = 'קודם הכיוון לסרטון ופרטים להמשך. בשלב הבא משלמים ב־PayPal.';
+}
+async function load() {
+  if (test) { status.textContent = 'זו תצוגת בדיקה. התשלום חסום כאן.'; return; }
+  try {
+    const c = await F.config();
+    if (c.product !== 'noa_590' || Number(c.amount)!==590 || c.currency !== 'ILS' || !c.checkout_open) throw Error('closed');
+    el('delivery').textContent = 'זמן המסירה: ' + c.delivery_time + '. עיכוב בחומרים או באישור התסריט דוחה את המסירה בהתאם. מדיה והפצה בנפרד.';
+    if (waLink) {
+      const r = await F.api('/api/whatsapp/checkout',{token:waLink,product:'noa_590'});
+      if (r.test_mode && !r.order) { status.textContent='זה קישור של שיחת בדיקה. התשלום חסום כאן.'; return; }
+      showOrder(r.order);
+      const own = {order_id:r.order_id,token:r.token};
+      F.saveOrder(own); resumeLocation(own); return;
+    }
+    let credentials = F.order;
+    if (supplied) credentials = {order_id:params.get('o'),token:params.get('t')};
+    if (credentials) {
+      let data;
+      try { data = (await F.api('/api/order?order_id='+encodeURIComponent(credentials.order_id), null, {token:credentials.token})).order; }
+      catch(e) { if (e.status !== 404 || supplied) throw e; F.saveOrder(null); }
+      if (data) { showOrder(data); F.saveOrder(credentials); return; }
+    }
+    try {
+      const last = JSON.parse(sessionStorage.getItem('front-noa-speaker-v2'))?.turns?.filter(t => t.kind === 'opening').at(-1);
+      if (last) form.elements.direction.value = last.reply.slice(0,900);
+    } catch {}
+    status.textContent = 'קודם הכיוון לסרטון ופרטים להמשך. בשלב הבא משלמים ב־PayPal.';
+    form.hidden = false;
+  } catch(e) {
+    form.hidden = true;
+    status.textContent = (supplied || waLink) ? 'הקישור להזמנה לא זמין. אפשר לפתוח שוב את הקישור מהאישור במייל או לכתוב לי.' : 'כרגע אי אפשר לפתוח את ההזמנה. אפשר לרענן או לכתוב לי.';
+  }
+}
+form.addEventListener('submit', async event => {
+  event.preventDefault();
+  if (processing || test) return;
+  processing = true;
+  const button = form.querySelector('button');
+  button.disabled = true;
+  try {
+    const own = await F.ensureOrder(false);
+    const fields = Object.fromEntries(new FormData(form));
+    await F.api('/api/noa/prepare',{...own,...fields,accepted:form.elements.accepted.checked});
+    resumeLocation(own);
+    // This payment must stay bound to the order whose details the customer just approved.
+    form.hidden = true; el('pay').hidden = false;
+    el('purchase-direction').textContent = fields.business + ' · ' + fields.direction;
+    status.textContent = 'הפרטים נשמרו. האישור הסופי לתשלום ניתן בחלון PayPal.';
+    F.renderCheckout({buttons:el('ppButtons'),msg:el('payMsg'),where:()=>'noa_checkout',order:own,
+      onComplete:() => location.reload()});
+    el('paytitle').scrollIntoView({block:'nearest'});
+  } catch(e) {
+    status.textContent = e.status === 400 ? 'צריך שם, טלפון תקין, מייל וכיוון לסרטון. כדאי לבדוק את הפרטים.' : 'שמירת ההזמנה לא הושלמה. הפרטים נשארו כאן ואפשר לנסות שוב.';
+  } finally { processing = false; button.disabled = false; }
+});
+el('edit').onclick = () => { el('pay').hidden=true; form.hidden=false; form.elements.business.focus(); };
+el('refresh').onclick = () => location.reload();
+el('another').onclick = () => { F.saveOrder(null); location.assign('/noa-order'); };
+load();
