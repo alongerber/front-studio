@@ -94,6 +94,7 @@ summary{cursor:pointer;font-size:1rem;font-weight:650;color:#384c40;padding-bloc
 #reset{margin-inline-start:auto;border:0;background:none;text-decoration:underline;font-size:.88rem}
 #log{display:flex;align-items:flex-start;flex-direction:column;gap:9px;min-height:120px;max-height:min(340px,46svh);padding-block:16px;overflow:auto}
 .bubble{max-width:92%;padding:9px 14px;background:#eef0ea;border-radius:14px 3px 14px 14px;white-space:pre-wrap;overflow-wrap:anywhere;font-size:1rem}
+.opening-label{display:block;margin-bottom:4px;color:var(--clay);font-size:.85rem;font-weight:750}
 .bubble.mine{align-self:flex-end;background:#e2ecde;border-radius:14px 14px 14px 3px}
 #chat{display:flex;align-items:end;gap:6px;padding:4px;border-radius:9px;border:1px solid #a7b19f}
 #msg{min-width:0;flex:1;border:0;resize:vertical;padding:8px 6px;font-size:1rem;max-height:140px}
