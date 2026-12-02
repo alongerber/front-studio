@@ -6,10 +6,10 @@ export const GET=handle(async request=>{
   await requireAdmin(request);
   const p=new URL(request.url).searchParams, contact=p.get('contact'), tests=p.get('tests')==='1';
   const cards=await q(`SELECT c.contact_id,c.phone,c.is_test,c.paused_until,c.last_inbound_at,s.facts,s.analysis,s.analyzed_at,
-    l.order_id,o.status AS payment_status,o.paid_at,
+    l.order_id,l.product,o.status AS payment_status,o.paid_at,
     (SELECT count(*)::int FROM wa_messages m WHERE m.environment=c.environment AND m.contact_id=c.contact_id AND m.direction='in') AS messages
     FROM wa_chats c LEFT JOIN wa_customers s USING(environment,contact_id)
-    LEFT JOIN LATERAL (SELECT order_id FROM wa_checkout_links WHERE environment=c.environment AND contact_id=c.contact_id AND order_id IS NOT NULL ORDER BY created_at DESC LIMIT 1) l ON true
+    LEFT JOIN LATERAL (SELECT order_id, product FROM wa_checkout_links WHERE environment=c.environment AND contact_id=c.contact_id AND product=CASE WHEN c.noa_route_id IS NOT NULL THEN 'noa_590' ELSE 'ad_1290' END ORDER BY created_at DESC LIMIT 1) l ON true
     LEFT JOIN orders o ON o.order_id=l.order_id
     WHERE c.environment=$1 AND ($2 OR NOT c.is_test) AND ($3::text IS NULL OR c.contact_id=$3)
     ORDER BY c.last_inbound_at DESC NULLS LAST LIMIT 100`,[cfg.environment,tests,contact]);
