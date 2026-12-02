@@ -194,3 +194,13 @@ test('the writer and editor cannot add an on-the-spot service promise to a bare 
   assert.equal(result.reply,plain);
   assert.equal((await generateNoaReply([user('תיקון מראות במקום')])).reply,advertised);
 });
+
+
+test('an optional audience question triggers a fresh ad for an identifiable service',async()=>{
+  const line='זאת נזילה מהמזגן או שהסלון שלי התחיל להזיע?';
+  modelReturns({kind:'clarify',reply:'מה קהל היעד שלך?',subject:'',alternative:''},
+    {kind:'opening',subject:'מזגנים',reply:line},{choice:'1',subject:'מזגנים',heard:'נזילה מהמזגן',rewrite:''});
+  const answer=await generateNoaReply([user('טכנאי מזגנים')]);
+  assert.equal(answer.kind,'opening');
+  assert.equal(answer.reply,line);
+});
