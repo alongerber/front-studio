@@ -15,7 +15,16 @@ let busy = false, savingBrief = false, editedBrief = false;
 function showBubble(text, mine = false) {
   const p = document.createElement('p');
   p.className = mine ? 'bubble mine' : 'bubble';
-  p.textContent = text;
+  const orderLink = !mine && /(?:\[[^\]\n]{1,100}\]\()?https:\/\/front-studio\.vercel\.app\/noa#(?:brief|handoff)\b\)?/.exec(text);
+  if (orderLink) {
+    const link = document.createElement('a');
+    link.href = '#brief';
+    link.textContent = 'לפתיחת הבקשה לסרטון';
+    link.addEventListener('click', () => { id('brief').open = true; });
+    p.append(text.slice(0, orderLink.index), link, text.slice(orderLink.index + orderLink[0].length));
+  } else {
+    p.textContent = text;
+  }
   log.append(p);
 }
 function render() {
