@@ -66,3 +66,13 @@ test('only the grounded editorial revision is exposed to the customer', async ()
   assert.equal(result.reply, better);
   assert.equal(calls.length, 2);
 });
+test('a repeated category cannot rescue a hook about a prop the viewer has never seen', async () => {
+  const subject = 'עתיקות';
+  const vague = 'ביקשת שאחזיק את הקטן הזה. עתיקות ומזכרות הולנדיות לא עוברות דירה לבד.';
+  const clear = 'עוד מגנט מאמסטרדם? המקרר כבר ראה עולם. הפעם נחפש בשבילך עתיקות מהולנד.';
+  modelReturns({kind:'opening',subject,reply:vague,alternative:clear},
+    {subject, first:{setup:'תראה את הקטן הזה.',payoff:'יש כאן עתיקות.'}, second:{setup:'',payoff:''}});
+  const result = await generateNoaReply([user('עתיקות ומזכרות הולנדיות')]);
+  assert.equal(result.kind, 'opening');
+  assert.equal(result.reply, clear);
+});

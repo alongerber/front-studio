@@ -12,7 +12,7 @@ const log = id('log'), msg = id('msg'), notice = id('notice'), lead = id('lead')
 const testNote = 'זו בדיקה. הפרטים נשארים אצלך.';
 const leadMessage = lead.elements.message;
 let busy = false, savingBrief = false, editedBrief = false;
-function showBubble(text, mine = false) {
+function showBubble(text, mine = false, kind) {
   const p = document.createElement('p');
   p.className = mine ? 'bubble mine' : 'bubble';
   const orderLink = !mine && /(?:\[[^\]\n]{1,100}\]\()?https:\/\/front-studio\.vercel\.app\/noa#(?:brief|handoff)\b\)?/.exec(text);
@@ -25,6 +25,12 @@ function showBubble(text, mine = false) {
   } else {
     p.textContent = text;
   }
+  if (!mine && kind === 'opening') {
+    const label = document.createElement('strong');
+    label.className = 'opening-label';
+    label.textContent = 'פתיחת הפרסומת שלך';
+    p.prepend(label);
+  }
   log.append(p);
 }
 function render() {
@@ -32,7 +38,7 @@ function render() {
   if (!state.turns.length && !state.pending) showBubble('אני צריכה ממך רק פרט אחד. מה המוצר או השירות שנפרסם?');
   for (const turn of state.turns) {
     showBubble(turn.message, true);
-    showBubble(turn.reply);
+    showBubble(turn.reply, false, turn.kind);
   }
   if (state.pending) showBubble(state.pending.message, true);
   id('reset').hidden = !state.turns.length && !state.pending;
@@ -69,7 +75,7 @@ async function talk(raw) {
     if (!res.ok) throw new Error(String(res.status));
     const data = await res.json();
     if (data.engine !== 'model' || typeof data.reply !== 'string' || !data.reply.trim()) throw new Error('empty');
-    state.turns.push({ message, reply: data.reply, engine: data.engine });
+    state.turns.push({ message, reply: data.reply, engine: data.engine, kind: data.kind });
     state.turns = state.turns.slice(-12);
     state.pending = null;
     notice.textContent = '';
