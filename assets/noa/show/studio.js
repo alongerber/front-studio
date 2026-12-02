@@ -1,0 +1,155 @@
+const id = value => document.getElementById(value);
+const test = new URLSearchParams(location.search).get('test') === '1';
+const storeKey = test ? 'front-noa-speaker-trial-v2' : 'front-noa-speaker-v2';
+const fresh = () => ({ session: crypto.randomUUID(), turns: [], pending: null, leadRef: crypto.randomUUID() });
+let state;
+try { state = JSON.parse(sessionStorage.getItem(storeKey)); } catch {}
+if (!state || !Array.isArray(state.turns)) state = fresh();
+function save() {
+  try { sessionStorage.setItem(storeKey, JSON.stringify(state)); } catch {}
+}
+const log = id('log'), msg = id('msg'), notice = id('notice'), lead = id('lead');
+const testNote = 'זו בדיקה. הפרטים נשארים אצלך.';
+const leadMessage = lead.elements.message;
+let busy = false, savingBrief = false, editedBrief = false;
+function showBubble(text, mine = false) {
+  const p = document.createElement('p');
+  p.className = mine ? 'bubble mine' : 'bubble';
+  p.textContent = text;
+  log.append(p);
+}
+function render() {
+  log.replaceChildren();
+  if (!state.turns.length && !state.pending) showBubble('מה מוכרים אצלך? אנסה לכתוב את המשפט הראשון של הפרסומת שלך.');
+  for (const turn of state.turns) {
+    showBubble(turn.message, true);
+    showBubble(turn.reply);
+  }
+  if (state.pending) showBubble(state.pending.message, true);
+  id('reset').hidden = !state.turns.length && !state.pending;
+  const last = state.turns.at(-1);
+  id('continuation').hidden = !last;
+  if (last) {
+    const draft = 'היי נועה, דיברנו באתר.\nכתבתי לך: ' + last.message.slice(0, 220) +
+      '\nענית לי: ' + last.reply.slice(0, 400) + '\nאפשר להמשיך מכאן?';
+    const url = new URL(id('continue-wa').href);
+    url.searchParams.set('text', draft);
+    id('continue-wa').href = url.href;
+  }
+  log.scrollTop = log.scrollHeight;
+}
+function fillBrief() {
+  if (!editedBrief) leadMessage.value = (state.turns.at(-1)?.reply || '').slice(0, leadMessage.maxLength);
+}
+async function talk(raw) {
+  const message = raw.trim();
+  if (busy || !message) return;
+  window.FRONT?.diagnostic?.('agent_requested');
+  if (state.pending?.message !== message) state.pending = { id: crypto.randomUUID(), message };
+  save();
+  render();
+  busy = true;
+  id('send').disabled = id('reset').disabled = true;
+  notice.textContent = 'נועה כותבת…';
+  msg.value = '';
+  try {
+    const res = await fetch('/api/noa/chat', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ session: state.session, ...state.pending }), signal: AbortSignal.timeout(37000)
+    });
+    if (!res.ok) throw new Error(String(res.status));
+    const data = await res.json();
+    if (data.engine !== 'model' || typeof data.reply !== 'string' || !data.reply.trim()) throw new Error('empty');
+    state.turns.push({ message, reply: data.reply, engine: data.engine });
+    state.turns = state.turns.slice(-12);
+    state.pending = null;
+    notice.textContent = '';
+    fillBrief();
+    window.FRONT?.diagnostic?.('agent_ui_ready');
+  } catch (error) {
+    window.FRONT?.diagnostic?.('agent_load_failed');
+    msg.value = message;
+    notice.textContent = error.message === '429' ? 'יש כרגע עומס. ההודעה נשמרה ואפשר לנסות שוב מאוחר יותר.' : 'ההודעה נשמרה כאן. אפשר ללחוץ שוב על שליחה.';
+  } finally {
+    busy = false;
+    id('send').disabled = id('reset').disabled = false;
+    save();
+    render();
+  }
+}
+id('chat').addEventListener('submit', event => { event.preventDefault(); talk(msg.value); });
+msg.addEventListener('keydown', event => {
+  if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+    event.preventDefault();
+    id('chat').requestSubmit();
+  }
+});
+id('reset').addEventListener('click', () => {
+  if (busy || savingBrief) return;
+  state = fresh();
+  editedBrief = false;
+  lead.reset();
+  lead.hidden = false;
+  lead.querySelector('button').disabled = false;
+  id('leadstatus').textContent = test ? testNote : '';
+  msg.value = notice.textContent = '';
+  save(); render(); msg.focus();
+});
+const scenes = [
+  [id('scene-title').textContent, id('line').textContent],
+  ['הפתיחה שלי למנעולן', '״יש מפתח רזרבי אצל האקס שלי. לפני שאני כותבת לו ׳ער?׳, כמה עולה לפתוח דלת?״'],
+  ['הפתיחה שלי למאפייה', '״קניתי שישה קרואסונים לאורחים. עכשיו אני צריכה לקנות שישה קרואסונים לאורחים.״']
+];
+const choices = [...document.querySelectorAll('[data-scene]')];
+for (const button of choices) {
+  button.addEventListener('click', () => {
+    const [title, line] = scenes[Number(button.dataset.scene)];
+    choices.forEach(choice => choice.setAttribute('aria-pressed', String(choice === button)));
+    id('scene-title').textContent = title;
+    id('line').textContent = line;
+  });
+}
+const film = id('film'), cinema = id('cinema');
+id('play').addEventListener('click', () => { cinema.showModal(); film.play().catch(() => {}); });
+id('closefilm').addEventListener('click', () => cinema.close());
+cinema.addEventListener('click', event => { if (event.target === cinema) cinema.close(); });
+cinema.addEventListener('close', () => { film.pause(); id('play').focus({ preventScroll: true }); });
+function openLinkedSection() {
+  const old = { '#handoff':'brief', '#meital':'chat-room', '#offer-title':'package' };
+  const target = old[location.hash];
+  if (target) {
+    history.replaceState(null, '', location.pathname + location.search + '#' + target);
+    id(target).scrollIntoView();
+  }
+  if (location.hash === '#brief') id('brief').open = true;
+}
+window.addEventListener('hashchange', openLinkedSection);
+openLinkedSection();
+leadMessage.addEventListener('input', () => { editedBrief = true; });
+lead.addEventListener('submit', async event => {
+  event.preventDefault();
+  const status = id('leadstatus'), button = lead.querySelector('button');
+  if (test) { status.textContent = testNote; return; }
+  if (savingBrief) return;
+  savingBrief = button.disabled = true;
+  status.textContent = 'שולחת את הבקשה…';
+  try {
+    const form = new FormData(lead);
+    const res = await fetch('/api/support', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ kind: 'contact', source: 'noa', client_ref: state.leadRef, name: form.get('name'),
+        phone: form.get('phone'), contact_consent: true, message: 'בקשת הפקה עם נועה · 590 ₪\n' + form.get('message') })
+    });
+    if (!res.ok || !(await res.json()).saved) throw new Error('unsaved');
+    status.textContent = 'בקשת ההפקה התקבלה. המספר והכיוון שלך נשמרו להמשך בכתב.';
+    lead.hidden = true;
+  } catch {
+    status.textContent = 'הבקשה לא אושרה. אפשר לנסות שוב.';
+    button.disabled = false;
+  } finally { savingBrief = false; }
+});
+fillBrief();
+if (test) id('leadstatus').textContent = testNote;
+if (state.pending) { msg.value = state.pending.message; notice.textContent = 'אפשר ללחוץ על שליחה כדי להמשיך.'; }
+render();
+window.FRONT?.diagnostic?.('app_ready');
