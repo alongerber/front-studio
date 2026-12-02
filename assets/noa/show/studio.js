@@ -29,7 +29,7 @@ function showBubble(text, mine = false) {
 }
 function render() {
   log.replaceChildren();
-  if (!state.turns.length && !state.pending) showBubble('מה מוכרים אצלך? אנסה לכתוב את המשפט הראשון של הפרסומת שלך.');
+  if (!state.turns.length && !state.pending) showBubble('אני צריכה ממך רק פרט אחד. מה המוצר או השירות שנפרסם?');
   for (const turn of state.turns) {
     showBubble(turn.message, true);
     showBubble(turn.reply);
@@ -107,7 +107,7 @@ id('reset').addEventListener('click', () => {
 const scenes = [
   [id('scene-title').textContent, id('line').textContent],
   ['הפתיחה שלי למנעולן', '״יש מפתח רזרבי אצל האקס שלי. לפני שאני כותבת לו ׳ער?׳, כמה עולה לפתוח דלת?״'],
-  ['הפתיחה שלי למאפייה', '״קניתי שישה קרואסונים לאורחים. עכשיו אני צריכה לקנות שישה קרואסונים לאורחים.״']
+  ['הפתיחה שלי למאפייה', '״יש לי משהו חם בשבילך. אם כבר אוכלים קרואסון שקדים במיטה, לפחות תביא צלחת.״']
 ];
 const choices = [...document.querySelectorAll('[data-scene]')];
 for (const button of choices) {

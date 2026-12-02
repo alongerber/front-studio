@@ -170,10 +170,10 @@ test('only the enrolled owner can use the trial command, duplicate delivery and 
     globalThis.fetch=async(url,opts)=>{
       if(!String(url).includes('ai-gateway.vercel.sh')) return previous(url,opts);
       assert.match(JSON.parse(opts.body).messages.at(-1).content,/משאיות/);
-      return Response.json({choices:[{message:{content:'מי מתקן פנצ׳ר למשאית בשתיים בבוקר?'}}]});
+      return Response.json({choices:[{message:{content:JSON.stringify({kind:'opening',subject:'משאיות',reply:'מי מתקן פנצ׳ר למשאית בשתיים בבוקר?',alternative:'תיקון משאיות בשתיים בבוקר?'})}}]});
     };
     assert.equal((await send(inbound,incoming('trial-idea','משאיות'))).status,200);
-    assert.match(metaCalls().at(-1).body.text.body,/משאית/);
+    assert.match(metaCalls().at(-1).body.text.body,/משאיות/);
     assert.equal(agentCalls().length,1);
     assert.equal((await send(inbound,incoming('trial-stop','סיימתי בדיקה'))).status,200);
     assert.equal((await sql('SELECT noa_pilot_active FROM wa_chats'))[0].noa_pilot_active,false);
@@ -196,8 +196,9 @@ test('public Noa source uses a new history, blocks old sales tools and gives per
   try{
     globalThis.fetch=async(url,opts)=>{
       if(!String(url).includes('ai-gateway.vercel.sh'))return base(url,opts);
-      conversations.push(JSON.parse(opts.body).messages);
-      return Response.json({choices:[{message:{content:'בוא ננסה רעיון על המצלמה שלך.'},finish_reason:'stop'}]});
+      const messages = JSON.parse(opts.body).messages;
+      if (messages.at(-1).content !== 'עריכה סופית לפתיחה לפי בקשת הלקוח האחרונה.') conversations.push(messages);
+      return Response.json({choices:[{message:{content:JSON.stringify({kind:'opening',subject:'מצלמות ישנות',reply:'מצלמות ישנות. מה נשאר בפילם?',alternative:'כמה סודות יש בתוך מצלמות ישנות?'})},finish_reason:'stop'}]});
     };
     const first=incoming('noa-a','היי, ראיתי את הסרטון של נועה. העסק שלי: מצלמות ישנות',who);
     await send(inbound,first);
@@ -227,7 +228,7 @@ test('Noa accepts the website button, a website draft and a direct greeting on t
     globalThis.fetch = async (url, opts) => {
       if (!String(url).includes('ai-gateway.vercel.sh')) return base(url, opts);
       requests.push(JSON.parse(opts.body).messages);
-      return Response.json({choices:[{message:{content:'נמשיך מכאן.'},finish_reason:'stop'}]});
+      return Response.json({choices:[{message:{content:JSON.stringify({kind:'chat',subject:'',reply:'נמשיך מכאן.',alternative:''})},finish_reason:'stop'}]});
     };
     const context = 'כתבתי לך: מאפייה\nענית לי: הכיוון הוא קרואסון שקדים\nאפשר להמשיך מכאן?';
     await send(inbound, incoming('noa-web-draft', 'היי נועה, דיברנו באתר.\n' + context, '972500001112'));
