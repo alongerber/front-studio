@@ -85,6 +85,8 @@ cinema.addEventListener('close',()=>{film.pause();syncMotion();byId('play').focu
 const header=document.querySelector('.top');
 const updateHeader=()=>header.classList.toggle('on',window.scrollY>24);
 window.addEventListener('scroll',updateHeader,{passive:true});updateHeader();labelMotion();
+function showHandoff(){if(location.hash==='#handoff')byId('handoff').open=true;}
+window.addEventListener('hashchange',showHandoff);showHandoff();
 if(location.hash==='#meital'){history.replaceState(null,'',location.pathname+location.search+'#chat-room');byId('chat-room').scrollIntoView();}
 const latest=state.turns.at(-1);
 lead.elements.message.value=latest?'הכיוון לסרטון עם נועה ב־590 ₪:\n'+latest.reply:'אשמח לשמוע מאלון על סרטון עם נועה ב־590 ₪.';
