@@ -1,7 +1,7 @@
 import { cfg } from '../../lib/config.js';
 import { one, q } from '../../lib/db.js';
 import { rateLimit } from '../../lib/store.js';
-import { generateNoaReply } from '../../lib/noa-meital.js';
+import { generateNoaReply } from '../../lib/noa-agent.js';
 import { json, handle, readJson, clientIp, isUuid, sha256, httpError, uuid } from '../../lib/util.js';
 
 export const POST = handle(async request => {
@@ -9,7 +9,7 @@ export const POST = handle(async request => {
   if (origin && origin!==new URL(request.url).origin) throw httpError(403,'origin');
   const b=await readJson(request, 6400);
   if (!isUuid(b.session) || !isUuid(b.id) || typeof b.message!=='string' || !b.message.trim() || b.message.length>900) throw httpError(400,'invalid_message');
-  const key=sha256(b.session), env=cfg.environment, lease=uuid();
+  const key=sha256('noa-voice-v2:'+b.session), env=cfg.environment, lease=uuid();
   await rateLimit('noa:'+sha256(clientIp(request)||'unknown').slice(0,20),16);
   await q(`INSERT INTO noa_dialogs (environment,session_hash) VALUES ($1,$2) ON CONFLICT DO NOTHING`,[env,key]);
   const dialog=await one(`UPDATE noa_dialogs SET claim=$3,claim_until=now()+interval '40 seconds'
