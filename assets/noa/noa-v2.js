@@ -14,7 +14,7 @@ function bubble(text,mine=false) {
 }
 function render() {
   log.replaceChildren();
-  if (!state.turns.length && !state.pending) bubble('ביקשתי שם של עסק. אני עדיין סקרנית. מה שלך?');
+  if (!state.turns.length && !state.pending) bubble('מה מוכרים אצלך? אפשר לענות כמו שמסבירים לחבר. את הניסוח לפרסומת תשאירו לי.');
   for (const turn of state.turns) {bubble(turn.message,true);bubble(turn.reply);}
   if(state.pending) bubble(state.pending.message,true);
   byId('reset').hidden=!state.turns.length&&!state.pending;
@@ -51,40 +51,37 @@ msg.addEventListener('keydown',event=>{
 });
 byId('reset').addEventListener('click',()=>{if(busy)return;state=fresh();msg.value='';notice.textContent='';lead.elements.message.value='מסלול נועה ב־590 ₪';save();render();msg.focus();});
 const scenes = [
-  '״מה קרה אתמול על הספה זה בינינו. הכתם של היין קצת פחות דיסקרטי.״',
-  '״אני בפיג׳מה. אתה עם ארגז כלים. לפני שהשכנים יסיקו מסקנות, אתה יכול לפתוח לי את הדלת?״',
-  '״הוא הבטיח להביא לי משהו חם למיטה. זה קרואסון שקדים. בדיעבד, בחירה נכונה.״'
+  { stock: byId('stock').textContent, line: byId('line').textContent },
+  { stock: '״שירותי מנעולנות ופתיחת דלתות.״', line: '״יש מפתח רזרבי אצל האקס שלי. לפני שאני כותבת לו ׳ער?׳, כמה עולה לפתוח דלת?״' },
+  { stock: '״מאפים טריים היישר מהתנור.״', line: '״קניתי שישה קרואסונים לאורחים. עכשיו אני צריכה לקנות שישה קרואסונים לאורחים.״' }
 ];
-document.querySelectorAll('[data-scene]').forEach(button=>button.addEventListener('click',()=>{
-  document.querySelectorAll('[data-scene]').forEach(b=>b.setAttribute('aria-pressed',String(b===button)));
-  byId('line').textContent=scenes[Number(button.dataset.scene)];
-}));
-const loop=byId('loop'), film=byId('film'), cinema=byId('cinema'), pause=byId('pause');
-const motion=matchMedia('(prefers-reduced-motion: reduce)');
-let wantMotion=!motion.matches && !navigator.connection?.saveData, inView=true;
-function syncMotion(){
-  if(!wantMotion||!inView||document.hidden||cinema.open){loop.pause();return;}
-  if(!loop.getAttribute('src'))loop.src='/assets/noa/media-v2/hero-loop.mp4';
-  loop.play().catch(()=>{});
+const choices = [...document.querySelectorAll('[data-scene]')];
+for (const button of choices) {
+  button.addEventListener('click', () => {
+    const scene = scenes[Number(button.dataset.scene)];
+    choices.forEach(choice => choice.setAttribute('aria-pressed', String(choice === button)));
+    byId('stock').textContent = scene.stock;
+    byId('line').textContent = scene.line;
+  });
 }
-function labelMotion(){
-  pause.textContent=loop.paused?'▷':'Ⅱ';
-  pause.setAttribute('aria-label',loop.paused?'הפעלת התנועה':'עצירת התנועה');
-  pause.setAttribute('aria-pressed',String(loop.paused));
+for (const link of document.querySelectorAll('[data-compose]')) {
+  link.addEventListener('click', () => msg.focus({ preventScroll: true }));
 }
-pause.hidden=false;
-pause.addEventListener('click',()=>{wantMotion=loop.paused;syncMotion();labelMotion();});
-loop.addEventListener('play',labelMotion);loop.addEventListener('pause',labelMotion);
-new IntersectionObserver(entries=>{inView=entries[0].isIntersecting;syncMotion();}).observe(loop);
-document.addEventListener('visibilitychange',syncMotion);
-motion.addEventListener('change',e=>{wantMotion=!e.matches;syncMotion();});
-byId('play').addEventListener('click',()=>{cinema.showModal();syncMotion();film.play().catch(()=>{});});
-byId('closefilm').addEventListener('click',()=>cinema.close());
-cinema.addEventListener('click',e=>{if(e.target===cinema)cinema.close();});
-cinema.addEventListener('close',()=>{film.pause();syncMotion();byId('play').focus({preventScroll:true});});
-const header=document.querySelector('.top');
-const updateHeader=()=>header.classList.toggle('on',window.scrollY>24);
-window.addEventListener('scroll',updateHeader,{passive:true});updateHeader();labelMotion();
+const film = byId('film');
+const cinema = byId('cinema');
+const play = byId('play');
+play.addEventListener('click', () => {
+  cinema.showModal();
+  film.play().catch(() => {});
+});
+byId('closefilm').addEventListener('click', () => cinema.close());
+cinema.addEventListener('click', event => {
+  if (event.target === cinema) cinema.close();
+});
+cinema.addEventListener('close', () => {
+  film.pause();
+  play.focus({ preventScroll: true });
+});
 function showHandoff(){if(location.hash==='#handoff')byId('handoff').open=true;}
 window.addEventListener('hashchange',showHandoff);showHandoff();
 if(location.hash==='#meital'){history.replaceState(null,'',location.pathname+location.search+'#chat-room');byId('chat-room').scrollIntoView();}
