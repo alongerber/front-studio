@@ -153,17 +153,17 @@ test('a chat without a delivery recipient holds callbacks without sending to Met
   assert.equal((await send(reply,output())).data.held,'paused_or_expired');assert.equal(metaCalls().length,0);
 });
 
-test('only the enrolled owner switches to Noa, duplicate delivery and exiting preserve the existing conversation',async()=>{
+test('only the enrolled owner can use the trial command, duplicate delivery and exit keep identities separate',async()=>{
   await send(inbound,incoming()); await send(reply,output());
   await sql("UPDATE wa_chats SET noa_pilot_eligible=true WHERE contact_id='972500000001'");
   const start=incoming('trial-start','בדיקת נועה');
   assert.equal((await send(inbound,start)).status,200);
   const n=metaCalls().length;
-  assert.match(metaCalls().at(-1).body.text.body,/מיטל/);
+  assert.match(metaCalls().at(-1).body.text.body,/נועה/);
   assert.equal((await send(inbound,start)).status,200);
   assert.equal(metaCalls().length,n);
   const row=(await sql('SELECT noa_pilot_active,conversation_id FROM wa_chats'))[0];
-  assert.equal(row.noa_pilot_active,true); assert.equal(row.conversation_id,'conv1');
+  assert.equal(row.noa_pilot_active,true); assert.equal(row.conversation_id,null);
   const previous=globalThis.fetch;
   process.env.AI_GATEWAY_API_KEY='only-a-local-test';
   try{
@@ -178,9 +178,40 @@ test('only the enrolled owner switches to Noa, duplicate delivery and exiting pr
     assert.equal((await send(inbound,incoming('trial-stop','סיימתי בדיקה'))).status,200);
     assert.equal((await sql('SELECT noa_pilot_active FROM wa_chats'))[0].noa_pilot_active,false);
     await send(inbound,incoming('normal','המשך'));
-    assert.equal(agentCalls().at(-1).body.conversation_id,'conv1');
+    assert.equal(agentCalls().at(-1).body.conversation_id,undefined);
     await send(inbound,incoming('other','FRONT-QA שלום','972500000002'));
     await send(inbound,incoming('their-test','בדיקת נועה','972500000002'));
     assert.equal(agentCalls().at(-1).body.user_message_id,'their-test');
   }finally{globalThis.fetch=previous;delete process.env.AI_GATEWAY_API_KEY;}
+});
+
+test('public Noa source uses a new history, blocks old sales tools and gives perfume back its own route',async()=>{
+  process.env.WA_MODE='live';
+  const {salesChat,salesToken}=await import('../lib/wa-sales.js');
+  const who='972500000009';
+  await send(inbound,incoming('perfume-a','פרטים',who));
+  const old=salesToken(who);
+  const base=globalThis.fetch, conversations=[];
+  process.env.AI_GATEWAY_API_KEY='test-only';
+  try{
+    globalThis.fetch=async(url,opts)=>{
+      if(!String(url).includes('ai-gateway.vercel.sh'))return base(url,opts);
+      conversations.push(JSON.parse(opts.body).messages);
+      return Response.json({choices:[{message:{content:'בוא ננסה רעיון על המצלמה שלך.'},finish_reason:'stop'}]});
+    };
+    const first=incoming('noa-a','היי, ראיתי את הסרטון של נועה. העסק שלי: מצלמות ישנות',who);
+    await send(inbound,first);
+    assert.equal(conversations[0].at(-1).content,'מצלמות ישנות');
+    assert.equal(conversations[0].length,2);
+    assert.equal(agentCalls().length,1);
+    await assert.rejects(salesChat(old),/offer_changed/);
+    assert.ok((await send(reply,output(['perfume-a']))).status!==200 || metaCalls().length===1);
+    await send(inbound,first);
+    assert.equal(conversations.length,1);
+    await send(inbound,incoming('noa-b','תנסי כיוון חדש',who));
+    assert.ok(conversations[1].some(m=>m.content==='מצלמות ישנות'));
+    await send(inbound,incoming('back','היי, ראיתי את פרסומת הטונה. העסק שלי: מצלמות',who));
+    assert.equal(agentCalls().length,2);
+    await assert.rejects(salesChat(old),/offer_changed/);
+  }finally{globalThis.fetch=base;delete process.env.AI_GATEWAY_API_KEY;}
 });
