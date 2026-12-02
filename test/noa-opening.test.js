@@ -204,3 +204,12 @@ test('an optional audience question triggers a fresh ad for an identifiable serv
   assert.equal(answer.kind,'opening');
   assert.equal(answer.reply,line);
 });
+
+
+test('a Hebrew final letter and a double prefix still ground a revised opening in the original product',async()=>{
+  const prior='שוב רבים על השלט.';
+  const line='המלצר כבר מכיר את השולחן שהמזגן מטפטף עליו. גם הטכנאי מכיר?';
+  modelReturns({kind:'opening',subject:'מזגן',reply:line},null,null);
+  const result=await generateNoaReply([user('טכנאי מזגנים'),{role:'assistant',content:prior},user('עוד כיוון הפעם למסעדות')]);
+  assert.equal(result.reply,line);
+});
