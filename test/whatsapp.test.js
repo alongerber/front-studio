@@ -196,7 +196,8 @@ test('public Noa source uses a new history, blocks old sales tools and gives per
   try{
     globalThis.fetch=async(url,opts)=>{
       if(!String(url).includes('ai-gateway.vercel.sh'))return base(url,opts);
-      conversations.push(JSON.parse(opts.body).messages);
+      const messages = JSON.parse(opts.body).messages;
+      if (messages.at(-1).content !== 'עריכה סופית לפתיחה לפי בקשת הלקוח האחרונה.') conversations.push(messages);
       return Response.json({choices:[{message:{content:JSON.stringify({kind:'opening',subject:'מצלמות ישנות',reply:'מצלמות ישנות. מה נשאר בפילם?',alternative:'כמה סודות יש בתוך מצלמות ישנות?'})},finish_reason:'stop'}]});
     };
     const first=incoming('noa-a','היי, ראיתי את הסרטון של נועה. העסק שלי: מצלמות ישנות',who);

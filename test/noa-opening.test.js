@@ -25,7 +25,7 @@ function modelReturns(...drafts) {
   globalThis.fetch = async (_url, options) => {
     requests.push(JSON.parse(options.body));
     const draft = drafts.shift();
-    return Response.json({choices:[{finish_reason:'stop', message:{content:JSON.stringify(draft)}}]});
+    return Response.json({choices:[{finish_reason:'stop', message:{content:JSON.stringify(draft ?? null)}}]});
   };
   return requests;
 }
@@ -34,7 +34,7 @@ test('a bare product gets the grounded version when the suggested teaser misses 
   const alternative = 'מה יש לך בתיק? גם חיתולים למבוגרים הם עניין פרטי.';
   const calls = modelReturns({kind:'opening',subject:'חיתולים למבוגרים',reply:'תעשי את הרעש, לא את החשבון.',alternative});
   assert.equal((await generateNoaReply([user('חיתולים למבוגרים')])).reply, alternative);
-  assert.equal(calls.length, 1);
+  assert.equal(calls.length, 2);
   assert.equal(calls[0].response_format.type, 'json_schema');
 });
 test('a subject absent from the customer brief is discarded and a grounded retry is used', async () => {
@@ -44,14 +44,25 @@ test('a subject absent from the customer brief is discarded and a grounded retry
   );
   const result = await generateNoaReply([user('מנעולן')], 'WhatsApp');
   assert.match(result.reply,/מנעולן/);
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 3);
 });
 test('revisions can use the customer’s previous product; ambiguous brand names and pricing stay conversational', async () => {
-  modelReturns({kind:'opening',subject:'מנעולן',reply:'יש מפתח אצל האקס. כמה עולה מנעולן?',alternative:'מנעולן עד הדלת?'},
+  modelReturns({kind:'opening',subject:'מנעולן',reply:'יש מפתח אצל האקס. כמה עולה מנעולן?',alternative:'מנעולן עד הדלת?'}, null,
     {kind:'clarify',subject:'',reply:'מה מוכרים באורקה?',alternative:''},
     {kind:'chat',subject:'',reply:'590 ₪ לסרטון.',alternative:''});
   const context = [user('מנעולן'), {role:'assistant',content:'כיוון קודם'}, user('זה לא קשור. תנסי שוב')];
   assert.match((await generateNoaReply(context)).reply,/מנעולן/);
   assert.equal((await generateNoaReply([user('אורקה')])).reply,'מה מוכרים באורקה?');
   assert.equal((await generateNoaReply([user('כמה עולה הסרטון?')])).reply,'590 ₪ לסרטון.');
+});
+test('only the grounded editorial revision is exposed to the customer', async () => {
+  const subject = 'קרואסון';
+  const better = 'הבטחתי להביא משהו חם למיטה. מישהו אמר שקרואסון לא נחשב?';
+  const calls = modelReturns(
+    {kind:'opening',subject,reply:'קרואסון של אושר.',alternative:'קרואסון לכל אחד.'},
+    {kind:'opening',subject,reply:better,alternative:'מי השאיר פירורי קרואסון במיטה?'}
+  );
+  const result = await generateNoaReply([user('קרואסון')]);
+  assert.equal(result.reply, better);
+  assert.equal(calls.length, 2);
 });
