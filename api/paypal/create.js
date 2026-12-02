@@ -23,5 +23,5 @@ export const POST = handle(async (request) => {
   const pp = await createPaypalOrder(o.order_id, product);
   await q(`UPDATE orders SET paypal_order_id = $2, status = CASE WHEN status = 'created' THEN 'checkout' ELSE status END, updated_at = now() WHERE order_id = $1`, [o.order_id, pp.id]);
   await serverEvent('checkout_created', { eventId: `checkout_created:${pp.id}`, orderId: o.order_id, sessionId: o.session_id, anonymousId: o.anonymous_id, channel: 'paypal' });
-  return json({ ok: true, id: pp.id });
+  return json({ ok: true, id: pp.id, amount: pp.purchase_units[0].amount.value, currency: pp.purchase_units[0].amount.currency_code });
 });

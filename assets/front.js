@@ -624,7 +624,7 @@
         io.observe(ui.buttons);
       });
     }).catch(function (e) {
-      if (e && e.closed && noaOrder) return say('ההזמנה כרגע סגורה לתשלום. אפשר לכתוב לי בוואטסאפ.', 'err');
+      if (e && e.closed && noaOrder) return say('ההזמנה כרגע סגורה לתשלום. אפשר לכתוב לי בעמוד של נועה.', 'err');
       if (e && e.closed) return say('ההזמנה עוד לא פתוחה לתשלום. אפשר לדבר עם מיטל או לפנות דרך עזרה בהזמנה.', 'err');
       report('paypal_load', e);
       if (!F.live) return say(e && e.message === 'paypal_not_configured' ? 'סביבת בדיקה — אין להעביר כסף. תשלום הבדיקה (PayPal Sandbox) עדיין לא מחובר.' : 'סביבת בדיקה — אין להעביר כסף. לא הצלחנו לטעון את PayPal Sandbox.', 'err');

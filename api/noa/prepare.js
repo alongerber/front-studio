@@ -21,7 +21,7 @@ export const POST = handle(async request => {
             AND paid_at IS NULL AND status IN ('created','checkout','failed') RETURNING order_id`,
      params:[order.order_id,JSON.stringify(contact),JSON.stringify(brief)]},
     {text:`INSERT INTO notify_outbox(id,action,order_id,secret_link)
-            SELECT 'receipt:' || order_id,'receipt',order_id,$2 FROM orders WHERE order_id=$1 AND paid_at IS NULL AND $3
+            SELECT 'receipt:' || order_id,'receipt',order_id,$2 FROM orders WHERE order_id=$1 AND paid_at IS NULL AND status IN ('created','checkout','failed') AND $3
             ON CONFLICT (id) DO UPDATE SET secret_link=EXCLUDED.secret_link WHERE notify_outbox.status='pending'`,
      params:[order.order_id,orderLink(order,b.token),canMail]}
   ]);
