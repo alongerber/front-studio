@@ -19,6 +19,7 @@ export const POST = handle(async (request) => {
   await q(`UPDATE orders SET consent = $2::jsonb, meta_user = $3::jsonb,
              anonymous_id = CASE WHEN $4 THEN COALESCE(anonymous_id, $5) ELSE NULL END,
              session_id   = CASE WHEN $4 THEN COALESCE(session_id, $6) ELSE NULL END,
+             noa_channel = CASE WHEN $4 OR EXISTS (SELECT 1 FROM wa_checkout_links w WHERE w.order_id=orders.order_id) THEN noa_channel ELSE NULL END,
              attribution  = CASE WHEN $4 THEN attribution ELSE NULL END,
              updated_at = now()
            WHERE order_id = $1`,

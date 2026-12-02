@@ -8,9 +8,13 @@
   var F = window.FRONT = window.FRONT || {};
   var meta = document.querySelector('meta[name="front-build"]');
   var noaOrder = document.body && document.body.dataset.offer === 'noa-order';
+  var noaLanding = document.body && document.body.dataset.offer === 'noa';
+  var noaOffer = noaOrder || noaLanding;
+  var entryParams = new URLSearchParams(location.search);
+  var noaTest = noaOffer && (entryParams.get('test') === '1' || entryParams.get('utm_source') === 'qa');
   var CFG = F.CFG = {
     pixel: '', clarity: 'xdrn5fa9p1', agent: '',   // pixel and agent are set only by the server (/api/config)
-    version: meta ? meta.content : 'v5', wa: '', price: noaOrder ? 590 : 1290, product: noaOrder ? 'noa_590' : 'ad_1290'
+    version: meta ? meta.content : 'v5', wa: '', price: noaOffer ? 590 : 1290, product: noaOffer ? 'noa_590' : 'ad_1290'
   };
 
   /* ── small utils ── */
@@ -47,13 +51,13 @@
     consent = { analytics: analytics ? 'granted' : 'denied', ads: ads ? 'granted' : 'denied', ts: Date.now() };
     wr(L, CK, consent);
     syncConsent();                                     // an existing order follows the latest choice (before any reload)
-    if (!A()) { buffer.length = 0; queue.length = 0; setCookie('front_aid', '', 0); wr(L, 'front_ft', null); wr(L, 'front_sess', null); clearTimeout(flushT); flushT = 0; retryAttempt = 0; }
+    if (!A()) { buffer.length = 0; queue.length = 0; setCookie('front_aid', '', 0); wr(L, 'front_ft', null); wr(L, 'front_lt', null); wr(L, 'front_sess', null); clearTimeout(flushT); flushT = 0; retryAttempt = 0; }
     if ((wasA && !A()) || (wasAD && !AD())) {        // tools that already loaded cannot be unloaded: revoke and reload
       try { if (window.fbq && !AD()) fbq('consent', 'revoke'); } catch (e) {}
       location.reload(); return;
     }
     applyConsent();
-    if (A()) { track('consent_updated', { analytics: consent.analytics, ads: consent.ads }); for (var i = 0; i < buffer.length; i++) queue.push(buffer[i]); buffer.length = 0; flushSoon(); }
+    if (A() && !noaTest) { track('consent_updated', { analytics: consent.analytics, ads: consent.ads }); for (var i = 0; i < buffer.length; i++) queue.push(buffer[i]); buffer.length = 0; flushSoon(); }
     else buffer.length = 0;
     hideBanner();
   }
@@ -71,13 +75,13 @@
 
   var clarityOn = false, pixelOn = false;
   function applyConsent() {
-    if (A() && !clarityOn && CFG.clarity) {
+    if (A() && !noaOrder && !noaTest && !clarityOn && CFG.clarity) {
       clarityOn = true;
       (function (c, l, a, r, i, t, y) { c[a] = c[a] || function () { (c[a].q = c[a].q || []).push(arguments); };
         t = l.createElement(r); t.async = 1; t.src = 'https://www.clarity.ms/tag/' + i;
         y = l.getElementsByTagName(r)[0]; y.parentNode.insertBefore(t, y); })(window, document, 'clarity', 'script', CFG.clarity);
     }
-    if (AD() && !pixelOn && CFG.pixel) {
+    if (AD() && !noaOrder && !noaTest && !pixelOn && CFG.pixel) {
       pixelOn = true;
       !function (f, b, e, v, n, t, s) { if (f.fbq) return; n = f.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments); };
         if (!f._fbq) f._fbq = n; n.push = n; n.loaded = !0; n.version = '2.0'; n.queue = []; t = b.createElement(e); t.async = !0;
@@ -175,6 +179,7 @@
   // Sent at once: these often happen right before the page is left (PayPal, WhatsApp).
   var URGENT = { checkout_clicked: 1, payment_cancelled: 1, whatsapp_click: 1, agent_start_requested: 1, consent_updated: 1 };
   function track(name, props, opts) {
+    if (noaTest) return null;
     var e = { id: uuid(), name: name, at: new Date().toISOString(), path: location.pathname, props: props || {}, cta: opts && opts.cta || null };
     try { if (A() && window.clarity && name !== 'time_summary') clarity('event', name); } catch (x) {}
     if (A()) { queue.push(e); if (URGENT[name]) flush(false); else flushSoon(); }
@@ -254,7 +259,7 @@
   F.api = api;
 
   /* ── orders (created by the server; we only keep id + token) ── */
-  var OK = noaOrder ? 'front_noa_order_v1' : 'front_order_v5';
+  var OK = noaOffer ? 'front_noa_order_v1' : 'front_order_v5';
   F.order = rd(L, OK);
   F.saveOrder = function (o) { F.order = o; wr(L, OK, o); };
   F.orderStatus = function () {
@@ -276,7 +281,7 @@
         if (F.order && st && !st.paid) return F.order;
         var ids = F.ids(), t = touches();
         pendingRef = pendingRef || uuid();
-        return api('/api/order', { product: CFG.product, consent: F.consentForServer(), anonymous_id: ids.anonymous_id, session_id: ids.session_id, first_touch: t.first, last_touch: t.last,
+        return api('/api/order', { product: CFG.product, noa_channel: noaOrder && A() ? qs.get('via') : null, consent: F.consentForServer(), anonymous_id: ids.anonymous_id, session_id: ids.session_id, first_touch: t.first, last_touch: t.last,
           fbc: fbc(), fbp: AD() ? cookie('_fbp') : null, agent_link: callStarted ? LINK : null, client_ref: pendingRef }).then(function (j) {
           pendingRef = null; F.saveOrder({ order_id: j.order_id, token: j.token }); return F.order;
         });
@@ -530,7 +535,7 @@
   // Until the server confirms production we behave as a test environment: Bit stays hidden and refused.
   var cfgReady = null;
   F.config = function () {
-    if (!cfgReady) { cfgReady = api(noaOrder ? '/api/config?product=noa_590' : '/api/config'); cfgReady.catch(function () { cfgReady = null; }); }
+    if (!cfgReady) { cfgReady = api(noaOffer ? '/api/config?product=noa_590' : '/api/config'); cfgReady.catch(function () { cfgReady = null; }); }
     return cfgReady;
   };
   F.live = false; F.bitEnabled = false; F.checkoutOpen = false; F.deliveryTime = null;
@@ -764,5 +769,5 @@
   landing.has_fbclid = !!(touchNow && touchNow.fbclid);
   landing.viewport = innerWidth + 'x' + innerHeight;
   track('landing_view', landing);
-  diagnostic('app_ready');
+  if (!noaLanding) diagnostic('app_ready');
 })();

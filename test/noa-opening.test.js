@@ -53,7 +53,7 @@ test('revisions can use the customer’s previous product; ambiguous brand names
   const context = [user('מנעולן'), {role:'assistant',content:'כיוון קודם'}, user('זה לא קשור. תנסי שוב')];
   assert.match((await generateNoaReply(context)).reply,/מנעולן/);
   assert.equal((await generateNoaReply([user('אורקה')])).reply,'מה מוכרים באורקה?');
-  assert.equal((await generateNoaReply([user('כמה עולה הסרטון?')])).reply,'590 ₪ לסרטון.');
+  assert.match((await generateNoaReply([user('כמה עולה הסרטון?')])).reply,/^590 ₪ לסרטון של כ־40 שניות/);
 });
 test('only the grounded editorial revision is exposed to the customer', async () => {
   const subject = 'קרואסון';
@@ -82,4 +82,41 @@ test('an explicit Noa payment request gets the 590 checkout even when the model 
   const result = await generateNoaReply([user('אני רוצה לשלם על הסרטון שלך ב־590 ₪')], 'WhatsApp');
   assert.equal(result.kind,'chat');assert.equal(calls.length,0);
   assert.match(result.reply,/590 ₪/);assert.match(result.reply,/https:\/\/front-studio\.vercel\.app\/noa-order$/);
+});
+
+test('a request for another approach cannot return the same opening',async()=>{
+  const original='המפתח הרזרבי אצל האקס. כמה עולה מנעולן?';
+  const fresh='בפנים הקפה על האש ובחוץ את בפיג׳מה. יש מנעולן בסביבה?';
+  modelReturns({kind:'opening',subject:'מנעולן',reply:original,alternative:fresh},null);
+  const result=await generateNoaReply([user('מנעולן'),{role:'assistant',content:original},user('עוד כיוון')]);
+  assert.equal(result.reply,fresh);
+});
+test('the pilot quota queues one owner warning and still quotes the price when exhausted',async()=>{
+  const oldEnv=process.env.FRONT_ENV, oldLimit=process.env.NOA_DAILY_MODEL_CALLS;
+  try {
+    process.env.FRONT_ENV='production';process.env.NOA_DAILY_MODEL_CALLS='5';
+    modelReturns(...Array(5).fill({kind:'chat',subject:'',reply:'פה.',alternative:''}));
+    // Use the normal mock for owner notification. Only model calls consume fixture drafts.
+    const gateway=globalThis.fetch;
+    globalThis.fetch=(url,opts)=>String(url).includes('ai-gateway') ? gateway(url,opts) : originalFetch(url,opts);
+    for (let i=0;i<5;i++) await generateNoaReply([user('את כאן?')]);
+    await assert.rejects(generateNoaReply([user('את כאן?')]),/noa_daily_limit/);
+    const data=await pg.query("SELECT notify_status FROM support_requests WHERE source='noa_capacity'");
+    assert.deepEqual(data.rows,[{notify_status:'sent'}]);
+    assert.equal((await generateNoaReply([user('כמה עולה?')])).engine,'catalog');
+  } finally {
+    process.env.FRONT_ENV=oldEnv;
+    if(oldLimit===undefined) delete process.env.NOA_DAILY_MODEL_CALLS; else process.env.NOA_DAILY_MODEL_CALLS=oldLimit;
+  }
+});
+
+test('the first editorial pass hears only the opening and cannot invent a different product',async()=>{
+  const body='חנות מנעולן בכפר סבא, עובד רק במרכז המסחרי';
+  const clear='המפתח בפנים והדלת נעולה. כמה עולה מנעולן?';
+  const calls=modelReturns({kind:'opening',subject:'מנעולן',reply:clear,alternative:clear},
+    {subject:'צמיגים',first:{setup:'פנצ׳ר?',payoff:'צריך צמיגים.'},second:{setup:'',payoff:''}});
+  const result=await generateNoaReply([user(body)]);
+  assert.equal(result.reply,clear);
+  assert.deepEqual(calls[1].messages.filter(t=>t.role==='user').map(t=>t.content),[clear]);
+  assert.ok(calls[1].messages.every(t=>!t.content.includes('כפר סבא')));
 });

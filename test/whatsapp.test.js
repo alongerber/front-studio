@@ -47,7 +47,7 @@ test('full signed round trip, conversation continuity, duplicates and delivered/
   assert.equal(metaCalls()[0].body.text.body,'שלום, איך אפשר לעזור?');
   assert.equal((await send(reply,output())).data.duplicate,true);
   await send(inbound,incoming());assert.equal(agentCalls().length,1);assert.equal(metaCalls().length,1);
-  await send(inbound,incoming('m2','מה המחיר?'));
+  await send(inbound,incoming('m2','מה המחיר של הסרטון שדיברנו עליו?'));
   assert.equal(agentCalls()[1].body.conversation_id,'conv1');
   const d=incoming('status');delete d.value.messages;
   for(const state of ['read','sent','delivered']){d.value.statuses=[{id:'wamid.sent1',status:state}];await send(inbound,d);}
@@ -197,7 +197,7 @@ test('public Noa source uses a new history, blocks old sales tools and gives per
     globalThis.fetch=async(url,opts)=>{
       if(!String(url).includes('ai-gateway.vercel.sh'))return base(url,opts);
       const messages = JSON.parse(opts.body).messages;
-      if (messages.at(-1).content !== 'עריכה סופית לפתיחה לפי בקשת הלקוח האחרונה.') conversations.push(messages);
+      if (JSON.parse(opts.body).response_format.json_schema.name === 'noa_reply') conversations.push(messages);
       return Response.json({choices:[{message:{content:JSON.stringify({kind:'opening',subject:'מצלמות ישנות',reply:'מצלמות ישנות. מה נשאר בפילם?',alternative:'כמה סודות יש בתוך מצלמות ישנות?'})},finish_reason:'stop'}]});
     };
     const first=incoming('noa-a','היי, ראיתי את הסרטון של נועה. העסק שלי: מצלמות ישנות',who);
@@ -240,4 +240,36 @@ test('Noa accepts the website button, a website draft and a direct greeting on t
     globalThis.fetch = base;
     delete process.env.AI_GATEWAY_API_KEY;
   }
+});
+
+test('a click-to-WhatsApp referral selects Noa in an existing perfume conversation even if the suggested message is gone',async()=>{
+  process.env.WA_MODE='live';
+  const who='972500007777';
+  await send(inbound,incoming('old-offer','היי, ראיתי את פרסומת הטונה. העסק שלי: נרות',who));
+  await send(reply,output(['old-offer']));
+  const event=incoming('new-ad','כמה עולה?',who);
+  event.value.messages[0].referral={source_type:'ad',source_id:'123',headline:'פרסומת עם נועה ב־590 ₪'};
+  await send(inbound,event);
+  assert.match(metaCalls().at(-1).body.text.body,/^590 ₪/);
+  assert.equal((await sql('SELECT noa_channel FROM wa_chats'))[0].noa_channel,'wa_ad');
+  await send(inbound,incoming('pay-now','איך משלמים?',who));
+  const link=metaCalls().at(-1).body.text.body;
+  assert.match(link,/\/noa-order#w=/);
+  assert.deepEqual((await sql('SELECT product,noa_channel FROM wa_checkout_links'))[0],{product:'noa_590',noa_channel:'wa_ad'});
+  const perfume=incoming('back','כמה עולה?',who);
+  perfume.value.messages[0].referral={source_type:'ad',source_id:'120253427719820391'};
+  await send(inbound,perfume);
+  assert.equal((await sql('SELECT noa_route_id FROM wa_chats'))[0].noa_route_id,null);
+  assert.equal(agentCalls().at(-1).body.user_message_id,'back');
+});
+
+test('without a source a price inquiry can explicitly select Noa',async()=>{
+  process.env.WA_MODE='live';
+  const who='972500007778';
+  await send(inbound,incoming('ambiguous','כמה עולה?',who));
+  assert.match(metaCalls().at(-1).body.text.body,/איזה סרטון ראית/);
+  assert.equal(agentCalls().length,0);
+  await send(inbound,incoming('selection','נועה',who));
+  assert.match(metaCalls().at(-1).body.text.body,/590 ₪/);
+  assert.ok((await sql('SELECT noa_route_id FROM wa_chats'))[0].noa_route_id);
 });

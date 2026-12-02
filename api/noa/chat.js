@@ -1,3 +1,4 @@
+import { siteChannel } from '../../lib/noa-channel.js';
 import { cfg } from '../../lib/config.js';
 import { one, q } from '../../lib/db.js';
 import { rateLimit } from '../../lib/store.js';
@@ -22,8 +23,11 @@ export const POST = handle(async request => {
     const history=turns.flatMap(t=>[{role:'user',content:t.message},{role:'assistant',content:t.reply}]);
     const message=b.message.trim();
     const {reply,engine,kind}=await generateNoaReply([...history,{role:'user',content:message}]);
-    const saved=await one(`UPDATE noa_dialogs SET turns=$4::jsonb,updated_at=now() WHERE environment=$1 AND session_hash=$2 AND claim=$3 RETURNING session_hash`,
-      [env,key,lease,JSON.stringify([...turns,{id:b.id,message,reply,engine,kind}].slice(-12))]);
+    const saved=await one(`UPDATE noa_dialogs SET turns=$4::jsonb,updated_at=now(),
+      qualified_at=CASE WHEN $5 AND qualified_at IS NULL THEN now() ELSE qualified_at END,
+      qualified_channel=CASE WHEN $5 AND qualified_at IS NULL THEN $6 ELSE qualified_channel END,
+      is_test=is_test OR $7 WHERE environment=$1 AND session_hash=$2 AND claim=$3 RETURNING session_hash`,
+      [env,key,lease,JSON.stringify([...turns,{id:b.id,message,reply,engine,kind}].slice(-12)),kind==='opening',siteChannel(b.channel) || 'site_other',b.qa === true]);
     if (!saved) throw httpError(409,'expired_claim');
     return json({reply,engine,kind});
   } finally {

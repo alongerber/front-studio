@@ -21,6 +21,7 @@ export let pg;
 const injections = [];
 export function failNext(re, times = 1) { injections.push({ re, times }); }
 export async function freshDb() {
+  if (pg && !pg.closed) await pg.close();
   pg = new PGlite();
   injections.length = 0;
   const run = async (db, text, params) => {

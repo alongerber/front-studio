@@ -113,6 +113,7 @@ td.act{font-weight:600}
   <div class="tiles" id="contactCounts"></div>
   <p class="muted" style="margin-bottom:14px">בקשות חזרה שנשמרו בטופס בטווח שנבחר, ללא בדיקות מסומנות. פתיחת צ׳אט אינה פנייה; בקשת חזרה אינה עדיין לקוח מתאים או מכירה. הספירה כוללת גם מי שסירב למדידת פרסום.</p>
   <div class="grid">
+    <section class="card wide" id="noa"><h2>נועה · שיחות והזמנות ב־590 ₪</h2><p id="noaCapacity"></p><p><a href="/noa?utm_source=meta&amp;utm_medium=paid_social&amp;utm_campaign=front_noa_website" target="_blank" rel="noopener">קישור להדבקה במודעה שמובילה לאתר</a></p><div style="overflow-x:auto"><table id="noaRoutes"></table></div><label>קליקים יוצאים במטא במודעה לאתר, באותו טווח זמן <input id="noaClicks" type="number" min="0" step="1" placeholder="מנהל המודעות"></label><p id="noaGap" aria-live="polite"></p><p class="muted">היחס משווה אירועים. רענון יכול לייצר טעינה נוספת, לכן גם תוצאה מעל 100% אפשרית.</p><p class="muted">שיחה נספרת פעם אחת בערוץ שבו נועה נתנה פתיחה לעסק. אפשר להמשיך מהאתר לוואטסאפ ולהיספר בשניהם. בעמודת התשלום נספרות הזמנות ששולמו בטווח שנבחר, למעט החזרים מלאים. תשלום ללא מקור זמין מופיע בנפרד.</p></section>
     <section class="card wide"><h2>טעינות האתר לפי קמפיין — גם בלי אישור עוגיות</h2><div style="overflow-x:auto"><table id="campaignLoads"></table></div><p class="muted">ספירת טעינות מצטברת בלבד, ללא זיהוי מבקרים. רענון נספר שוב; קישור מועתק שומר את תג הקמפיין. ״חלון פעיל״ נשלח כאשר קוד האתר מוכן והלשונית גלויה. בקשות שנחסמו אינן נספרות. הנתונים מתחילים מהתקנת המדידה החדשה ולא משחזרים כניסות קודמות. פירוט התנהגות וזמן שהייה עדיין מותנה בהסכמה.</p></section>
     <section class="card wide"><h2>טעינה ותקינות — ספירה מצטברת</h2><table id="diagnostics"></table><p class="muted">אותות מאז התקנת המדידה, לא אנשים ייחודיים ולא משפך אישי. בדיקות מסומנות מוצגות בנפרד. טעינה שנחסמה לפני שליחת האות אינה נמדדת.</p></section>
     <section class="card wide"><h2>משפך</h2><div class="scroll"><table id="funnel"></table></div>
@@ -255,9 +256,21 @@ function load(){
     var cc=d.contacts||{};
     $('contactCounts').innerHTML=[['בקשות חזרה',cc.callbacks],['בקשות שטרם טופלו',cc.open_callbacks],['פניות תמיכה',cc.support_requests],['בדיקות — בנפרד',cc.test_requests]].map(function(p){return '<div class="tile"><b>'+esc(p[1]==null?'—':p[1])+'</b><span>'+p[0]+'</span></div>';}).join('');
     var DN={page_shell:'HTML נטען',app_ready:'קוד האתר מוכן',page_visible:'הדף בחלון פעיל',whatsapp_click:'לחיצות לוואטסאפ — לא הודעות',agent_requested:'בקשת פתיחת צ׳אט',agent_ui_ready:'הצ׳אט מוכן לכתיבה',agent_load_failed:'כשל טעינת צ׳אט',agent_config_failed:'כשל הגדרת צ׳אט',agent_render_timeout:'הצ׳אט לא הוצג בזמן'};
-    var CN={front_perfume_20261129:'אתר — קמפיין קודם',front_perfume_website_20261130:'אתר — ניסוי מול וואטסאפ',other:'ללא תג קמפיין מוכר',not_classified:'גרסה ישנה — ללא סיווג'};
+    var routes={site_ad:'מודעה לאתר',site_direct:'אתר ללא הפניה מזוהה',site_other:'הפניה אחרת לאתר',wa_ad:'מודעה ישירות לוואטסאפ',wa_direct:'וואטסאפ ללא מודעה מזוהה',unknown:'מקור לא ידוע'};
+    var routeRows=Object.fromEntries((d.noa_routes||[]).map(function(r){return [r.channel,r];}));
+    $('noaRoutes').innerHTML='<tr><th>מסלול</th><th>שיחות באתר עם פתיחה</th><th>שיחות בוואטסאפ עם פתיחה</th><th>הזמנות ששולמו</th></tr>'+Object.keys(routes).map(function(k){var r=routeRows[k]||{};return '<tr><td>'+esc(routes[k])+'</td><td>'+esc(r.web_chats||0)+'</td><td>'+esc(r.wa_chats||0)+'</td><td>'+esc(r.paid||0)+'</td></tr>';}).join('');
+    $('noaCapacity').textContent=d.noa_capacity?'היום נוצלו '+d.noa_capacity.used+' מתוך '+d.noa_capacity.limit+' קריאות כתיבה ועריכה. התראה נשלחת ב־80%.':'';
+    var CN={noa_site_ad:'נועה · מודעה לאתר',noa_site_direct:'נועה · ללא הפניה מזוהה',noa_site_other:'נועה · הפניה אחרת',front_noa_website:'נועה · מדידה ישנה מעורבת',front_perfume_20261129:'אתר — קמפיין קודם',front_perfume_website_20261130:'אתר — ניסוי מול וואטסאפ',other:'ללא תג קמפיין מוכר',not_classified:'גרסה ישנה — ללא סיווג'};
     $('campaignLoads').innerHTML='<tr><th>מקור לפי תג</th><th>דפדפן</th><th>סוג</th><th>HTML נטען</th><th>קוד מוכן</th><th>חלון פעיל</th><th>לחיצות לוואטסאפ</th><th>פתיחת צ׳אט</th><th>צ׳אט מוכן</th></tr>'+(d.campaign_loads||[]).map(function(r){return '<tr><td>'+esc(CN[r.campaign]||r.campaign)+'</td><td>'+esc(r.browser_context)+'</td><td>'+esc(r.is_test?'בדיקה':'לא סומן כבדיקה')+'</td><td>'+esc(r.html_loaded)+'</td><td>'+esc(r.app_ready)+'</td><td>'+esc(r.page_visible)+'</td><td>'+esc(r.whatsapp_clicks||0)+'</td><td>'+esc(r.agent_requested)+'</td><td>'+esc(r.agent_ready)+'</td></tr>';}).join('');
     $('diagnostics').innerHTML='<tr><th>שלב</th><th>דפדפן</th><th>סוג</th><th>מספר</th></tr>'+(d.diagnostics||[]).map(function(r){return '<tr><td>'+esc(DN[r.event_name]||r.event_name)+'</td><td>'+esc(r.browser_context)+'</td><td>'+esc(r.is_test?'בדיקה':'לא סומן כבדיקה')+'</td><td>'+esc(r.total)+'</td></tr>';}).join('');
+    var visibleLoads=(d.campaign_loads||[]).filter(function(r){return !r.is_test && r.campaign==='noa_site_ad';}).reduce(function(sum,r){return sum+Number(r.page_visible||0);},0);
+    var clicks=$('noaClicks');
+    clicks.value='';
+    function compareNoaClicks(){
+      var total=Number(clicks.value);
+      $('noaGap').textContent=total>0 && Number.isInteger(total)?visibleLoads+' טעינות נראות מול '+total+' קליקים יוצאים. היחס הוא '+Math.round(visibleLoads/total*100)+'%. הפער במספר האירועים: '+(total-visibleLoads)+'.':'בעמוד תועדו '+visibleLoads+' טעינות נראות מהמודעה בטווח שנבחר.';
+    }
+    clicks.oninput=compareNoaClicks;compareNoaClicks();
     var f=d.funnel, top=f[0].count||0;
     $('funnel').innerHTML='<tr><th>שלב</th><th>מספר</th><th>מהשלב הקודם</th><th>מהכניסות</th><th>מקור</th></tr>'+f.map(function(s,i){
       var prev=i?f[i-1]:null, same=function(a,b){return a.source===b.source;};

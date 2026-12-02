@@ -1,0 +1,10 @@
+ALTER TABLE noa_dialogs ADD COLUMN IF NOT EXISTS qualified_at timestamptz;
+ALTER TABLE noa_dialogs ADD COLUMN IF NOT EXISTS qualified_channel text;
+ALTER TABLE noa_dialogs ADD COLUMN IF NOT EXISTS is_test boolean NOT NULL DEFAULT false;
+ALTER TABLE wa_messages ADD COLUMN IF NOT EXISTS entry_offer text;
+ALTER TABLE wa_messages ADD COLUMN IF NOT EXISTS noa_channel text;
+ALTER TABLE wa_messages ADD COLUMN IF NOT EXISTS noa_opening boolean NOT NULL DEFAULT false;
+ALTER TABLE wa_chats ADD COLUMN IF NOT EXISTS noa_channel text;
+ALTER TABLE wa_checkout_links ADD COLUMN IF NOT EXISTS noa_channel text;
+ALTER TABLE orders ADD COLUMN IF NOT EXISTS noa_channel text;
+INSERT INTO schema_migrations (id) VALUES ('018_noa_pilot') ON CONFLICT DO NOTHING;

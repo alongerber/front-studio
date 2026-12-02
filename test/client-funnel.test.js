@@ -21,7 +21,7 @@ test('Meta Lead requires a saved callback and ads consent; QA, failed saves and 
 
 test('analytics retries original event ids and drops a failed in-flight batch after revocation',async()=>{
   let failed=true; const bodies=[],timers=[];
-  const ctx=vm.createContext({F:{ids:()=>({}),order:null,consentForServer:()=>({analytics:'granted'})},CFG:{version:'test'},location:{pathname:'/'},
+  const ctx=vm.createContext({noaTest:false,F:{ids:()=>({}),order:null,consentForServer:()=>({analytics:'granted'})},CFG:{version:'test'},location:{pathname:'/'},
     uuid:()=>crypto.randomUUID(),Date,JSON,Math,Blob,window:{},navigator:{},allowed:true,
     A:()=>ctx.allowed,touches:()=>({}),consent:{analytics:'granted'},
     setTimeout:fn=>{timers.push(fn);return timers.length;},clearTimeout:()=>{},

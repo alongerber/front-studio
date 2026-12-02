@@ -10,9 +10,10 @@
   <meta property="og:description" content="פרסומת לעסק שלך בלי להצטלם. כותבים לי בוואטסאפ מה מוכרים ומקבלים שורת פתיחה בחינם.">
   <meta property="og:image" content="https://front-studio.vercel.app/assets/noa/show/noa-director.webp">
   <link rel="preload" href="/assets/noa/editorial/frank-display.woff" as="font" type="font/woff" crossorigin>
-  <link rel="stylesheet" href="/assets/noa/show/studio.css?v=5">
-  <script defer src="/assets/diagnostics.js"></script>
-  <script type="module" src="/assets/noa/show/studio.js?v=5"></script>
+  <link rel="stylesheet" href="/assets/noa/show/studio.css?v=6">
+  <script defer src="/assets/diagnostics.js?v=6"></script>
+  <script defer src="/assets/front.js?v=noa6"></script>
+  <script type="module" src="/assets/noa/show/studio.js?v=6"></script>
 </head>
 <body data-offer="noa">
 <a class="skip" href="#main">דילוג לתוכן</a>
@@ -29,9 +30,10 @@
     </div>
     <div class="hero-pitch">
       <p class="intro">את העסק שלך מכירים דרך הפנים שלי. אני כותבת את התסריט, מתיישבת בכיסא הזה ומצטלמת במקומך.</p>
+      <a class="demo-link" id="demo-play" href="/assets/noa/show/sofa-opening.mp4" aria-haspopup="dialog"><img src="/assets/noa/show/sofa-opening.webp" width="74" height="58" alt=""><span><strong>ככה הייתי פותחת פרסומת לניקוי ספות</strong><small>לשמוע את השורה שלי</small></span><b class="demo-triangle" aria-hidden="true">▶</b></a>
       <p class="terms"><bdi>590 ₪</bdi><span>סרטון מוכן לפרסום · כ־40 שניות</span></p>
-      <a class="button" href="https://wa.me/972559501280?text=%D7%94%D7%99%D7%99%20%D7%A0%D7%95%D7%A2%D7%94%2C%20%D7%90%D7%A9%D7%9E%D7%97%20%D7%9C%D7%A9%D7%95%D7%A8%D7%AA%20%D7%A4%D7%AA%D7%99%D7%97%D7%94.%20%D7%94%D7%A2%D7%A1%D7%A7%20%D7%A9%D7%9C%D7%99%3A%20" data-wa data-cta="noa_hero"><i class="chat-icon" aria-hidden="true"></i>לכתוב לי בוואטסאפ</a>
-      <p class="under-button">שורת הפתיחה עליי. <a data-order href="/noa-order">יש כיוון? להזמנת הסרטון</a></p>
+      <a class="button" href="https://wa.me/972559501280?text=%D7%94%D7%99%D7%99%20%D7%A0%D7%95%D7%A2%D7%94%2C%20%D7%90%D7%A9%D7%9E%D7%97%20%D7%9C%D7%A9%D7%95%D7%A8%D7%AA%20%D7%A4%D7%AA%D7%99%D7%97%D7%94.%20%D7%94%D7%A2%D7%A1%D7%A7%20%D7%A9%D7%9C%D7%99%3A%20" data-wa data-cta="noa_hero"><i class="chat-icon" aria-hidden="true"></i>נועה, תכתבי אחת לעסק שלי</a>
+      <p class="under-button">שורת פתיחה בחינם בוואטסאפ. <a data-order href="/noa-order">יש כיוון? להזמנת הסרטון</a></p>
     </div>
     <button class="film-cover" id="play" type="button" aria-haspopup="dialog" aria-label="לצפייה בפרסומת שלי, 49 שניות">
       <img src="/assets/noa/show/noa-director.webp" alt="" width="640" height="670" fetchpriority="high">
@@ -48,7 +50,7 @@
         <button type="button" data-scene="2" aria-pressed="false" aria-controls="sample"><img loading="lazy" src="/assets/noa/show/bakery.webp" width="724" height="724" alt=""><span>מאפייה</span></button>
       </div>
       <div class="quote-card">
-        <div id="sample" aria-live="polite" aria-atomic="true"><p class="script-label" id="scene-title">הפתיחה שלי לניקוי ספות</p><blockquote id="line">״אפשר לשמוע מה קרה על הספה אתמול, או שפשוט אנקה את היין ונשאיר את זה בינינו?״</blockquote></div>
+        <div id="sample" aria-live="polite" aria-atomic="true"><p class="script-label" id="scene-title">הפתיחה שלי לניקוי ספות</p><blockquote id="line">״שפכת יין על הספה והפכת את הכרית. מה התוכנית לכוס השנייה?״</blockquote></div>
         <a class="inline-link" href="https://wa.me/972559501280?text=%D7%94%D7%99%D7%99%20%D7%A0%D7%95%D7%A2%D7%94%2C%20%D7%90%D7%A9%D7%9E%D7%97%20%D7%9C%D7%A9%D7%95%D7%A8%D7%AA%20%D7%A4%D7%AA%D7%99%D7%97%D7%94.%20%D7%94%D7%A2%D7%A1%D7%A7%20%D7%A9%D7%9C%D7%99%3A%20" data-wa data-cta="noa_sample">נועה, נסי אחת על העסק שלי בוואטסאפ</a>
       </div>
     </div>
@@ -60,7 +62,7 @@
       <div><dt>המילה האחרונה על התסריט שלך</dt><dd>אם בא לך סרטון שלם, אני שולחת לך בדיוק מה שאגיד למצלמה. רק אחרי אישור שלך מצלמים.</dd></div>
       <div><dt>אני מצטלמת. הסרטון שלך.</dt><dd>כל הטייקים עליי. אליך מגיע סרטון ערוך עם כתוביות, כולל סבב תיקונים אחד.</dd></div></dl>
       <a class="button order-cta" data-order href="/noa-order">להזמין סרטון איתי · 590 ₪</a>
-      <details id="brief"><summary>רוצה שאכתוב לך לפני ההזמנה?</summary>
+      <details id="brief" data-clarity-mask="true"><summary>רוצה שאכתוב לך לפני ההזמנה?</summary>
         <form id="lead">
           <label>שם<input name="name" autocomplete="name" minlength="2" maxlength="100" required></label>
           <label>טלפון להמשך בכתב<input name="phone" type="tel" dir="ltr" autocomplete="tel" minlength="9" maxlength="20" required></label>
@@ -73,7 +75,7 @@
   </section>
   <section class="talk" id="chat-room" aria-labelledby="chat-title"><div class="wrap talk-layout">
     <div class="talk-copy"><p class="eyebrow">שורת פתיחה לעסק שלך</p><h2 id="chat-title">אפשר להתחיל <em>עם העסק שלך?</em></h2><p>מה מוכרים אצלך? גם שתי מילים מספיקות. מעניין מה ייצא לי מהפה.</p><a class="button" href="https://wa.me/972559501280?text=%D7%94%D7%99%D7%99%20%D7%A0%D7%95%D7%A2%D7%94%2C%20%D7%90%D7%A9%D7%9E%D7%97%20%D7%9C%D7%A9%D7%95%D7%A8%D7%AA%20%D7%A4%D7%AA%D7%99%D7%97%D7%94.%20%D7%94%D7%A2%D7%A1%D7%A7%20%D7%A9%D7%9C%D7%99%3A%20" data-wa data-cta="noa_footer"><i class="chat-icon" aria-hidden="true"></i>לכתוב לי בוואטסאפ</a></div>
-    <div class="dialog" aria-label="צ׳אט עם נועה">
+    <div class="dialog" data-clarity-mask="true" aria-label="צ׳אט עם נועה">
       <div class="dialoghead"><img loading="lazy" src="/assets/noa/show/noa-director.webp" alt="" width="43" height="43"><div><strong>נועה</strong><small>אפשר לכתוב לי גם כאן</small></div><button id="reset" type="button" hidden>שיחה חדשה</button></div>
       <div id="log" role="log" aria-live="polite" aria-label="הודעות"></div>
       <form id="chat"><label for="msg" class="sr">הודעה לנועה</label><textarea id="msg" rows="1" maxlength="900" placeholder="אצלי בעסק מוכרים…" required></textarea><button id="send" type="submit">שליחה</button></form>
@@ -82,5 +84,5 @@
     </div>
   </div></section>
 </main>
-<footer><div class="wrap foot"><a class="mark" href="#main" aria-label="נועה, לראש העמוד"><span dir="ltr">Noa<i>.</i></span></a><div><a href="/privacy">פרטיות</a><a href="/accessibility">נגישות</a></div></div></footer>
+<footer><div class="wrap foot"><a class="mark" href="#main" aria-label="נועה, לראש העמוד"><span dir="ltr">Noa<i>.</i></span></a><div><button class="privacy-choice" type="button" data-consent-open>הגדרות מדידה</button><a href="/privacy">פרטיות</a><a href="/accessibility">נגישות</a></div></div><div class="wrap consent-slot" data-consent-slot></div></footer>
 </body></html>

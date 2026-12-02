@@ -47,3 +47,13 @@ test('Noa order owns its price, PayPal capture, brief, receipt link and three in
  const regular=(await post(checkout,'/api/paypal/create',legacy)).data.id;
  assert.equal(mock.pp.get(regular).purchase_units[0].amount.value,'1290.00');
 });
+
+test('website checkout records a fixed Noa route only with analytics consent',async()=>{
+  const orders=[];
+  for(const consent of ['granted','denied']) {
+    const r=await post(create,'/api/order',{product:'noa_590',consent:{analytics:consent},client_ref:uuid4(),noa_channel:'site_ad'});
+    orders.push(r.data.order_id);
+  }
+  const rows=await sql('SELECT noa_channel FROM orders WHERE order_id=ANY($1::text[]) ORDER BY created_at',[orders]);
+  assert.deepEqual(rows.map(r=>r.noa_channel),['site_ad',null]);
+});

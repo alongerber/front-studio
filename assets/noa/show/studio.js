@@ -1,5 +1,8 @@
 const id = value => document.getElementById(value);
-const test = new URLSearchParams(location.search).get('test') === '1';
+const query = new URLSearchParams(location.search);
+const test = query.get('test') === '1' || query.get('utm_source') === 'qa';
+const channel = window.FRONT?.noaChannel || 'site_other';
+const orderPath = '/noa-order?' + (test ? 'test=1' : 'via=' + channel);
 const storeKey = test ? 'front-noa-speaker-trial-v2' : 'front-noa-speaker-v2';
 const fresh = () => ({ session: crypto.randomUUID(), turns: [], pending: null, leadRef: crypto.randomUUID() });
 let state;
@@ -8,7 +11,15 @@ if (!state || !Array.isArray(state.turns)) state = fresh();
 function save() {
   try { sessionStorage.setItem(storeKey, JSON.stringify(state)); } catch {}
 }
-if (test) document.querySelectorAll('[data-order]').forEach(link => { link.href = '/noa-order?test=1'; });
+document.querySelectorAll('[data-order]').forEach(link => { link.href = orderPath; });
+const messagePrefix = {site_ad:'היי נועה, הגעתי מהמודעה דרך האתר. העסק שלי: ',site_direct:'היי נועה, הגעתי לאתר שלך. העסק שלי: '};
+for (const link of document.querySelectorAll('a[data-wa]')) {
+  if (messagePrefix[channel]) {
+    const url = new URL(link.href);
+    url.searchParams.set('text', messagePrefix[channel]);
+    link.href = url.href;
+  }
+}
 const log = id('log'), msg = id('msg'), notice = id('notice'), lead = id('lead');
 const testNote = 'זו בדיקה. הפרטים נשארים אצלך.';
 const leadMessage = lead.elements.message;
@@ -21,7 +32,7 @@ function showBubble(text, mine = false, kind) {
   for (const match of mine ? [] : text.matchAll(links)) {
     const checkout = match[1] === 'noa-order';
     const link = document.createElement('a');
-    link.href = checkout ? '/noa-order' + (test ? '?test=1' : '') : '#brief';
+    link.href = checkout ? orderPath : '#brief';
     link.textContent = checkout ? 'להזמנת הסרטון שלי · 590 ₪' : 'לבקשת המשך בכתב';
     if (!checkout) link.addEventListener('click', () => { id('brief').open = true; });
     p.append(text.slice(cursor, match.index), link);
@@ -47,15 +58,18 @@ function render() {
   id('reset').hidden = !state.turns.length && !state.pending;
   const last = state.turns.at(-1);
   id('continuation').hidden = !last;
-  if (last) {
-    const draft = 'היי נועה, דיברנו באתר.\nכתבתי לך: ' + last.message.slice(0, 220) +
-      '\nענית לי: ' + last.reply.slice(0, 400) + '\nאפשר להמשיך מכאן?';
-    const url = new URL(id('continue-wa').href);
-    url.searchParams.set('text', draft);
-    id('continue-wa').href = url.href;
-  }
   log.scrollTop = log.scrollHeight;
 }
+id('continue-wa').addEventListener('click', event => {
+  const last = state.turns.at(-1);
+  if (!last) return;
+  event.preventDefault();
+  const prefix = {site_ad:'היי נועה, דיברנו באתר שהגעתי אליו מהמודעה.',site_direct:'היי נועה, דיברנו באתר שלך.',site_other:'היי נועה, דיברנו באתר.'}[channel];
+  const url = new URL(event.currentTarget.href);
+  url.searchParams.set('text', prefix + '\nכתבתי לך: ' + last.message.slice(0,220) +
+    '\nענית לי: ' + last.reply.slice(0,400) + '\nאפשר להמשיך מכאן?');
+  location.assign(url.href);
+});
 function fillBrief() {
   if (!editedBrief) leadMessage.value = (state.turns.at(-1)?.reply || '').slice(0, leadMessage.maxLength);
 }
@@ -73,11 +87,11 @@ async function talk(raw) {
   try {
     const res = await fetch('/api/noa/chat', {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ session: state.session, ...state.pending }), signal: AbortSignal.timeout(37000)
+      body: JSON.stringify({ session: state.session, ...state.pending, channel, qa:test }), signal: AbortSignal.timeout(37000)
     });
     if (!res.ok) throw new Error(String(res.status));
     const data = await res.json();
-    if (!['model','checkout'].includes(data.engine) || typeof data.reply !== 'string' || !data.reply.trim()) throw new Error('empty');
+    if (!['model','catalog','checkout'].includes(data.engine) || typeof data.reply !== 'string' || !data.reply.trim()) throw new Error('empty');
     state.turns.push({ message, reply: data.reply, engine: data.engine, kind: data.kind });
     state.turns = state.turns.slice(-12);
     state.pending = null;
@@ -128,10 +142,39 @@ for (const button of choices) {
   });
 }
 const film = id('film'), cinema = id('cinema');
-id('play').addEventListener('click', () => { cinema.showModal(); film.play().catch(() => {}); });
+film.addEventListener('playing', () => {
+  if (!film.dataset.started) {
+    window.FRONT?.track?.('video_start', {video:filmButton.id === 'demo-play' ? 'noa_sofa' : 'noa_main'});
+    film.dataset.started = '1';
+  }
+});
+film.addEventListener('ended', () => window.FRONT?.track?.('video_complete', {video:filmButton.id === 'demo-play' ? 'noa_sofa' : 'noa_main'}));
+const originalPoster = film.poster;
+const caption = film.querySelector('track');
+const originalCaption = caption.src;
+let mainCaptionMode = caption.track.mode;
+let filmButton = id('play');
+function watchFilm(button, sample) {
+  if (filmButton.id === 'play') mainCaptionMode = caption.track.mode;
+  filmButton = button;
+  delete film.dataset.started;
+  film.src = '/assets/noa/show/' + (sample ? 'sofa-opening.mp4' : 'noa-director.mp4');
+  film.poster = sample ? '/assets/noa/show/sofa-opening.webp' : originalPoster;
+  caption.src = sample ? '/assets/noa/show/sofa-opening.he.vtt' : originalCaption;
+  caption.default = sample;
+  caption.track.mode = sample ? 'showing' : mainCaptionMode;
+  cinema.setAttribute('aria-label', sample ? 'פתיחת פרסומת לניקוי ספות' : 'הפרסומת של נועה');
+  cinema.showModal();
+  film.play().catch(() => {});
+}
+id('play').addEventListener('click', event => watchFilm(event.currentTarget, false));
+id('demo-play').addEventListener('click', event => {
+  event.preventDefault();
+  watchFilm(event.currentTarget, true);
+});
 id('closefilm').addEventListener('click', () => cinema.close());
 cinema.addEventListener('click', event => { if (event.target === cinema) cinema.close(); });
-cinema.addEventListener('close', () => { film.pause(); id('play').focus({ preventScroll: true }); });
+cinema.addEventListener('close', () => { film.pause(); filmButton.focus({ preventScroll: true }); });
 function openLinkedSection() {
   const old = { '#handoff':'brief', '#meital':'chat-room', '#offer-title':'package' };
   const target = old[location.hash];

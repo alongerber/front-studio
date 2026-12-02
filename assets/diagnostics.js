@@ -11,7 +11,12 @@
   // Only fixed campaign labels leave the browser, never a click ID or arbitrary URL value.
   var campaigns = ['front_perfume_20261129', 'front_perfume_website_20261130'];
   var tag = params.get('utm_campaign');
-  var campaign = noa ? 'front_noa_website' : campaigns.indexOf(tag) >= 0 ? tag : 'other';
+  var siteChannel = 'site_direct';
+  if (tag === 'front_noa_website') siteChannel = 'site_ad';
+  else if (tag || params.has('utm_source') || params.has('fbclid') || params.has('utm_medium') ||
+      (document.referrer && new URL(document.referrer).origin !== location.origin)) siteChannel = 'site_other';
+  if (noa) F.noaChannel = siteChannel;
+  var campaign = noa ? 'noa_' + siteChannel : campaigns.indexOf(tag) >= 0 ? tag : 'other';
   var ua = navigator.userAgent || '';
   var context = /instagram/i.test(ua) ? 'instagram' : /fban|fbav/i.test(ua) ? 'facebook' : /mobi|iphone|android/i.test(ua) ? 'mobile' : 'desktop';
   F.diagnostic = function (event) {

@@ -111,3 +111,16 @@ test('detailed failure analytics still require consent and preserve retry idempo
   const rows=await q('SELECT props FROM events');
   assert.equal(rows.length,1); assert.equal(rows[0].props.reason,'script_timeout'); assert.equal(rows[0].props.email,undefined);
 });
+
+test('Noa page counts distinguish tagged ads, untagged entry and referrals without recording identifiers',()=>{
+  const source=readFileSync(new URL('../assets/diagnostics.js',import.meta.url),'utf8');
+  for (const [search,referrer,expected] of [['','', 'site_direct'],['','https://instagram.com/','site_other'],['?fbclid=anonymous','', 'site_other'],['?utm_campaign=front_noa_website','', 'site_ad']]) {
+    const requests=[];
+    const window={};
+    const document={body:{dataset:{offer:'noa'}},readyState:'complete',referrer,addEventListener(){}};
+    runInNewContext(source,{window,document,URL,URLSearchParams,location:{search,origin:'https://front.test'},navigator:{userAgent:'mobile'},fetch:(_url,opts)=>{requests.push(JSON.parse(opts.body));return Promise.resolve();}});
+    assert.equal(window.FRONT.noaChannel,expected);
+    assert.equal(requests[0].campaign,'noa_'+expected);
+    assert.deepEqual(Object.keys(requests[0]).sort(),['campaign','context','event','qa']);
+  }
+});
