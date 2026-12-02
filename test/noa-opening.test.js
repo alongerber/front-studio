@@ -120,3 +120,25 @@ test('the first editorial pass hears only the opening and cannot invent a differ
   assert.deepEqual(calls[1].messages.filter(t=>t.role==='user').map(t=>t.content),[clear]);
   assert.ok(calls[1].messages.every(t=>!t.content.includes('כפר סבא')));
 });
+
+test('a singular Hebrew hook can identify a plural brief without a category tagline',async()=>{
+  const line='עתיקה הולנדית לסלון. ואם הילדים שואלים כמה היא שווה, תגידו להם שאתם מרגישים מצוין.';
+  modelReturns({kind:'opening',subject:'עתיקה הולנדית',reply:line,alternative:''},null);
+  const result=await generateNoaReply([user('עתיקות ומזכרות הולנדיות')]);
+  assert.equal(result.reply,line);
+  assert.equal(result.engine,'model');
+});
+
+test('catalogue sign-offs and outages leave two publishable, different house hooks for an exact brief',async()=>{
+  const subject='עתיקות';
+  const vague='את הצלחת רואים מרחוק. עתיקות ומזכרות הולנדיות לבית שלכם.';
+  modelReturns({kind:'opening',subject,reply:vague,alternative:vague},null,null,null,null,null);
+  const history=[user('עתיקות ומזכרות הולנדיות')];
+  const first=await generateNoaReply(history);
+  assert.equal(first.engine,'catalog');
+  assert.match(first.reply,/הילדים/);
+  const second=await generateNoaReply([...history,{role:'assistant',content:first.reply},user('לא הכיוון. תני לי פתיחה אחרת לאותו עסק.')]);
+  assert.equal(second.engine,'catalog');
+  assert.match(second.reply,/מגנט מהולנד/);
+  await assert.rejects(generateNoaReply([...history,{role:'assistant',content:first.reply},user('עכשיו עסק אחר. אוכל לכלבים')]),/noa_inference_unavailable/);
+});
