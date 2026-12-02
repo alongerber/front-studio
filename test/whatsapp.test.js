@@ -169,11 +169,11 @@ test('only the enrolled owner can use the trial command, duplicate delivery and 
   try{
     globalThis.fetch=async(url,opts)=>{
       if(!String(url).includes('ai-gateway.vercel.sh')) return previous(url,opts);
-      assert.match(JSON.parse(opts.body).messages.at(-1).content,/משאיות/);
+      assert.match(JSON.parse(opts.body).messages.at(-1).content,/משאי(?:ת|ות)/);
       return Response.json({choices:[{message:{content:JSON.stringify({kind:'opening',subject:'משאיות',reply:'מי מתקן פנצ׳ר למשאית בשתיים בבוקר?',alternative:'תיקון משאיות בשתיים בבוקר?'})}}]});
     };
     assert.equal((await send(inbound,incoming('trial-idea','משאיות'))).status,200);
-    assert.match(metaCalls().at(-1).body.text.body,/משאיות/);
+    assert.match(metaCalls().at(-1).body.text.body,/משאי(?:ת|ות)/);
     assert.equal(agentCalls().length,1);
     assert.equal((await send(inbound,incoming('trial-stop','סיימתי בדיקה'))).status,200);
     assert.equal((await sql('SELECT noa_pilot_active FROM wa_chats'))[0].noa_pilot_active,false);

@@ -33,7 +33,7 @@ const user = content => ({role:'user', content});
 test('a bare product gets the grounded version when the suggested teaser misses the product', async () => {
   const alternative = 'מה יש לך בתיק? גם חיתולים למבוגרים הם עניין פרטי.';
   const calls = modelReturns({kind:'opening',subject:'חיתולים למבוגרים',reply:'תעשי את הרעש, לא את החשבון.',alternative});
-  assert.equal((await generateNoaReply([user('חיתולים למבוגרים')])).reply, alternative);
+  assert.equal((await generateNoaReply([user('חיתולים למבוגרים לנסיעות')])).reply, alternative);
   assert.equal(calls.length, 2);
   assert.equal(calls[0].response_format.type, 'json_schema');
 });
@@ -72,7 +72,7 @@ test('a repeated category cannot rescue a hook about a prop the viewer has never
   const clear = 'עוד מגנט מאמסטרדם? המקרר כבר ראה עולם. הפעם נחפש בשבילך עתיקות מהולנד.';
   modelReturns({kind:'opening',subject,reply:vague,alternative:clear},
     {subject, first:{setup:'תראה את הקטן הזה.',payoff:'יש כאן עתיקות.'}, second:{setup:'',payoff:''}});
-  const result = await generateNoaReply([user('עתיקות ומזכרות הולנדיות')]);
+  const result = await generateNoaReply([user('עתיקות ומזכרות הולנדיות. עבור אנשים שאוהבים לעצב את הבית')]);
   assert.equal(result.kind, 'opening');
   assert.equal(result.reply, clear);
 });
@@ -124,15 +124,13 @@ test('the first editorial pass hears only the opening and cannot invent a differ
 test('a singular Hebrew hook can identify a plural brief without a category tagline',async()=>{
   const line='עתיקה הולנדית לסלון. ואם הילדים שואלים כמה היא שווה, תגידו להם שאתם מרגישים מצוין.';
   modelReturns({kind:'opening',subject:'עתיקה הולנדית',reply:line,alternative:''},null);
-  const result=await generateNoaReply([user('עתיקות ומזכרות הולנדיות')]);
+  const result=await generateNoaReply([user('עתיקות ומזכרות הולנדיות. עבור אנשים שאוהבים לעצב את הבית')]);
   assert.equal(result.reply,line);
   assert.equal(result.engine,'model');
 });
 
-test('catalogue sign-offs and outages leave two publishable, different house hooks for an exact brief',async()=>{
-  const subject='עתיקות';
-  const vague='את הצלחת רואים מרחוק. עתיקות ומזכרות הולנדיות לבית שלכם.';
-  modelReturns({kind:'opening',subject,reply:vague,alternative:vague},null,null,null,null,null);
+test('two exact example requests work offline, and a change of business goes back to the writer',async()=>{
+  const calls=modelReturns();
   const history=[user('עתיקות ומזכרות הולנדיות')];
   const first=await generateNoaReply(history);
   assert.equal(first.engine,'catalog');
@@ -140,6 +138,7 @@ test('catalogue sign-offs and outages leave two publishable, different house hoo
   const second=await generateNoaReply([...history,{role:'assistant',content:first.reply},user('לא הכיוון. תני לי פתיחה אחרת לאותו עסק.')]);
   assert.equal(second.engine,'catalog');
   assert.match(second.reply,/מגנט מהולנד/);
+  assert.equal(calls.length,0);
   await assert.rejects(generateNoaReply([...history,{role:'assistant',content:first.reply},user('עכשיו עסק אחר. אוכל לכלבים')]),/noa_inference_unavailable/);
 });
 
@@ -148,5 +147,5 @@ test('a production direction cannot replace the actual words of the ad',async()=
   const spoken='המקרר ראה יותר מזכרות מאמסטרדם ממני. אולי הפעם משהו לסלון?';
   modelReturns({kind:'opening',subject,reply:'אמא עונה לילדים ששואלים כמה שוות המזכרות.',alternative:spoken},
     {subject,first:{setup:'נועה מביטה על המזכרות.',payoff:'היא עונה להם בשקט.'},second:{setup:'',payoff:''}});
-  assert.equal((await generateNoaReply([user('עתיקות ומזכרות הולנדיות')])).reply,spoken);
+  assert.equal((await generateNoaReply([user('עתיקות ומזכרות הולנדיות. עבור אנשים שאוהבים לעצב את הבית')])).reply,spoken);
 });
