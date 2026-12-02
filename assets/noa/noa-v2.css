@@ -65,7 +65,7 @@ section{padding-block:clamp(72px,10vw,128px);position:relative}
 .h3__price span{padding-inline-start:12px;border-inline-start:1px solid #736759}
 .h3__invitation{max-width:28em;margin-block:21px 16px;color:var(--ink);font-size:clamp(18px,1.55vw,21px);line-height:1.55;text-wrap:pretty}
 .h3__actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px 20px}
-.h3__actions .btn{padding-inline:25px;gap:12px}
+.h3__actions .btn{padding-inline:25px;gap:12px;text-align:center}
 .h3__chat{display:inline-flex;align-items:center;min-height:40px;font-size:15px;color:var(--ink2);text-decoration:underline;text-underline-offset:4px;text-decoration-color:#81796e}
 .h3__chat:hover{color:var(--ink)}
 @media(max-width:799px){
@@ -92,4 +92,4 @@ section{padding-block:clamp(72px,10vw,128px);position:relative}
 
 #chat-room{scroll-margin-top:28px}.top__link{padding:5px 0}.h3__m .media-actions button:hover,.choices button:hover{border-color:var(--acc)}
 
-@media(max-width:359px){.h3__actions .btn{font-size:15.5px;gap:6px}.h3__price{gap:8px;font-size:15px}.h3__price span{padding-inline-start:9px}}
+@media(max-width:359px){.h3__actions .btn{font-size:15.5px;gap:0;padding-inline:6px}.h3__actions .btn span[aria-hidden]{display:none}.h3__price{gap:8px;font-size:15px}.h3__price span{padding-inline-start:9px}}
