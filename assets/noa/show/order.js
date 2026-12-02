@@ -4,6 +4,7 @@ const form = el('details');
 const status = el('status');
 const params = new URLSearchParams(location.hash.slice(1));
 const supplied = params.has('o') || params.has('t');
+const waLink = params.get('w');
 const test = new URLSearchParams(location.search).get('test') === '1';
 let processing = false;
 function resumeLocation(credentials) {
@@ -36,6 +37,13 @@ async function load() {
     const c = await F.config();
     if (c.product !== 'noa_590' || Number(c.amount)!==590 || c.currency !== 'ILS' || !c.checkout_open) throw Error('closed');
     el('delivery').textContent = 'זמן המסירה: ' + c.delivery_time + '. עיכוב בחומרים או באישור התסריט דוחה את המסירה בהתאם. מדיה והפצה בנפרד.';
+    if (waLink) {
+      const r = await F.api('/api/whatsapp/checkout',{token:waLink,product:'noa_590'});
+      if (r.test_mode && !r.order) { status.textContent='זה קישור של שיחת בדיקה. התשלום חסום כאן.'; return; }
+      showOrder(r.order);
+      const own = {order_id:r.order_id,token:r.token};
+      F.saveOrder(own); resumeLocation(own); return;
+    }
     let credentials = F.order;
     if (supplied) credentials = {order_id:params.get('o'),token:params.get('t')};
     if (credentials) {
@@ -52,7 +60,7 @@ async function load() {
     form.hidden = false;
   } catch(e) {
     form.hidden = true;
-    status.textContent = supplied ? 'הקישור להזמנה לא זמין. אפשר לפתוח שוב את הקישור מהאישור במייל או לכתוב לי.' : 'כרגע אי אפשר לפתוח את ההזמנה. אפשר לרענן או לכתוב לי.';
+    status.textContent = (supplied || waLink) ? 'הקישור להזמנה לא זמין. אפשר לפתוח שוב את הקישור מהאישור במייל או לכתוב לי.' : 'כרגע אי אפשר לפתוח את ההזמנה. אפשר לרענן או לכתוב לי.';
   }
 }
 form.addEventListener('submit', async event => {
