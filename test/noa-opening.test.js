@@ -60,7 +60,7 @@ test('only the grounded editorial revision is exposed to the customer', async ()
   const better = 'הבטחתי להביא משהו חם למיטה. מישהו אמר שקרואסון לא נחשב?';
   const calls = modelReturns(
     {kind:'opening',subject,reply:'קרואסון של אושר.',alternative:'קרואסון לכל אחד.'},
-    {subject,first:{setup:'הבטחתי להביא משהו חם למיטה.',payoff:'מישהו אמר שקרואסון לא נחשב?'},second:{setup:'יש פירורים במיטה.',payoff:'איפה הקרואסון?'}}
+    {subject,choice:'rewrite',heard:'שקרואסון',rewrite:better}
   );
   const result = await generateNoaReply([user('קרואסון')]);
   assert.equal(result.reply, better);
@@ -71,7 +71,7 @@ test('a repeated category cannot rescue a hook about a prop the viewer has never
   const vague = 'ביקשת שאחזיק את הקטן הזה. עתיקות ומזכרות הולנדיות לא עוברות דירה לבד.';
   const clear = 'עוד מגנט מאמסטרדם? המקרר כבר ראה עולם. הפעם נחפש בשבילך עתיקות מהולנד.';
   modelReturns({kind:'opening',subject,reply:vague,alternative:clear},
-    {subject, first:{setup:'תראה את הקטן הזה.',payoff:'יש כאן עתיקות.'}, second:{setup:'',payoff:''}});
+    {subject,choice:'rewrite',heard:'עתיקות',rewrite:'ביקשת שאחזיק את הקטן הזה. יש כאן עתיקות.'});
   const result = await generateNoaReply([user('עתיקות ומזכרות הולנדיות. עבור אנשים שאוהבים לעצב את הבית')]);
   assert.equal(result.kind, 'opening');
   assert.equal(result.reply, clear);
@@ -110,15 +110,24 @@ test('the pilot quota queues one owner warning and still quotes the price when e
   }
 });
 
-test('the first editorial pass hears only the opening and cannot invent a different product',async()=>{
-  const body='חנות מנעולן בכפר סבא, עובד רק במרכז המסחרי';
-  const clear='המפתח בפנים והדלת נעולה. כמה עולה מנעולן?';
-  const calls=modelReturns({kind:'opening',subject:'מנעולן',reply:clear,alternative:clear},
-    {subject:'צמיגים',first:{setup:'פנצ׳ר?',payoff:'צריך צמיגים.'},second:{setup:'',payoff:''}});
-  const result=await generateNoaReply([user(body)]);
-  assert.equal(result.reply,clear);
-  assert.deepEqual(calls[1].messages.filter(t=>t.role==='user').map(t=>t.content),[clear]);
-  assert.ok(calls[1].messages.every(t=>!t.content.includes('כפר סבא')));
+test('the editor compares audible product details with the actual brief, even without a verbatim category in the line',async()=>{
+  const brief='תיקון מכונות כתיבה ישנות';
+  const implied='הקשת על א. יצא ב. גם למקלדת בת חמישים מותר להתבלבל?';
+  const literal='מכונות כתיבה ישנות יודעות לשמור סוד. לפעמים גם את האות א.';
+  const calls=modelReturns({kind:'opening',subject:'מכונות כתיבה',reply:literal,alternative:implied,third:'איך היה היום?'},
+    {choice:'2',subject:'מכונות כתיבה',heard:'למקלדת בת חמישים',rewrite:''});
+  const result=await generateNoaReply([user(brief)]);
+  assert.equal(result.reply,implied);
+  assert.ok(calls[1].messages.some(turn=>turn.content===brief));
+  assert.deepEqual(JSON.parse(calls[1].messages.at(-1).content).candidates,[literal,implied,'איך היה היום?']);
+});
+
+test('an editor cannot certify a different product or evidence missing from the selected line',async()=>{
+  const brief='כובעי שמש', literal='כובעי שמש לים. מי תופס לך צל?', alt='הוא כותב בעצמו.';
+  const draft={kind:'opening',subject:'כובעי שמש',reply:alt,alternative:literal};
+  modelReturns(draft,{choice:'1',subject:'מכונת כתיבה',heard:'כותב',rewrite:''},
+    draft,{choice:'1',subject:'כובעי שמש',heard:'מצחייה',rewrite:''});
+  for (let i=0;i<2;i++) assert.equal((await generateNoaReply([user(brief)])).reply,literal);
 });
 
 test('a singular Hebrew hook can identify a plural brief without a category tagline',async()=>{
@@ -129,23 +138,36 @@ test('a singular Hebrew hook can identify a plural brief without a category tagl
   assert.equal(result.engine,'model');
 });
 
-test('two exact example requests work offline, and a change of business goes back to the writer',async()=>{
-  const calls=modelReturns();
-  const history=[user('עתיקות ומזכרות הולנדיות')];
-  const first=await generateNoaReply(history);
-  assert.equal(first.engine,'catalog');
-  assert.match(first.reply,/הילדים/);
-  const second=await generateNoaReply([...history,{role:'assistant',content:first.reply},user('לא הכיוון. תני לי פתיחה אחרת לאותו עסק.')]);
-  assert.equal(second.engine,'catalog');
-  assert.match(second.reply,/מגנט מהולנד/);
-  assert.equal(calls.length,0);
-  await assert.rejects(generateNoaReply([...history,{role:'assistant',content:first.reply},user('עכשיו עסק אחר. אוכל לכלבים')]),/noa_inference_unavailable/);
+test('both former example lookups use the writer and editor, including when asked to improvise again',async()=>{
+  for (const brief of ['עתיקות ומזכרות הולנדיות','חיתולים למבוגרים']) {
+    const subject=brief.split(' ')[0], first='גם אצלכם מנהלים דיון משפחתי על '+subject+'?', second='שאלתי רק איפה קונים '+subject+'. מי הזמין ישיבת ועד?';
+    const calls=modelReturns({kind:'opening',subject,reply:first},null,{kind:'opening',subject,reply:second},null);
+    const one=await generateNoaReply([user(brief)]);
+    const two=await generateNoaReply([user(brief),{role:'assistant',content:one.reply},user('עוד כיוון')],'WhatsApp');
+    assert.equal(one.reply,first);
+    assert.equal(two.reply,second);
+    assert.equal(two.engine,'model');
+    assert.equal(calls.length,4);
+  }
+});
+
+test('an editorial rejection retries instead of serving the rejected draft; a new business must ground itself independently',async()=>{
+  const brief='עסק אחר, מכירת בקבוקי שתייה';
+  const history=[user('הובלה באוניות'),{role:'assistant',content:'הנמל מלא אוניות.'},user(brief)];
+  const product='בקבוקי שתייה';
+  const weak={kind:'opening',subject:product,reply:'בקבוקי שתייה לכל אירוע.'};
+  const strong='כמה בקבוקי שתייה יש לך במגירה וכמה מהם עדיין נשואים למכסה שלהם?';
+  modelReturns(weak,{choice:'reject',subject:'',heard:'',rewrite:''},{...weak,reply:strong},null);
+  assert.equal((await generateNoaReply(history)).reply,strong);
+  const old={kind:'opening',subject:'אוניות',reply:'מי יצא למסע על אוניות?'};
+  modelReturns(old,old);
+  await assert.rejects(generateNoaReply(history),/noa_inference_unavailable/);
 });
 
 test('a production direction cannot replace the actual words of the ad',async()=>{
   const subject='מזכרות';
   const spoken='המקרר ראה יותר מזכרות מאמסטרדם ממני. אולי הפעם משהו לסלון?';
   modelReturns({kind:'opening',subject,reply:'אמא עונה לילדים ששואלים כמה שוות המזכרות.',alternative:spoken},
-    {subject,first:{setup:'נועה מביטה על המזכרות.',payoff:'היא עונה להם בשקט.'},second:{setup:'',payoff:''}});
+    {subject,choice:'rewrite',heard:'המזכרות',rewrite:'נועה מביטה על המזכרות. היא עונה להם בשקט.'});
   assert.equal((await generateNoaReply([user('עתיקות ומזכרות הולנדיות. עבור אנשים שאוהבים לעצב את הבית')])).reply,spoken);
 });
