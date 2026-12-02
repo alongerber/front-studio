@@ -14,6 +14,8 @@ function bubble(text,mine=false) {
 }
 function render() {
   log.replaceChildren();
+  const rehearsal=state.turns.at(-1)?.engine==='rehearsal';
+  byId('modeinfo').hidden=!rehearsal;
   if (!state.turns.length && !state.pending) bubble('אני מיטל. מה העסק שלך? נראה מה נועה יכולה להגיד עליו.');
   for (const turn of state.turns) {bubble(turn.message,true);bubble(turn.reply);}
   if(state.pending) bubble(state.pending.message,true);
@@ -23,6 +25,7 @@ function render() {
 async function talk(raw) {
   const message=raw.trim();
   if (busy || !message) return;
+  window.FRONT?.diagnostic?.('agent_requested');
   if (!state.pending || state.pending.message!==message) state.pending={id:crypto.randomUUID(),message};
   save(); render(); busy=true; byId('send').disabled=true; byId('reset').disabled=true;
   notice.textContent='מיטל כותבת…'; msg.value='';
@@ -32,10 +35,12 @@ async function talk(raw) {
     if(!res.ok) throw new Error(String(res.status));
     const data=await res.json();
     if(typeof data.reply!=='string'||!data.reply) throw new Error('empty');
-    state.turns.push({message,reply:data.reply}); state.turns=state.turns.slice(-12);
+    window.FRONT?.diagnostic?.('agent_ui_ready');
+    state.turns.push({message,reply:data.reply,engine:data.engine}); state.turns=state.turns.slice(-12);
     state.pending=null; notice.textContent='';
     if(!lead.elements.message.matches(':focus')) lead.elements.message.value='הכיוון לסרטון עם נועה ב־590 ₪:\n'+data.reply;
   } catch(e) {
+    window.FRONT?.diagnostic?.('agent_load_failed');
     msg.value=message;
     notice.textContent=e.message==='429'?'יש כרגע הרבה הודעות. אפשר לנסות שוב בעוד דקה.':'ההודעה נשמרה כאן. החיבור למיטל נקטע, אפשר ללחוץ שוב על שליחה.';
   } finally {
@@ -72,3 +77,5 @@ lead.addEventListener('submit',async e=>{
 if(test) byId('leadstatus').textContent='במצב הבדיקה לא נשלחת פנייה לאלון.';
 if(state.pending){msg.value=state.pending.message;notice.textContent='אפשר ללחוץ על שליחה כדי להמשיך.';}
 render();
+
+window.FRONT?.diagnostic?.('app_ready');

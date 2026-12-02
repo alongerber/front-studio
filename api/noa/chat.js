@@ -18,14 +18,14 @@ export const POST = handle(async request => {
   try {
     const turns=Date.now()-new Date(dialog.updated_at).valueOf()<7*86400000 ? dialog.turns : [];
     const previous=turns.find(t=>t.id===b.id);
-    if (previous) return json({reply:previous.reply});
+    if (previous) return json({reply:previous.reply,engine:previous.engine || 'model'});
     const history=turns.flatMap(t=>[{role:'user',content:t.message},{role:'assistant',content:t.reply}]);
     const message=b.message.trim();
-    const reply=await generateNoaReply([...history,{role:'user',content:message}]);
+    const {reply,engine}=await generateNoaReply([...history,{role:'user',content:message}]);
     const saved=await one(`UPDATE noa_dialogs SET turns=$4::jsonb,updated_at=now() WHERE environment=$1 AND session_hash=$2 AND claim=$3 RETURNING session_hash`,
-      [env,key,lease,JSON.stringify([...turns,{id:b.id,message,reply}].slice(-12))]);
+      [env,key,lease,JSON.stringify([...turns,{id:b.id,message,reply,engine}].slice(-12))]);
     if (!saved) throw httpError(409,'expired_claim');
-    return json({reply});
+    return json({reply,engine});
   } finally {
     await q('UPDATE noa_dialogs SET claim=NULL,claim_until=NULL WHERE environment=$1 AND session_hash=$2 AND claim=$3',[env,key,lease]);
   }

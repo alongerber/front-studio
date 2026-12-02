@@ -3,3 +3,5 @@
 .copy,.dialog,.steps,.roomtitle,.handoff,.price,.entry,.room>*{min-width:0}.entry input,#chat input{width:0}.copy h1,.roomtitle h2,.price h2{letter-spacing:-.045em}
 @media(max-width:720px){.room,.offer,.hero{grid-template-columns:minmax(0,1fr)}.copy h1{min-height:clamp(130px,32vw,196px)}.entry button{padding-inline:12px}.triangle,.navchat span{font-family:Arial,sans-serif}}
 @media(max-width:360px){.copy h1{font-size:44px}#lead{grid-template-columns:minmax(0,1fr)}}
+
+#modeinfo{font-size:12px;color:#7b361d;background:#f7e6d1;border-radius:4px;padding:6px 9px;margin:10px 0 0}
