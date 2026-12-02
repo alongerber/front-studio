@@ -1,7 +1,7 @@
 // "Check with PayPal" from the dashboard: reads the order and every recorded capture back from PayPal (GET only,
 // nothing is created or captured) and compares them with what the database recorded. Audited.
 import { q } from '../../lib/db.js';
-import { cfg } from '../../lib/config.js';
+import { cfg, orderProduct } from '../../lib/config.js';
 import { json, handle, isOrderId, httpError } from '../../lib/util.js';
 import { requireAdmin } from '../../lib/admin.js';
 import { getPaypalOrder, getPaypalCapture, capturesOf } from '../../lib/paypal.js';
@@ -14,8 +14,9 @@ export const GET = handle(async (request) => {
   const admin = await requireAdmin(request);
   const id = new URL(request.url).searchParams.get('order_id');
   if (!isOrderId(id)) throw httpError(400, 'bad_order_id');
-  const [order] = await q(`SELECT order_id, status, amount, currency, paypal_order_id, paid_at, environment FROM orders WHERE order_id = $1`, [id]);
+  const [order] = await q(`SELECT order_id, status, amount, currency, product, paypal_order_id, paid_at, environment FROM orders WHERE order_id = $1`, [id]);
   if (!order) throw httpError(404, 'not_found');
+  const product = orderProduct(order);
   const recorded = await q(`SELECT capture_id, status, amount, currency, payee_merchant FROM payments WHERE order_id = $1 AND provider = 'paypal' ORDER BY created_at`, [id]);
 
   let ppOrder = null, orderError = null;
@@ -42,8 +43,8 @@ export const GET = handle(async (request) => {
       in_database: !!db, db_status: db ? db.status : null,
       matches: {
         order: customId === id,
-        amount: amount === money(cfg.product.amount) && (!db || money(db.amount) === amount),
-        currency: currency === cfg.product.currency && (!db || db.currency === currency),
+        amount: !!product && amount === money(product.amount) && (!db || money(db.amount) === amount),
+        currency: !!product && currency === product.currency && (!db || db.currency === currency),
         payee: cfg.paypal.merchantId ? payee === cfg.paypal.merchantId : null,
       },
     });

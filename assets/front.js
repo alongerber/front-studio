@@ -7,9 +7,10 @@
   'use strict';
   var F = window.FRONT = window.FRONT || {};
   var meta = document.querySelector('meta[name="front-build"]');
+  var noaOrder = document.body && document.body.dataset.offer === 'noa-order';
   var CFG = F.CFG = {
     pixel: '', clarity: 'xdrn5fa9p1', agent: '',   // pixel and agent are set only by the server (/api/config)
-    version: meta ? meta.content : 'v5', wa: '', price: 1290, product: 'ad_1290'
+    version: meta ? meta.content : 'v5', wa: '', price: noaOrder ? 590 : 1290, product: noaOrder ? 'noa_590' : 'ad_1290'
   };
 
   /* ── small utils ── */
@@ -185,7 +186,7 @@
   function flush(beacon) {
     if (!queue.length || !A() || flushing) return;
     var ids = F.ids(), t = touches(), o = F.order, batch = queue.splice(0, 50), epoch = consentEpoch;
-    var body = JSON.stringify({ consent: F.consentForServer(), anonymous_id: ids.anonymous_id, session_id: ids.session_id, first_touch: t.first, last_touch: t.last,
+    var body = JSON.stringify({ product: CFG.product, consent: F.consentForServer(), anonymous_id: ids.anonymous_id, session_id: ids.session_id, first_touch: t.first, last_touch: t.last,
       order_id: o && o.order_id || null, order_token: o && o.token || null, site_version: CFG.version, events: batch });
     function failed() {
       if (!A() || epoch !== consentEpoch) return;
@@ -253,7 +254,7 @@
   F.api = api;
 
   /* ── orders (created by the server; we only keep id + token) ── */
-  var OK = 'front_order_v5';
+  var OK = noaOrder ? 'front_noa_order_v1' : 'front_order_v5';
   F.order = rd(L, OK);
   F.saveOrder = function (o) { F.order = o; wr(L, OK, o); };
   F.orderStatus = function () {
@@ -275,7 +276,7 @@
         if (F.order && st && !st.paid) return F.order;
         var ids = F.ids(), t = touches();
         pendingRef = pendingRef || uuid();
-        return api('/api/order', { consent: F.consentForServer(), anonymous_id: ids.anonymous_id, session_id: ids.session_id, first_touch: t.first, last_touch: t.last,
+        return api('/api/order', { product: CFG.product, consent: F.consentForServer(), anonymous_id: ids.anonymous_id, session_id: ids.session_id, first_touch: t.first, last_touch: t.last,
           fbc: fbc(), fbp: AD() ? cookie('_fbp') : null, agent_link: callStarted ? LINK : null, client_ref: pendingRef }).then(function (j) {
           pendingRef = null; F.saveOrder({ order_id: j.order_id, token: j.token }); return F.order;
         });
@@ -284,7 +285,7 @@
     creating.then(function () { creating = null; }, function () { creating = null; });
     return creating;
   };
-  F.resumeUrl = function (o) { o = o || F.order; return location.origin + '/thanks#o=' + encodeURIComponent(o.order_id) + '&t=' + encodeURIComponent(o.token); };
+  F.resumeUrl = function (o) { o = o || F.order; return location.origin + (noaOrder ? '/noa-order#o=' : '/thanks#o=') + encodeURIComponent(o.order_id) + '&t=' + encodeURIComponent(o.token); };
 
   /* ── WhatsApp clicks (Contact = click only, never an optimisation goal) ── */
   document.addEventListener('click', safe(function (e) {
@@ -529,7 +530,7 @@
   // Until the server confirms production we behave as a test environment: Bit stays hidden and refused.
   var cfgReady = null;
   F.config = function () {
-    if (!cfgReady) { cfgReady = api('/api/config'); cfgReady.catch(function () { cfgReady = null; }); }
+    if (!cfgReady) { cfgReady = api(noaOrder ? '/api/config?product=noa_590' : '/api/config'); cfgReady.catch(function () { cfgReady = null; }); }
     return cfgReady;
   };
   F.live = false; F.bitEnabled = false; F.checkoutOpen = false; F.deliveryTime = null;
@@ -581,6 +582,7 @@
       // Delivery time is part of the offer and must be visible before paying.
       if (ui.delivery) ui.delivery.textContent = c.delivery_time ? 'זמן אספקה: ' + c.delivery_time
         : 'זמן אספקה: חסר בהגדרות' + (c.test_mode ? ' (בסביבת הבדיקה התשלום פתוח)' : '');
+      if (noaOrder && (c.product !== CFG.product || Number(c.amount) !== CFG.price || c.currency !== 'ILS')) throw new Error('offer_mismatch');
       if (c.checkout_open === false) { var e = new Error('checkout_closed'); e.closed = true; throw e; }
       return loadPaypal();
     }).then(function (paypal) {
@@ -593,20 +595,20 @@
           F.pixel('InitiateCheckout', { value: CFG.price, currency: 'ILS', content_ids: [CFG.product], content_type: 'product' }, id);
         },
         createOrder: function () {
-          return F.ensureOrder(true).then(function (o) { return api('/api/paypal/create', { order_id: o.order_id, token: o.token }); }).then(function (j) { return j.id; });
+          return (ui.order ? Promise.resolve(ui.order) : F.ensureOrder(true)).then(function (o) { return api('/api/paypal/create', { order_id: o.order_id, token: o.token }); }).then(function (j) { return j.id; });
         },
         onApprove: function (data, actions) {
           say('מאמתים את התשלום מול פייפאל…');
-          var o = F.order;
+          var o = ui.order || F.order;
           return api('/api/paypal/capture', { order_id: o.order_id, token: o.token, paypal_order_id: data.orderID }).then(function (r) {
-            if (r.paid || r.pending) { flush(true); location.href = F.resumeUrl(o); return; }
+            if (r.paid || r.pending) { flush(true); if (ui.onComplete) ui.onComplete(o); else location.href = F.resumeUrl(o); return; }
             if (r.status === 'APPROVED' && actions && actions.restart) return actions.restart();   // e.g. card declined → choose another
             say('התשלום טרם אושר אצלנו. בדקו את מצב ההזמנה לפני ניסיון תשלום נוסף.', 'err');
           }, function (e) {
             report('capture', e);
             // The webhook still captures an approved payment even if this call failed.
             say('לא הצלחנו לאמת כרגע. אם אישרתם בפייפאל, התשלום ייקלט אצלנו גם בלי לעשות דבר. אפשר לבדוק בקישור ההזמנה.', 'err');
-            setTimeout(function () { location.href = F.resumeUrl(o); }, 2500);
+            setTimeout(function () { if (ui.onComplete) ui.onComplete(o); else location.href = F.resumeUrl(o); }, 2500);
           });
         },
         onCancel: function () { track('payment_cancelled', { method: 'paypal' }); say('החלון נסגר בלי תשלום. אפשר לנסות שוב.'); },
@@ -622,6 +624,7 @@
         io.observe(ui.buttons);
       });
     }).catch(function (e) {
+      if (e && e.closed && noaOrder) return say('ההזמנה כרגע סגורה לתשלום. אפשר לכתוב לי בוואטסאפ.', 'err');
       if (e && e.closed) return say('ההזמנה עוד לא פתוחה לתשלום. אפשר לדבר עם מיטל או לפנות דרך עזרה בהזמנה.', 'err');
       report('paypal_load', e);
       if (!F.live) return say(e && e.message === 'paypal_not_configured' ? 'סביבת בדיקה — אין להעביר כסף. תשלום הבדיקה (PayPal Sandbox) עדיין לא מחובר.' : 'סביבת בדיקה — אין להעביר כסף. לא הצלחנו לטעון את PayPal Sandbox.', 'err');

@@ -8,6 +8,7 @@ if (!state || !Array.isArray(state.turns)) state = fresh();
 function save() {
   try { sessionStorage.setItem(storeKey, JSON.stringify(state)); } catch {}
 }
+if (test) document.querySelectorAll('[data-order]').forEach(link => { link.href = '/noa-order?test=1'; });
 const log = id('log'), msg = id('msg'), notice = id('notice'), lead = id('lead');
 const testNote = 'זו בדיקה. הפרטים נשארים אצלך.';
 const leadMessage = lead.elements.message;
@@ -15,16 +16,18 @@ let busy = false, savingBrief = false, editedBrief = false;
 function showBubble(text, mine = false, kind) {
   const p = document.createElement('p');
   p.className = mine ? 'bubble mine' : 'bubble';
-  const orderLink = !mine && /(?:\[[^\]\n]{1,100}\]\()?https:\/\/front-studio\.vercel\.app\/noa#(?:brief|handoff)\b\)?/.exec(text);
-  if (orderLink) {
+  const links = /(?:\[[^\]\n]{1,100}\]\()?https:\/\/front-studio\.vercel\.app\/(noa-order|noa#(?:brief|handoff))(?=$|[\s.,!?;)״])\)?/gu;
+  let cursor = 0;
+  for (const match of mine ? [] : text.matchAll(links)) {
+    const checkout = match[1] === 'noa-order';
     const link = document.createElement('a');
-    link.href = '#brief';
-    link.textContent = 'לפתיחת הבקשה לסרטון';
-    link.addEventListener('click', () => { id('brief').open = true; });
-    p.append(text.slice(0, orderLink.index), link, text.slice(orderLink.index + orderLink[0].length));
-  } else {
-    p.textContent = text;
+    link.href = checkout ? '/noa-order' + (test ? '?test=1' : '') : '#brief';
+    link.textContent = checkout ? 'להזמנת הסרטון שלי · 590 ₪' : 'לבקשת המשך בכתב';
+    if (!checkout) link.addEventListener('click', () => { id('brief').open = true; });
+    p.append(text.slice(cursor, match.index), link);
+    cursor = match.index + match[0].length;
   }
+  p.append(text.slice(cursor));
   if (!mine && kind === 'opening') {
     const label = document.createElement('strong');
     label.className = 'opening-label';
@@ -74,7 +77,7 @@ async function talk(raw) {
     });
     if (!res.ok) throw new Error(String(res.status));
     const data = await res.json();
-    if (data.engine !== 'model' || typeof data.reply !== 'string' || !data.reply.trim()) throw new Error('empty');
+    if (!['model','checkout'].includes(data.engine) || typeof data.reply !== 'string' || !data.reply.trim()) throw new Error('empty');
     state.turns.push({ message, reply: data.reply, engine: data.engine, kind: data.kind });
     state.turns = state.turns.slice(-12);
     state.pending = null;

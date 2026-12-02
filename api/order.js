@@ -1,6 +1,6 @@
 // POST: create an order before checkout (or when the brief needs a home).
 // GET:  read an order — only with its token (X-Order-Token header).
-import { cfg } from '../lib/config.js';
+import { cfg, catalogProduct } from '../lib/config.js';
 import { json, handle, readJson, clientIp, clip, isUuid, httpError } from '../lib/util.js';
 import { createOrder, ownedOrder, publicOrder, rateLimit, attachAgentLink } from '../lib/store.js';
 
@@ -16,6 +16,8 @@ export const POST = handle(async (request) => {
   const ip = clientIp(request);
   await rateLimit('order:' + (ip || 'noip'), 10);
   const b = await readJson(request, 8 * 1024);
+  const product = b.product === undefined ? cfg.product : catalogProduct(b.product);
+  if (!product) throw httpError(400, 'unknown_product');
   const consent = { analytics: b.consent && b.consent.analytics === 'granted' ? 'granted' : 'denied',
                     ads: b.consent && b.consent.ads === 'granted' ? 'granted' : 'denied' };
   const anonymousId = consent.analytics === 'granted' && isUuid(b.anonymous_id) ? b.anonymous_id : null;
@@ -25,7 +27,7 @@ export const POST = handle(async (request) => {
   const metaUser = consent.ads === 'granted' ? {
     fbc: clip(b.fbc, 1200) || null, fbp: clip(b.fbp, 200) || null, ip, ua: clip(request.headers.get('user-agent'), 400),
   } : null;
-  const { orderId, token, reused } = await createOrder({ anonymousId, sessionId, consent, attribution, metaUser, clientRef: b.client_ref });
+  const { orderId, token, reused } = await createOrder({ anonymousId, sessionId, consent, attribution, metaUser, clientRef: b.client_ref, product });
   if (b.agent_link) await attachAgentLink(orderId, b.agent_link);
   return json({ ok: true, order_id: orderId, token, reused: !!reused, environment: cfg.environment }, 201);
 });

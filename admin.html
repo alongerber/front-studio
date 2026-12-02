@@ -340,7 +340,7 @@ function nextAction(r){
   if(w.delay_open) A={t:A.t+' (עיכוב לקוח פתוח)',task:A.task};
   return {t:A.t,task:A.task||late,pri:late?0:2,late:late};
 }
-function who(r){ return esc(r.name||'בלי שם')+(r.business?' · '+esc(r.business):'')+(r.phone?' · <span dir="ltr">'+esc(r.phone)+'</span>':''); }
+function who(r){ return (r.product==='noa_590'?'נועה · 590 ₪ · ':'')+esc(r.name||'בלי שם')+(r.business?' · '+esc(r.business):'')+(r.phone?' · <span dir="ltr">'+esc(r.phone)+'</span>':''); }
 function stageCell(r){ var w=r.work; if(!w||!w.stage) return '<span class="st-no">—</span>';
   return esc(w.stage_label)+(w.stage_inferred?' <span class="muted">(מוסק)</span>':''); }
 function dueCell(r){ var w=r.work; if(!w||!w.due_current) return '—';
@@ -417,6 +417,7 @@ function openOrder(id){
       (test?'<p class="envbar">הזמנת בדיקה (סביבת '+esc(o.environment)+'). לא לקוח אמיתי, והסכום אינו הכנסה.</p>':'')+
       '<h2>הפעולה הבאה</h2><p style="font-weight:600;margin-bottom:12px">'+(na.late?'<span class="st-bad">באיחור · </span>':'')+esc(na.t)+'</p>'+
       '<div class="kv"><b>לקוח</b><span>'+esc(c.name||'—')+'</span><b>טלפון</b><span dir="ltr">'+esc(c.phone||'—')+'</span><b>אימייל</b><span dir="ltr">'+esc(c.email||'—')+'</span>'+
+      '<b>חבילה</b><span>'+esc(o.product==='noa_590'?'סרטון עם נועה':'הפקת FRONT')+' · '+esc(o.amount)+' ₪</span>'+
       '<b>תשלום</b><span class="'+p[1]+'">'+esc(p[0])+(o.paid_at?' · '+esc(dt(o.paid_at)):'')+'</span>'+
       '<b>אפיון</b><span class="'+bs[1]+'">'+esc(bs[0])+(o.brief_done_at?' · '+esc(dt(o.brief_done_at)):'')+'</span>'+
       '<b>נפתחה</b><span>'+esc(dt(o.created_at))+'</span></div>'+
