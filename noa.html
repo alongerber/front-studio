@@ -5,14 +5,14 @@
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#240e16">
   <title>העסק שלך. הפה שלי. | נועה מ־FRONT</title>
-  <meta name="description" content="אני נועה. אני כותבת ומצטלמת בפרסומת לעסק שלך. סרטון ערוך של כ־40 שניות ב־590 ₪. רוצה לנסות שורת פתיחה? הראשונה עליי.">
+  <meta name="description" content="למה שיקנו דווקא אצלך? נועה הופכת את התשובה לפרסומת מוכנה לפרסום בלי שתצטרכו להצטלם. פתיחה לעסק שלך בחינם. סרטון של כ־40 שניות ב־590 ₪.">
   <meta property="og:title" content="העסק שלך. הפה שלי. | נועה מ־FRONT">
   <meta property="og:description" content="פרסומת לעסק שלך, איתי מול המצלמה. כ־40 שניות, 590 ₪. שורת הפתיחה הראשונה עליי.">
   <meta property="og:image" content="https://front-studio.vercel.app/assets/noa/editorial/noa-cover.webp">
   <link rel="preload" href="/assets/noa/editorial/frank-display.woff" as="font" type="font/woff" crossorigin>
   <link rel="stylesheet" href="/assets/noa/noa-v2.css?v=cover1">
   <script defer src="/assets/diagnostics.js"></script>
-  <script type="module" src="/assets/noa/noa-v2.js?v=cover1"></script>
+  <script type="module" src="/assets/noa/noa-v2.js?v=offer2"></script>
 </head>
 <body data-offer="noa">
 <a class="skip" href="#main">דילוג לתוכן</a>
@@ -32,8 +32,8 @@
       <div class="cover-copy">
         <p class="byline">נועה מ־<bdi>FRONT</bdi><span></span>פרסומות לעסקים</p>
         <h1 id="title">העסק שלך.<em>הפה שלי.</em></h1>
-        <p class="intro">אני נועה. אני כותבת את הפרסומת שלך וגם מצטלמת בה. רוצה לשמוע מה הייתי אומרת על העסק שלך?</p>
-        <p class="terms"><bdi>590 ₪</bdi><span>לפרסומת ערוכה של כ־40 שניות</span></p>
+        <p class="intro">לקוח שואל ״למה דווקא אצלך?״ ויש לך תשובה מצוינת. נדלקת מצלמה ויוצא ״אהה…״. אני נועה. מהתשובה שלך אני עושה פרסומת, ואני זאת שמצטלמת.</p>
+        <p class="terms"><bdi>590 ₪</bdi><span>לסרטון מוכן לפרסום · כ־40 שניות</span></p>
         <div class="cover-actions">
           <a class="button primary" data-wa data-cta="noa_hero" href="https://wa.me/972559501280?text=%D7%94%D7%99%D7%99%2C%20%D7%A8%D7%90%D7%99%D7%AA%D7%99%20%D7%90%D7%AA%20%D7%94%D7%A1%D7%A8%D7%98%D7%95%D7%9F%20%D7%A9%D7%9C%20%D7%A0%D7%95%D7%A2%D7%94.%20%D7%94%D7%A2%D7%A1%D7%A7%20%D7%A9%D7%9C%D7%99%3A%20">שורת פתיחה בחינם בוואטסאפ</a>
           <a class="text-link" href="#chat-room">אפשר גם כאן באתר</a>
@@ -70,13 +70,14 @@
       <div>
         <p class="kicker">לכתוב לנועה</p>
         <h2 class="display" id="chat-title">יש לנו פה.<em>חסר לנו עסק.</em></h2>
-        <p class="body-copy">איך קוראים לעסק שלך, ומה באים לקנות אצלך? זה מספיק לי בשביל לנסות שורת פתיחה.</p>
+        <p class="body-copy">מה באים לקנות אצלך? מספיק לכתוב אפילו ״עוגות יום הולדת״. אכתוב לך שורת פתיחה בחינם. אחר כך אפשר להחליט אם בא לך סרטון שלם.</p>
       </div>
       <div class="dialog" aria-label="צ׳אט עם נועה">
         <div class="dialoghead"><img src="/assets/noa/media-v2/hero.webp" alt="" width="44" height="44" loading="lazy"><div><strong>נועה</strong><small>הקריאייטיב של FRONT</small></div><button id="reset" type="button" hidden>שיחה חדשה</button></div>
         <div id="log" role="log" aria-live="polite" aria-label="הודעות"></div>
         <form id="chat"><label for="msg" class="sr">הודעה לנועה</label><textarea id="msg" rows="1" maxlength="900" placeholder="אצלי בעסק מוכרים…" required></textarea><button type="submit" id="send" aria-label="שליחת ההודעה לנועה">שליחה</button></form>
         <p id="notice" role="status"></p>
+        <a class="paper-link" id="continue-offer" href="#handoff" hidden>לדבר עם אלון על סרטון ב־590 ₪</a>
       </div>
     </div>
   </section>
@@ -84,7 +85,7 @@
     <div class="wrap columns">
       <div><p class="kicker">הפרסומת שלך</p><h2 class="display" id="offer-title">אני בפריים.<em>מה יוצא לך?</em></h2><p class="price"><bdi>590 ₪</bdi></p><p class="duration">לפרסומת אחת של כ־40 שניות</p></div>
       <ul class="takes">
-        <li><b>את המילה האחרונה על התסריט.</b><p>אני כותבת לעסק שלך. התסריט מגיע אליך לאישור לפני ההפקה.</p></li>
+        <li><b>קודם שומעים איך זה נשמע על העסק שלך.</b><p>שורת הפתיחה הראשונה עליי. אם הכיוון מתאים ומזמינים סרטון, התסריט המלא מגיע אליך לאישור לפני ההפקה.</p></li>
         <li><b>פטור מהמשפט ״המצלמה כבר עובדת?״</b><p>אני מציגה את העסק בסט הקבוע שלי. כל הצילומים עליי.</p></li>
         <li><b>סרטון שאפשר לפרסם.</b><p>העריכה, הכתוביות וסבב תיקונים אחד כלולים במחיר. ההפצה ותקציב המדיה בנפרד.</p></li>
       </ul>
@@ -93,7 +94,7 @@
   <section class="close pad">
     <div class="wrap"><h2 class="display">נו, איך קוראים <em>לעסק שלך?</em></h2>
       <div class="closing-actions"><a class="button primary" href="https://wa.me/972559501280?text=%D7%94%D7%99%D7%99%2C%20%D7%A8%D7%90%D7%99%D7%AA%D7%99%20%D7%90%D7%AA%20%D7%94%D7%A1%D7%A8%D7%98%D7%95%D7%9F%20%D7%A9%D7%9C%20%D7%A0%D7%95%D7%A2%D7%94.%20%D7%94%D7%A2%D7%A1%D7%A7%20%D7%A9%D7%9C%D7%99%3A%20" data-wa data-cta="noa_footer">לכתוב לנועה בוואטסאפ</a><a class="text-link" href="#chat-room" data-compose>לכתוב כאן באתר</a></div>
-      <details id="handoff"><summary>רוצה שאלון מהסטודיו יחזור אליך?</summary><form id="lead"><label>שם<input name="name" autocomplete="name" minlength="2" maxlength="100" required></label><label>טלפון לחזרה בכתב<input name="phone" type="tel" dir="ltr" autocomplete="tel" minlength="9" maxlength="20" required></label><label class="wide">הכיוון שאהבת<textarea name="message" rows="2" maxlength="1200" required></textarea></label><label class="wide check"><input type="checkbox" required> אני רוצה שאלון יחזור אליי בכתב לגבי סרטון עם נועה.</label><button>שליחת הבקשה לאלון</button></form><p id="leadstatus" role="status"></p></details>
+      <details id="handoff"><summary>להמשיך עם אלון מהסטודיו בהודעה</summary><form id="lead"><label>שם<input name="name" autocomplete="name" minlength="2" maxlength="100" required></label><label>טלפון לחזרה בכתב<input name="phone" type="tel" dir="ltr" autocomplete="tel" minlength="9" maxlength="20" required></label><label class="wide">הכיוון שאהבת<textarea name="message" rows="2" maxlength="1200" required></textarea></label><label class="wide check"><input type="checkbox" required> אני רוצה שאלון יחזור אליי בכתב לגבי סרטון עם נועה.</label><button>שליחת הבקשה לאלון</button></form><p id="leadstatus" role="status"></p></details>
     </div>
   </section>
 </main>

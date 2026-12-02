@@ -8,6 +8,10 @@ if (!state || !Array.isArray(state.turns)) state = fresh();
 const save = () => { try { sessionStorage.setItem(storeKey, JSON.stringify(state)); } catch {} };
 const log = byId('log'), notice = byId('notice'), msg = byId('msg'), lead = byId('lead');
 let busy = false;
+let editedBrief = false;
+lead.elements.message.addEventListener('input', () => { editedBrief = true; });
+const continueOffer = byId('continue-offer');
+continueOffer?.addEventListener('click', () => { byId('handoff').open = true; });
 function bubble(text,mine=false) {
   const p=document.createElement('p');
   p.className='bubble'+(mine?' mine':''); p.textContent=text; log.append(p);
@@ -18,6 +22,7 @@ function render() {
   for (const turn of state.turns) {bubble(turn.message,true);bubble(turn.reply);}
   if(state.pending) bubble(state.pending.message,true);
   byId('reset').hidden=!state.turns.length&&!state.pending;
+  if (continueOffer) continueOffer.hidden = !state.turns.length || lead.hidden;
   log.scrollTop=log.scrollHeight;
 }
 async function talk(raw) {
@@ -36,7 +41,7 @@ async function talk(raw) {
     window.FRONT?.diagnostic?.('agent_ui_ready');
     state.turns.push({message,reply:data.reply,engine:data.engine}); state.turns=state.turns.slice(-12);
     state.pending=null; notice.textContent='';
-    if(!lead.elements.message.matches(':focus')) lead.elements.message.value='הכיוון לסרטון עם נועה ב־590 ₪:\n'+data.reply;
+    if (!editedBrief && !lead.elements.message.matches(':focus')) lead.elements.message.value = briefFor(data.reply);
   } catch(e) {
     window.FRONT?.diagnostic?.('agent_load_failed');
     msg.value=message;
@@ -49,7 +54,7 @@ byId('chat').addEventListener('submit', e=>{e.preventDefault();talk(msg.value);}
 msg.addEventListener('keydown',event=>{
   if(event.key==='Enter' && !event.shiftKey && !event.isComposing) {event.preventDefault();byId('chat').requestSubmit();}
 });
-byId('reset').addEventListener('click',()=>{if(busy)return;state=fresh();msg.value='';notice.textContent='';lead.elements.message.value='מסלול נועה ב־590 ₪';save();render();msg.focus();});
+byId('reset').addEventListener('click',()=>{if(busy)return;state=fresh();editedBrief=false;msg.value='';notice.textContent='';lead.elements.message.value='מסלול נועה ב־590 ₪';save();render();msg.focus();});
 const scenes = [
   { stock: byId('stock').textContent, line: byId('line').textContent },
   { stock: '״שירותי מנעולנות ופתיחת דלתות.״', line: '״יש מפתח רזרבי אצל האקס שלי. לפני שאני כותבת לו ׳ער?׳, כמה עולה לפתוח דלת?״' },
@@ -85,8 +90,9 @@ cinema.addEventListener('close', () => {
 function showHandoff(){if(location.hash==='#handoff')byId('handoff').open=true;}
 window.addEventListener('hashchange',showHandoff);showHandoff();
 if(location.hash==='#meital'){history.replaceState(null,'',location.pathname+location.search+'#chat-room');byId('chat-room').scrollIntoView();}
+const briefFor = reply => ('הכיוון לסרטון עם נועה ב־590 ₪:\n' + reply).slice(0, lead.elements.message.maxLength);
 const latest=state.turns.at(-1);
-lead.elements.message.value=latest?'הכיוון לסרטון עם נועה ב־590 ₪:\n'+latest.reply:'אשמח לשמוע מאלון על סרטון עם נועה ב־590 ₪.';
+lead.elements.message.value=latest?briefFor(latest.reply):'אשמח לשמוע מאלון על סרטון עם נועה ב־590 ₪.';
 lead.addEventListener('submit',async e=>{
   e.preventDefault();const button=lead.querySelector('button'), status=byId('leadstatus');
   if(test){status.textContent='זאת שיחת בדיקה. הפרטים נשארו אצלך ולא נשלחו.';return;}
@@ -97,7 +103,7 @@ lead.addEventListener('submit',async e=>{
       kind:'contact',source:'noa',client_ref:state.leadRef,name:d.get('name'),phone:d.get('phone'),contact_consent:true,
       message:'מסלול נועה · 590 ₪\n'+d.get('message')})});
     if(!res.ok)throw new Error();
-    status.textContent='הבקשה התקבלה בסטודיו. אלון יחזור אליך בכתב.';lead.hidden=true;
+    status.textContent='הבקשה התקבלה בסטודיו. אלון יחזור אליך בכתב.';lead.hidden=true;if (continueOffer) continueOffer.hidden=true;
   }catch{status.textContent='הבקשה לא אושרה. אפשר לנסות לשלוח שוב.';button.disabled=false;}
 });
 if(test) byId('leadstatus').textContent='במצב הבדיקה לא נשלחת פנייה לאלון.';
