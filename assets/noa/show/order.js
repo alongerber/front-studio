@@ -2,6 +2,7 @@ const F = window.FRONT;
 const el = id => document.getElementById(id);
 const form = el('details');
 const status = el('status');
+const detailsHint = 'כאן כותבים מה לקדם. בשלב הבא עוברים לתשלום ב־PayPal.';
 const params = new URLSearchParams(location.hash.slice(1));
 const supplied = params.has('o') || params.has('t');
 const waLink = params.get('w');
@@ -19,7 +20,7 @@ function showOrder(data) {
   if (locked) {
     el('heading').textContent = data.refunded ? 'ההזמנה הוחזרה' : data.paid ? 'התשלום התקבל' : 'ממתינים לאישור PayPal';
     status.textContent = data.refunded ? 'ההחזר נרשם להזמנה שלך.' : data.paid ?
-      (data.brief_done ? 'הכיוון לסרטון אצלנו. השלב הבא הוא התסריט שלך לאישור.' : 'התשלום אומת. אפשר לכתוב לי עם מספר ההזמנה להמשך.') :
+      (data.brief_done ? 'הפרטים אצלי. אשלח לך את התסריט לאישור.' : 'התשלום אומת. אפשר לכתוב לי עם מספר ההזמנה להמשך.') :
       'אחרי שיגיע אישור התשלום אפשר יהיה להתקדם. אין צורך לשלם שוב.';
     el('order-ref').textContent = 'מספר ההזמנה שלך: ' + data.order_id;
     el('another').hidden = !data.paid && !data.refunded;
@@ -29,7 +30,7 @@ function showOrder(data) {
   for (const [k,v] of Object.entries({name:c.name, phone:c.phone, email:c.email, business:b.business_name, direction:b.promote})) {
     if (v) form.elements[k].value = v;
   }
-  status.textContent = 'קודם הכיוון לסרטון ופרטים להמשך. בשלב הבא משלמים ב־PayPal.';
+  status.textContent = detailsHint;
 }
 async function load() {
   if (test) { status.textContent = 'זו תצוגת בדיקה. התשלום חסום כאן.'; return; }
@@ -56,7 +57,7 @@ async function load() {
       const last = JSON.parse(sessionStorage.getItem('front-noa-speaker-v2'))?.turns?.filter(t => t.kind === 'opening').at(-1);
       if (last) form.elements.direction.value = last.reply.slice(0,900);
     } catch {}
-    status.textContent = 'קודם הכיוון לסרטון ופרטים להמשך. בשלב הבא משלמים ב־PayPal.';
+    status.textContent = detailsHint;
     form.hidden = false;
   } catch(e) {
     form.hidden = true;
@@ -85,7 +86,7 @@ form.addEventListener('submit', async event => {
     status.textContent = e.status === 400 ? 'צריך שם, טלפון תקין, מייל וכיוון לסרטון. כדאי לבדוק את הפרטים.' : 'שמירת ההזמנה לא הושלמה. הפרטים נשארו כאן ואפשר לנסות שוב.';
   } finally { processing = false; button.disabled = false; }
 });
-el('edit').onclick = () => { el('pay').hidden=true; form.hidden=false; form.elements.business.focus(); };
+el('edit').onclick = () => { el('pay').hidden=true; form.hidden=false; status.textContent = detailsHint; form.elements.business.focus(); };
 el('refresh').onclick = () => location.reload();
 el('another').onclick = () => { F.saveOrder(null); location.assign('/noa-order'); };
 load();
