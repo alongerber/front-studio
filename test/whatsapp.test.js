@@ -152,3 +152,35 @@ test('a chat without a delivery recipient holds callbacks without sending to Met
   await send(inbound,incoming());await sql('UPDATE wa_chats SET phone=NULL,bsuid=NULL');
   assert.equal((await send(reply,output())).data.held,'paused_or_expired');assert.equal(metaCalls().length,0);
 });
+
+test('only the enrolled owner switches to Noa, duplicate delivery and exiting preserve the existing conversation',async()=>{
+  await send(inbound,incoming()); await send(reply,output());
+  await sql("UPDATE wa_chats SET noa_pilot_eligible=true WHERE contact_id='972500000001'");
+  const start=incoming('trial-start','בדיקת נועה');
+  assert.equal((await send(inbound,start)).status,200);
+  const n=metaCalls().length;
+  assert.match(metaCalls().at(-1).body.text.body,/מיטל/);
+  assert.equal((await send(inbound,start)).status,200);
+  assert.equal(metaCalls().length,n);
+  const row=(await sql('SELECT noa_pilot_active,conversation_id FROM wa_chats'))[0];
+  assert.equal(row.noa_pilot_active,true); assert.equal(row.conversation_id,'conv1');
+  const previous=globalThis.fetch;
+  process.env.AI_GATEWAY_API_KEY='only-a-local-test';
+  try{
+    globalThis.fetch=async(url,opts)=>{
+      if(!String(url).includes('ai-gateway.vercel.sh')) return previous(url,opts);
+      assert.match(JSON.parse(opts.body).messages.at(-1).content,/משאיות/);
+      return Response.json({choices:[{message:{content:'מי מתקן פנצ׳ר למשאית בשתיים בבוקר?'}}]});
+    };
+    assert.equal((await send(inbound,incoming('trial-idea','משאיות'))).status,200);
+    assert.match(metaCalls().at(-1).body.text.body,/משאית/);
+    assert.equal(agentCalls().length,1);
+    assert.equal((await send(inbound,incoming('trial-stop','סיימתי בדיקה'))).status,200);
+    assert.equal((await sql('SELECT noa_pilot_active FROM wa_chats'))[0].noa_pilot_active,false);
+    await send(inbound,incoming('normal','המשך'));
+    assert.equal(agentCalls().at(-1).body.conversation_id,'conv1');
+    await send(inbound,incoming('other','FRONT-QA שלום','972500000002'));
+    await send(inbound,incoming('their-test','בדיקת נועה','972500000002'));
+    assert.equal(agentCalls().at(-1).body.user_message_id,'their-test');
+  }finally{globalThis.fetch=previous;delete process.env.AI_GATEWAY_API_KEY;}
+});

@@ -6,7 +6,7 @@ import { rateLimit } from '../lib/store.js';
 
 export const DIAGNOSTIC_EVENTS = new Set(['page_shell', 'app_ready', 'page_visible', 'whatsapp_click', 'agent_requested', 'agent_ui_ready', 'agent_load_failed', 'agent_config_failed', 'agent_render_timeout']);
 const CONTEXTS = new Set(['facebook', 'instagram', 'mobile', 'desktop']);
-const CAMPAIGNS = new Set(['front_perfume_20261129', 'front_perfume_website_20261130', 'other']);
+const CAMPAIGNS = new Set(['front_perfume_20261129', 'front_perfume_website_20261130', 'front_noa_website', 'other']);
 export const POST = handle(async request => {
   const origin = request.headers.get('origin');
   if (!origin || origin !== new URL(request.url).origin || request.headers.get('sec-fetch-site') === 'cross-site') return json({ ok: false }, 403);

@@ -12,7 +12,8 @@
     "e2e": "sh test/run-e2e.sh"
   },
   "dependencies": {
-    "@neondatabase/serverless": "^1.0.0"
+    "@neondatabase/serverless": "^1.0.0",
+    "@vercel/oidc": "^5.0.0"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.3.0"

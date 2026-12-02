@@ -6,11 +6,12 @@
   var F = window.FRONT = window.FRONT || {}, sent = {}, ready = false;
   var allowed = ['page_shell', 'app_ready', 'page_visible', 'whatsapp_click', 'agent_requested', 'agent_ui_ready', 'agent_load_failed', 'agent_config_failed', 'agent_render_timeout'];
   var params = new URLSearchParams(location.search);
-  var qa = params.get('utm_source') === 'qa';
+  var noa = document.body && document.body.dataset.offer === 'noa';
+  var qa = params.get('utm_source') === 'qa' || (noa && params.get('test') === '1');
   // Only fixed campaign labels leave the browser, never a click ID or arbitrary URL value.
   var campaigns = ['front_perfume_20261129', 'front_perfume_website_20261130'];
   var tag = params.get('utm_campaign');
-  var campaign = campaigns.indexOf(tag) >= 0 ? tag : 'other';
+  var campaign = noa ? 'front_noa_website' : campaigns.indexOf(tag) >= 0 ? tag : 'other';
   var ua = navigator.userAgent || '';
   var context = /instagram/i.test(ua) ? 'instagram' : /fban|fbav/i.test(ua) ? 'facebook' : /mobi|iphone|android/i.test(ua) ? 'mobile' : 'desktop';
   F.diagnostic = function (event) {
