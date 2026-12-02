@@ -47,59 +47,49 @@ section{padding-block:clamp(72px,10vw,128px);position:relative}
   opacity:0;pointer-events:none;transition:opacity .3s}
 .top.on .top__c{opacity:1;pointer-events:auto}
 
-/* ── 1 · HERO: the presenter from the tuna ad, with a cardboard sign; shown whole (contain, own 9:16 ratio) ── */
-.h3{padding:0;min-height:100svh;display:grid;align-items:center}
-.h3__in{display:grid;gap:34px;align-items:center;padding-block:84px 56px}
-.h3__m{position:relative;margin:0;border-radius:22px;overflow:hidden;background:#d9d3c9;aspect-ratio:9/16;
-  width:100%;max-width:420px;margin-inline:auto;box-shadow:0 30px 80px rgba(0,0,0,.45)}
-.h3__m video{display:block;width:100%;height:100%;object-fit:contain}
-.h3__pause{position:absolute;z-index:2;inset-inline-end:14px;bottom:14px;width:40px;height:40px;flex:none;display:flex;align-items:center;justify-content:center;border-radius:50%;
-  background:rgba(20,18,16,.55);box-shadow:inset 0 0 0 1px rgba(244,239,230,.3);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
-.h3__pause svg{width:12px;height:12px;fill:var(--ink)}
-.h3__pause[aria-pressed="true"] svg .pz{display:none}
-.h3__pause[aria-pressed="false"] svg .pl{display:none}
-.h3 h1{font-weight:900;font-size:clamp(32px,8.6vw,46px);line-height:1;letter-spacing:-.03em;text-wrap:balance}
-.h3 h1 span{display:block}
-.h3 h1 .l2{color:var(--acc)}
-.h3__sub{margin-top:22px;font-size:clamp(18px,1.9vw,22px);line-height:1.55;color:var(--ink2);max-width:30em;text-wrap:pretty}
-.h3__offer{margin-top:20px;font-size:clamp(17px,1.6vw,19px);line-height:1.55;max-width:32em;padding-inline-start:16px;border-inline-start:3px solid var(--acc)}
-.h3__price{margin-top:22px;display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 8px}
-.h3__price{font-size:18px;color:var(--ink2)}
-.h3__price b{font-weight:700;font-size:20px;white-space:nowrap;color:var(--ink)}
-.h3__contact{margin-top:14px}
-.h3__contact .tlink{font-size:15px}
-@media(max-width:899px){
-  /* phone: the presenter from the ad comes first (cropped to the sign, the face and the can), then the offer */
-  .h3{min-height:0}
-  .h3__in{padding-top:60px;gap:18px}
-  .h3__m{aspect-ratio:1/1;max-height:32svh;max-width:none;border-radius:18px}
-  .h3__m video{object-fit:cover;object-position:50% 13%}
-  .h3 h1{font-size:clamp(27px,7.6vw,40px)}
-  .h3__sub{display:none}
-  .h3__offer,.h3__price{margin-top:12px}
-  .h3__offer{text-wrap:balance}
-  .h3__cta{margin-top:18px}
-  .h3__cta .btn{flex:1 1 100%}
-}
-@media(min-width:900px){
-  .h3__in{grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:clamp(40px,6vw,96px)}
-  .h3__m{grid-column:2;grid-row:1;height:min(84svh,760px);width:auto;max-width:none;justify-self:start}
-  .h3__t{grid-column:1;grid-row:1}
-  .h3 h1{font-size:clamp(44px,4.3vw,70px)}
-}
-
-
 .top{padding:0}.top__in,.foot{display:flex;align-items:center;justify-content:space-between;gap:16px;padding-block:13px}.top__link{font-size:14px;font-weight:600}.top__link:hover{color:var(--acc)}
-.h3 .eyebrow{margin-bottom:16px}.eyebrow span{color:var(--ink3);margin-inline:4px}.h3__m{aspect-ratio:4/5;background:#28221b}.h3__m video{object-fit:cover}.h3__offer{max-width:26em}.h3__contact{margin-top:13px}.media-actions{position:absolute;inset-inline:14px;bottom:14px;display:flex;justify-content:space-between;align-items:center;direction:rtl;gap:6px}.media-actions button{display:flex;gap:8px;align-items:center;justify-content:center;padding:8px 14px;border-radius:999px;background:#17140fce;border:1px solid #fff5;color:white;font-weight:600;font-size:14px;min-height:40px}.media-actions i{width:0;height:0;border-block:5px solid transparent;border-left:8px solid #ff865e}.media-actions #pause{aspect-ratio:1;width:40px;padding:0}
-@media(min-width:900px){.h3__m{height:auto;width:100%;max-width:445px}.h3{min-height:clamp(610px,88svh,830px)}}
-@media(max-width:899px){.h3__m{aspect-ratio:1.5;max-height:34svh}.h3__m video{object-position:50% 22%}.h3 .eyebrow{margin-bottom:8px}.h3__in{padding-bottom:44px}}
+.media-actions{position:absolute;inset-inline:14px;bottom:14px;display:flex;justify-content:space-between;align-items:center;direction:rtl;gap:6px}.media-actions button{display:flex;gap:8px;align-items:center;justify-content:center;padding:8px 14px;border-radius:999px;background:#17140fce;border:1px solid #fff5;color:white;font-weight:600;font-size:14px;min-height:40px}.media-actions i{width:0;height:0;border-block:5px solid transparent;border-left:8px solid #ff865e}.media-actions #pause{aspect-ratio:1;width:40px;padding:0}
+
+/* Noa's offer and first step share the first screen. */
+.h3{padding:0;background:var(--bg)}
+.h3__in{display:grid;align-items:center;grid-template-columns:minmax(0,1.16fr) minmax(0,.9fr);gap:clamp(34px,5.1vw,76px);padding-block:88px 58px}
+.h3__copy{min-width:0}
+.h3 h1{font-size:clamp(38px,4.5vw,65px);font-weight:900;line-height:1.07;letter-spacing:-.035em}
+.h3 h1 span{color:var(--acc)}
+.h3__m{position:relative;isolation:isolate;aspect-ratio:4/5;width:100%;max-width:445px;justify-self:end;overflow:hidden;border-radius:20px;background:#28221b;box-shadow:0 24px 65px #0005}
+.h3__m video{display:block;width:100%;height:100%;object-fit:cover}
+.h3__signature{position:absolute;inset-block-start:0;inset-inline-start:0;padding:7px 12px;background:#141210c9;color:var(--ink);border-end-end-radius:12px;font-weight:700;font-size:16px;line-height:1.25}
+.h3__pitch{margin-top:22px}
+.h3__price{display:flex;align-items:center;flex-wrap:wrap;gap:10px;color:var(--ink2);font-size:17px;line-height:1.35}
+.h3__price strong{color:var(--ink);font-size:clamp(25px,2.7vw,36px);font-weight:800;line-height:1.15;letter-spacing:-.035em}
+.h3__price span{padding-inline-start:12px;border-inline-start:1px solid #736759}
+.h3__invitation{max-width:28em;margin-block:21px 16px;color:var(--ink);font-size:clamp(18px,1.55vw,21px);line-height:1.55;text-wrap:pretty}
+.h3__actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px 20px}
+.h3__actions .btn{padding-inline:25px;gap:12px;text-align:center}
+.h3__chat{display:inline-flex;align-items:center;min-height:40px;font-size:15px;color:var(--ink2);text-decoration:underline;text-underline-offset:4px;text-decoration-color:#81796e}
+.h3__chat:hover{color:var(--ink)}
+@media(max-width:799px){
+  .h3__in{padding-block:70px 32px;grid-template-columns:minmax(0,1fr);grid-template-areas:"heading" "picture" "pitch";gap:17px;max-width:640px}
+  .h3__copy{display:contents}.h3__heading{grid-area:heading}.h3__pitch{grid-area:pitch;margin:0}
+  .h3 h1{font-size:clamp(30px,8.35vw,46px);line-height:1.04;letter-spacing:-.027em}
+  .h3__m{grid-area:picture;max-width:none;width:100%;height:clamp(162px,29svh,290px);aspect-ratio:auto;border-radius:15px;box-shadow:none}
+  .h3__m video{object-position:50% 24%}
+  .h3__price strong{font-size:27px}.h3__price{font-size:16px}
+  .h3__invitation{margin-block:13px;font-size:17px;max-width:29em;line-height:1.45}
+  .h3__actions{gap:3px;flex-direction:column;align-items:stretch}.h3__actions .btn{min-height:52px;padding-inline:12px;font-size:17px}
+  .h3__chat{justify-content:center;min-height:38px}
+}
+@media(max-width:420px) and (max-height:680px){.h3__in{padding-top:59px;gap:12px}.h3__m{height:clamp(136px,25svh,166px)}.h3__invitation{margin-block:10px}.h3__actions .btn{min-height:48px}}
+
 .scene,.offer-section{background:var(--bg2)}.proof{position:relative;margin-top:32px;border-radius:18px;overflow:hidden;background:#24201b}.proof:before{content:"";position:absolute;inset:0;background:linear-gradient(270deg,#201b16 27%,#201b16ed 48%,#201b161a 72%),url('/assets/noa/media-v2/strip-portrait.webp') left center / 50% 100% no-repeat}.script{position:relative;width:64%;min-height:300px;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;padding:clamp(24px,3.2vw,46px)}.choices{display:flex;flex-wrap:wrap;gap:5px}.choices button{border:1px solid #ffffff38;border-radius:999px;font-size:14px;padding:6px 13px;color:var(--ink2)}.choices button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg)}.script blockquote{font-size:clamp(28px,3vw,44px);font-weight:700;line-height:1.22;letter-spacing:-.025em;max-width:17em;margin-block:30px 12px}.signature{font-size:18px;color:var(--acc)}
 .talk__in,.offer{display:grid;gap:34px;align-items:start}.talk__copy .lead{max-width:22em}.dialog{border:1px solid #4e443a;background:#211d19;border-radius:19px;padding:0 18px 12px;min-width:0;box-shadow:0 22px 52px #0003}.dialoghead{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding:15px 0}.dialoghead img{width:44px;height:44px;border-radius:50%;object-fit:cover;object-position:center 20%}.dialoghead strong{font-size:20px;line-height:1.15}.dialoghead small{display:block;color:var(--ink3);font-size:10px;letter-spacing:.12em;margin-top:3px}.dialoghead #reset{margin-inline-start:auto;color:var(--ink2);text-decoration:underline;font-size:13px}#log{min-height:144px;max-height:340px;overflow:auto;display:flex;flex-direction:column;gap:10px;align-items:flex-start;padding:16px 0}.bubble{background:#383128;border-radius:14px 3px 14px 14px;padding:10px 15px;font-size:16px;max-width:91%;white-space:pre-wrap;overflow-wrap:anywhere}.bubble.mine{background:#eee4d6;color:#201c18;align-self:flex-end;border-radius:14px 14px 14px 3px}#chat{display:flex;align-items:end;border:1px solid #776858;border-radius:17px;background:#171512;padding:5px;gap:5px}input,textarea{font:inherit}.dialog textarea{color:var(--ink);width:0;flex:1;padding:9px 6px;background:none;border:0;resize:vertical;max-height:130px;font-size:16px;line-height:1.4}.dialog textarea::placeholder{color:#b2a597}#send,#lead button{color:#1a0e08;background:var(--acc);border-radius:999px;font-weight:700;padding:8px 17px}#notice,#leadstatus{font-size:14px;color:var(--ink2);margin-top:6px}
 .offer__price{font-weight:900;font-size:clamp(64px,9vw,116px);letter-spacing:-.045em;line-height:1.12;margin-top:18px}.offer__sub{color:var(--ink2)}.takes{list-style:none}.takes li{border-top:1px solid var(--line);padding:16px 0}.takes b,.takes span{display:block}.takes b{font-size:23px}.takes span{color:var(--ink2);font-size:17px}
 .fin{text-align:center}.fin .ctas{justify-content:center}.fin-alt{margin-top:12px}#handoff{margin:33px auto 0;max-width:550px;color:var(--ink2);font-size:16px}summary{cursor:pointer}#lead{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px;text-align:right}#lead input:not([type=checkbox]),#lead textarea{display:block;width:100%;padding:7px;border:1px solid #706858;background:var(--card);color:var(--ink);border-radius:6px}#lead .wide{grid-column:1/-1}#lead button{grid-column:1/-1}footer{border-top:1px solid var(--line);padding:18px 0}.foot div{font-size:14px}
 #cinema{border:0;background:#171410;color:#fff;max-width:min(88vw,620px);max-height:92svh;padding:0;margin:auto;border-radius:14px;overflow:visible}#cinema::backdrop{background:rgba(5,4,3,.85)}#film{width:auto;height:auto;max-height:84svh;max-width:88vw;border-radius:14px}#closefilm{position:absolute;top:8px;left:8px;font:28px/1 Arial;background:#1a1613dd;width:42px;height:42px;border:1px solid #ffffff65;border-radius:50%;z-index:1}.visually-hidden{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
 @media(min-width:840px){.talk__in,.offer{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:8%}}
-@media(max-width:639px){.w{padding-inline:20px}section{padding-block:54px}.h3{padding:0}.proof:before{background:linear-gradient(0deg,#211c17 50%,#211c1700 86%),url('/assets/noa/media-v2/strip-portrait.webp') center top / 100% auto no-repeat}.script{width:100%;padding:22px;min-height:345px;padding-top:127px}.script blockquote{margin-top:18px}.choices button{background:#171410aa}.h3__cta .btn{font-size:17px;padding-inline:12px}#log{max-height:43svh}.h2{font-size:clamp(31px,8.3vw,42px)}.h3__m{max-height:34svh}}
+@media(max-width:639px){.w{padding-inline:20px}section{padding-block:54px}.proof:before{background:linear-gradient(0deg,#211c17 50%,#211c1700 86%),url('/assets/noa/media-v2/strip-portrait.webp') center top / 100% auto no-repeat}.script{width:100%;padding:22px;min-height:345px;padding-top:127px}.script blockquote{margin-top:18px}.choices button{background:#171410aa}#log{max-height:43svh}.h2{font-size:clamp(31px,8.3vw,42px)}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition-duration:0s!important}}
 
 #chat-room{scroll-margin-top:28px}.top__link{padding:5px 0}.h3__m .media-actions button:hover,.choices button:hover{border-color:var(--acc)}
+
+@media(max-width:359px){.h3__actions .btn{font-size:15.5px;gap:0;padding-inline:6px}.h3__actions .btn span[aria-hidden]{display:none}.h3__price{gap:8px;font-size:15px}.h3__price span{padding-inline-start:9px}}
