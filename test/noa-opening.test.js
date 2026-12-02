@@ -60,7 +60,7 @@ test('only the grounded editorial revision is exposed to the customer', async ()
   const better = 'הבטחתי להביא משהו חם למיטה. מישהו אמר שקרואסון לא נחשב?';
   const calls = modelReturns(
     {kind:'opening',subject,reply:'קרואסון של אושר.',alternative:'קרואסון לכל אחד.'},
-    {kind:'opening',subject,reply:better,alternative:'מי השאיר פירורי קרואסון במיטה?'}
+    {subject,first:{setup:'הבטחתי להביא משהו חם למיטה.',payoff:'מישהו אמר שקרואסון לא נחשב?'},second:{setup:'יש פירורים במיטה.',payoff:'איפה הקרואסון?'}}
   );
   const result = await generateNoaReply([user('קרואסון')]);
   assert.equal(result.reply, better);
