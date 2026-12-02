@@ -142,3 +142,11 @@ test('catalogue sign-offs and outages leave two publishable, different house hoo
   assert.match(second.reply,/מגנט מהולנד/);
   await assert.rejects(generateNoaReply([...history,{role:'assistant',content:first.reply},user('עכשיו עסק אחר. אוכל לכלבים')]),/noa_inference_unavailable/);
 });
+
+test('a production direction cannot replace the actual words of the ad',async()=>{
+  const subject='מזכרות';
+  const spoken='המקרר ראה יותר מזכרות מאמסטרדם ממני. אולי הפעם משהו לסלון?';
+  modelReturns({kind:'opening',subject,reply:'אמא עונה לילדים ששואלים כמה שוות המזכרות.',alternative:spoken},
+    {subject,first:{setup:'נועה מביטה על המזכרות.',payoff:'היא עונה להם בשקט.'},second:{setup:'',payoff:''}});
+  assert.equal((await generateNoaReply([user('עתיקות ומזכרות הולנדיות')])).reply,spoken);
+});
