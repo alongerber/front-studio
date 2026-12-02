@@ -49,7 +49,6 @@ function showBubble(text, mine = false, kind) {
 }
 function render() {
   log.replaceChildren();
-  if (!state.turns.length && !state.pending) showBubble('אני צריכה ממך רק פרט אחד. מה המוצר או השירות שנפרסם?');
   for (const turn of state.turns) {
     showBubble(turn.message, true);
     showBubble(turn.reply, false, turn.kind);
@@ -127,54 +126,36 @@ id('reset').addEventListener('click', () => {
   msg.value = notice.textContent = '';
   save(); render(); msg.focus();
 });
-const scenes = [
-  [id('scene-title').textContent, id('line').textContent],
-  ['הפתיחה שלי למנעולן', '״יש מפתח רזרבי אצל האקס שלי. לפני שאני כותבת לו ׳ער?׳, כמה עולה לפתוח דלת?״'],
-  ['הפתיחה שלי למאפייה', '״יש לי משהו חם בשבילך. אם כבר אוכלים קרואסון שקדים במיטה, לפחות תביא צלחת.״']
-];
-const choices = [...document.querySelectorAll('[data-scene]')];
-for (const button of choices) {
-  button.addEventListener('click', () => {
-    const [title, line] = scenes[Number(button.dataset.scene)];
-    choices.forEach(choice => choice.setAttribute('aria-pressed', String(choice === button)));
-    id('scene-title').textContent = title;
-    id('line').textContent = line;
-  });
-}
-const film = id('film'), cinema = id('cinema');
-film.addEventListener('playing', () => {
-  if (!film.dataset.started) {
-    window.FRONT?.track?.('video_start', {video:filmButton.id === 'demo-play' ? 'noa_sofa' : 'noa_main'});
-    film.dataset.started = '1';
+const examples = [...document.querySelectorAll('[data-example]')];
+function showExample(selected) {
+  for (const button of examples) {
+    const active = button === selected;
+    button.setAttribute('aria-pressed', String(active));
+    id(button.getAttribute('aria-controls')).hidden = !active;
   }
+}
+for (const button of examples) {
+  button.addEventListener('click', () => showExample(button));
+}
+showExample(examples[0]);
+document.querySelector('.sample-choices').hidden = false;
+
+const film = id('film'), cinema = id('cinema'), play = id('play');
+film.addEventListener('playing', () => {
+  if (film.dataset.started) return;
+  window.FRONT?.track?.('video_start', {video:'noa_main'});
+  film.dataset.started = '1';
 });
-film.addEventListener('ended', () => window.FRONT?.track?.('video_complete', {video:filmButton.id === 'demo-play' ? 'noa_sofa' : 'noa_main'}));
-const originalPoster = film.poster;
-const caption = film.querySelector('track');
-const originalCaption = caption.src;
-let mainCaptionMode = caption.track.mode;
-let filmButton = id('play');
-function watchFilm(button, sample) {
-  if (filmButton.id === 'play') mainCaptionMode = caption.track.mode;
-  filmButton = button;
+film.addEventListener('ended', () => window.FRONT?.track?.('video_complete', {video:'noa_main'}));
+play.addEventListener('click', () => {
   delete film.dataset.started;
-  film.src = '/assets/noa/show/' + (sample ? 'sofa-opening.mp4' : 'noa-director.mp4');
-  film.poster = sample ? '/assets/noa/show/sofa-opening.webp' : originalPoster;
-  caption.src = sample ? '/assets/noa/show/sofa-opening.he.vtt' : originalCaption;
-  caption.default = sample;
-  caption.track.mode = sample ? 'showing' : mainCaptionMode;
-  cinema.setAttribute('aria-label', sample ? 'פתיחת פרסומת לניקוי ספות' : 'הפרסומת של נועה');
+  film.currentTime = 0;
   cinema.showModal();
   film.play().catch(() => {});
-}
-id('play').addEventListener('click', event => watchFilm(event.currentTarget, false));
-id('demo-play').addEventListener('click', event => {
-  event.preventDefault();
-  watchFilm(event.currentTarget, true);
 });
 id('closefilm').addEventListener('click', () => cinema.close());
 cinema.addEventListener('click', event => { if (event.target === cinema) cinema.close(); });
-cinema.addEventListener('close', () => { film.pause(); filmButton.focus({ preventScroll: true }); });
+cinema.addEventListener('close', () => { film.pause(); play.focus({ preventScroll: true }); });
 function openLinkedSection() {
   const old = { '#handoff':'brief', '#meital':'chat-room', '#offer-title':'package' };
   const target = old[location.hash];
