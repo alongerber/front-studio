@@ -23,8 +23,10 @@ afterEach(async () => {
 function modelReturns(...drafts) {
   const requests = [];
   globalThis.fetch = async (_url, options) => {
-    requests.push(JSON.parse(options.body));
-    const draft = drafts.shift();
+    const request = JSON.parse(options.body);
+    requests.push(request);
+    const reviewing = request.response_format.json_schema.name === 'noa_creative_choice';
+    const draft = reviewing && drafts[0]?.kind ? null : drafts.shift();
     return Response.json({choices:[{finish_reason:'stop', message:{content:JSON.stringify(draft ?? null)}}]});
   };
   return requests;
@@ -34,7 +36,7 @@ test('a bare product gets the grounded version when the suggested teaser misses 
   const alternative = 'מה יש לך בתיק? גם חיתולים למבוגרים הם עניין פרטי.';
   const calls = modelReturns({kind:'opening',subject:'חיתולים למבוגרים',reply:'תעשי את הרעש, לא את החשבון.',alternative});
   assert.equal((await generateNoaReply([user('חיתולים למבוגרים לנסיעות')])).reply, alternative);
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 3);
   assert.equal(calls[0].response_format.type, 'json_schema');
 });
 test('a subject absent from the customer brief is discarded and a grounded retry is used', async () => {
@@ -44,7 +46,7 @@ test('a subject absent from the customer brief is discarded and a grounded retry
   );
   const result = await generateNoaReply([user('מנעולן')], 'WhatsApp');
   assert.match(result.reply,/מנעולן/);
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 4);
 });
 test('revisions can use the customer’s previous product; ambiguous brand names and pricing stay conversational', async () => {
   modelReturns({kind:'opening',subject:'מנעולן',reply:'יש מפתח אצל האקס. כמה עולה מנעולן?',alternative:'מנעולן עד הדלת?'}, null,
@@ -147,8 +149,16 @@ test('both former example lookups use the writer and editor, including when aske
     assert.equal(one.reply,first);
     assert.equal(two.reply,second);
     assert.equal(two.engine,'model');
-    assert.equal(calls.length,4);
+    assert.equal(calls.length,6);
   }
+});
+
+test('a second editor may select the strongest candidate after the first editor is unavailable',async()=>{
+  const brief='סדנת שענות', first='איפה לומדים שענות?', other='השעון של סבא נדם. בא לך להיות מי שיגרום לו לתקתק שוב?';
+  const calls=modelReturns({kind:'opening',subject:'שענות',reply:first,alternative:other},null,
+    {choice:'2',subject:'שענות',heard:'השעון של סבא',rewrite:''});
+  assert.equal((await generateNoaReply([user(brief)])).reply,other);
+  assert.deepEqual(calls.slice(1).map(call=>call.model),['openai/gpt-5','openai/gpt-4.1']);
 });
 
 test('an editorial rejection retries instead of serving the rejected draft; a new business must ground itself independently',async()=>{
