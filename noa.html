@@ -10,10 +10,10 @@
   <meta property="og:description" content="פרסומת לעסק שלך בלי להצטלם. כותבים לי בוואטסאפ מה מוכרים ומקבלים שורת פתיחה בחינם.">
   <meta property="og:image" content="https://front-studio.vercel.app/assets/noa/show/noa-director.webp">
   <link rel="preload" href="/assets/noa/editorial/frank-display.woff" as="font" type="font/woff" crossorigin>
-  <link rel="stylesheet" href="/assets/noa/show/studio.css?v=8">
+  <link rel="stylesheet" href="/assets/noa/show/studio.css?v=9">
   <script defer src="/assets/diagnostics.js?v=6"></script>
   <script defer src="/assets/front.js?v=noa6"></script>
-  <script type="module" src="/assets/noa/show/studio.js?v=7"></script>
+  <script type="module" src="/assets/noa/show/studio.js?v=9"></script>
 </head>
 <body data-offer="noa">
 <a class="skip" href="#main">דילוג לתוכן</a>
@@ -34,12 +34,23 @@
       <a class="button" href="https://wa.me/972559501280?text=%D7%94%D7%99%D7%99%20%D7%A0%D7%95%D7%A2%D7%94%2C%20%D7%90%D7%A9%D7%9E%D7%97%20%D7%9C%D7%A9%D7%95%D7%A8%D7%AA%20%D7%A4%D7%AA%D7%99%D7%97%D7%94.%20%D7%94%D7%A2%D7%A1%D7%A7%20%D7%A9%D7%9C%D7%99%3A%20" data-wa data-cta="noa_hero"><i class="chat-icon" aria-hidden="true"></i>פתיחה חינם בוואטסאפ</a>
       <p class="under-button"><a data-order href="/noa-order">להזמנת פרסומת איתי</a></p>
     </div>
-    <button class="film-cover" id="play" type="button" aria-haspopup="dialog" aria-label="לצפייה בפרסומת שלי, 49 שניות">
+    <button class="film-cover" id="play" type="button" data-player="film" aria-haspopup="dialog" aria-label="לצפייה בפרסומת שלי, 49 שניות">
       <img src="/assets/noa/show/noa-director.webp" alt="" width="640" height="670" fetchpriority="high">
       <span class="film-control"><b class="play-disc" aria-hidden="true"></b><span>לצפות בפרסומת שלי</span><small dir="ltr">0:49</small></span>
     </button>
   </section>
-  <dialog id="cinema" aria-label="הפרסומת של נועה"><button id="closefilm" aria-label="סגירת הסרטון">×</button><video id="film" playsinline controls preload="none" poster="/assets/noa/show/noa-director.webp" width="640" height="800"><source src="/assets/noa/show/noa-director.mp4" type="video/mp4"><track kind="captions" src="/assets/noa/show/noa-director.he.vtt" srclang="he" label="עברית"></video></dialog>
+  <dialog id="cinema" aria-label="הפרסומת של נועה">
+    <button id="closefilm" type="button" aria-label="סגירת הסרטון">×</button>
+    <video id="film" data-video="noa_main" playsinline controls preload="none" poster="/assets/noa/show/noa-director.webp" width="640" height="800"><source src="/assets/noa/show/noa-director.mp4" type="video/mp4"><track kind="captions" src="/assets/noa/show/noa-director.he.vtt" srclang="he" label="עברית"></video>
+    <video id="film-bakery" data-video="noa_bakery" aria-label="הפתיחה למאפייה" playsinline controls preload="none" width="720" height="900" poster="/assets/noa/show/hook-bakery.webp" hidden>
+      <source src="/assets/noa/show/hook-bakery.mp4" type="video/mp4">
+      <track kind="captions" srclang="he" label="עברית" src="/assets/noa/show/hook-bakery.he.vtt" default>
+    </video>
+    <video id="film-lock" data-video="noa_lock" aria-label="הפתיחה למנעולן" playsinline controls preload="none" width="720" height="900" poster="/assets/noa/show/hook-lock.webp" hidden>
+      <source src="/assets/noa/show/hook-lock.mp4" type="video/mp4">
+      <track kind="captions" srclang="he" label="עברית" src="/assets/noa/show/hook-lock.he.vtt" default>
+    </video>
+  </dialog>
   <section class="ideas" id="ideas" aria-labelledby="samples-title">
     <div class="wrap">
       <div class="sample-head">
@@ -51,11 +62,17 @@
       </div>
       <div class="sample-stage" id="sample" aria-live="polite">
         <figure class="sample-piece" id="sample-bakery">
-          <img src="/assets/noa/show/bakery.webp" width="724" height="724" alt="" loading="lazy">
+          <a class="sample-cover" href="/assets/noa/show/hook-bakery.mp4" data-player="film-bakery" aria-label="לצפייה בפתיחה למאפייה" aria-haspopup="dialog">
+            <img src="/assets/noa/show/hook-bakery.webp" width="720" height="900" alt="" loading="lazy">
+            <span class="sample-play"><b class="play-disc" aria-hidden="true"></b>לצפייה בפתיחה</span>
+          </a>
           <figcaption><span class="sr">פתיחה למאפייה</span><blockquote>אמרתי לו שבא לי משהו חם במיטה. הוא הביא קרואסון שקדים. <strong>סוף סוף גבר שמקשיב.</strong></blockquote></figcaption>
         </figure>
         <figure class="sample-piece" id="sample-lock">
-          <img src="/assets/noa/show/lock.webp" width="724" height="724" alt="" loading="lazy">
+          <a class="sample-cover" href="/assets/noa/show/hook-lock.mp4" data-player="film-lock" aria-label="לצפייה בפתיחה למנעולן" aria-haspopup="dialog">
+            <img src="/assets/noa/show/hook-lock.webp" width="720" height="900" alt="" loading="lazy">
+            <span class="sample-play"><b class="play-disc" aria-hidden="true"></b>לצפייה בפתיחה</span>
+          </a>
           <figcaption><span class="sr">פתיחה למנעולן</span><blockquote>יש גבר אחד שאני מוכנה לראות בשתיים בלילה. <strong>המנעולן.</strong> המפתח בפנים, ואני בחוץ בפיג׳מה.</blockquote></figcaption>
         </figure>
       </div>

@@ -140,22 +140,39 @@ for (const button of examples) {
 showExample(examples[0]);
 document.querySelector('.sample-choices').hidden = false;
 
-const film = id('film'), cinema = id('cinema'), play = id('play');
-film.addEventListener('playing', () => {
-  if (film.dataset.started) return;
-  window.FRONT?.track?.('video_start', {video:'noa_main'});
-  film.dataset.started = '1';
-});
-film.addEventListener('ended', () => window.FRONT?.track?.('video_complete', {video:'noa_main'}));
-play.addEventListener('click', () => {
-  delete film.dataset.started;
-  film.currentTime = 0;
-  cinema.showModal();
-  film.play().catch(() => {});
-});
+const cinema = id('cinema');
+const videos = [...cinema.querySelectorAll('video')];
+let opener;
+for (const video of videos) {
+  video.addEventListener('playing', () => {
+    if (video.dataset.started) return;
+    video.dataset.started = '1';
+    window.FRONT?.track?.('video_start', {video: video.dataset.video});
+  });
+  video.addEventListener('ended', () => {
+    window.FRONT?.track?.('video_complete', {video: video.dataset.video});
+  });
+}
+for (const trigger of document.querySelectorAll('[data-player]')) {
+  trigger.addEventListener('click', event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || !cinema.showModal) return;
+    event.preventDefault();
+    const player = id(trigger.dataset.player);
+    opener = trigger;
+    for (const video of videos) video.hidden = video !== player;
+    cinema.setAttribute('aria-label', trigger.getAttribute('aria-label'));
+    delete player.dataset.started;
+    player.currentTime = 0;
+    cinema.showModal();
+    player.play().catch(() => {});
+  });
+}
 id('closefilm').addEventListener('click', () => cinema.close());
 cinema.addEventListener('click', event => { if (event.target === cinema) cinema.close(); });
-cinema.addEventListener('close', () => { film.pause(); play.focus({ preventScroll: true }); });
+cinema.addEventListener('close', () => {
+  for (const video of videos) video.pause();
+  opener?.focus({preventScroll: true});
+});
 function openLinkedSection() {
   const old = { '#handoff':'brief', '#meital':'chat-room', '#offer-title':'package' };
   const target = old[location.hash];
