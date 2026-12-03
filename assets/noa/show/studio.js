@@ -127,19 +127,42 @@ id('reset').addEventListener('click', () => {
   msg.value = notice.textContent = '';
   save(); render(); msg.focus();
 });
-const examples = [...document.querySelectorAll('[data-example]')];
-function showExample(selected) {
-  for (const button of examples) {
-    const active = button === selected;
-    button.setAttribute('aria-pressed', String(active));
-    id(button.getAttribute('aria-controls')).hidden = !active;
-  }
+const choices = document.querySelector('.cut-choices');
+const tabs = [...choices.querySelectorAll('a')];
+const panels = tabs.map(tab => id(tab.hash.slice(1)));
+choices.setAttribute('role', 'tablist');
+function selectCut(index) {
+  tabs.forEach((tab, n) => {
+    tab.setAttribute('role', 'tab');
+    tab.setAttribute('aria-controls', panels[n].id);
+    tab.setAttribute('aria-selected', String(n === index));
+    tab.tabIndex = n === index ? 0 : -1;
+    panels[n].setAttribute('role', 'tabpanel');
+    panels[n].hidden = n !== index;
+  });
 }
-for (const button of examples) {
-  button.addEventListener('click', () => showExample(button));
+function selectLinkedCut() {
+  const linked = tabs.findIndex(tab => tab.hash === location.hash);
+  if (linked >= 0) selectCut(linked);
+  return linked;
 }
-showExample(examples[0]);
-document.querySelector('.sample-choices').hidden = false;
+if (selectLinkedCut() < 0) selectCut(0);
+window.addEventListener('hashchange', selectLinkedCut);
+tabs.forEach((tab, index) => {
+  tab.addEventListener('click', event => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    selectCut(index);
+    history.replaceState(null, '', tab.hash);
+  });
+  tab.addEventListener('keydown', event => {
+    const next = { ArrowLeft: (index + 1) % tabs.length, ArrowRight: (index + tabs.length - 1) % tabs.length, Home: 0, End: tabs.length - 1 }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    tabs[next].focus();
+    tabs[next].click();
+  });
+});
 
 const cinema = id('cinema');
 const videos = [...cinema.querySelectorAll('video')];

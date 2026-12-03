@@ -12,9 +12,10 @@
   <link rel="preload" href="/assets/noa/editorial/frank-display.woff" as="font" type="font/woff" crossorigin>
   <link rel="stylesheet" href="/assets/noa/show/studio.css?v=9">
   <link rel="stylesheet" href="/assets/noa/show/telephone-hero.css?v=1">
+  <link rel="stylesheet" href="/assets/noa/show/samples.css?v=1">
   <script defer src="/assets/diagnostics.js?v=6"></script>
   <script defer src="/assets/front.js?v=noa6"></script>
-  <script type="module" src="/assets/noa/show/studio.js?v=10"></script>
+  <script type="module" src="/assets/noa/show/studio.js?v=12"></script>
 </head>
 <body data-offer="noa">
 <a class="skip" href="#main">דילוג לתוכן</a>
@@ -48,41 +49,75 @@
   <dialog id="cinema" aria-label="הפרסומת של נועה">
     <button id="closefilm" type="button" aria-label="סגירת הסרטון">×</button>
     <video id="film" data-video="noa_main" playsinline controls preload="none" poster="/assets/noa/show/noa-director.webp" width="640" height="800"><source src="/assets/noa/show/noa-director.mp4" type="video/mp4"><track kind="captions" src="/assets/noa/show/noa-director.he.vtt" srclang="he" label="עברית"></video>
-    <video id="film-bakery" data-video="noa_bakery" aria-label="הפתיחה למאפייה" playsinline controls preload="none" width="720" height="900" poster="/assets/noa/show/hook-bakery.webp" hidden>
-      <source src="/assets/noa/show/hook-bakery.mp4" type="video/mp4">
-      <track kind="captions" srclang="he" label="עברית" src="/assets/noa/show/hook-bakery.he.vtt" default>
+    <video id="film-bakery" data-video="noa_bakery" aria-label="הפתיח שלי לעסק מסוג מאפייה" playsinline controls preload="none" width="720" height="900" poster="/assets/noa/show/hook-bakery-b.webp" hidden>
+      <source src="/assets/noa/show/hook-bakery-b.mp4" type="video/mp4">
+      <track kind="captions" srclang="he" label="עברית" src="/assets/noa/show/hook-bakery-b.he.vtt" default>
     </video>
-    <video id="film-lock" data-video="noa_lock" aria-label="הפתיחה למנעולן" playsinline controls preload="none" width="720" height="900" poster="/assets/noa/show/hook-lock.webp" hidden>
+    <video id="film-salon" data-video="noa_salon" aria-label="הפתיח שלי לעסק מסוג מספרת נשים" playsinline controls preload="none" width="720" height="900" poster="/assets/noa/show/hook-salon.webp" hidden>
+      <source src="/assets/noa/show/hook-salon.mp4" type="video/mp4">
+      <track kind="captions" srclang="he" label="עברית" src="/assets/noa/show/hook-salon.he.vtt" default>
+    </video>
+    <video id="film-mechanic" data-video="noa_mechanic" aria-label="הפתיח שלי לעסק מסוג מוסך" playsinline controls preload="none" width="720" height="900" poster="/assets/noa/show/hook-mechanic.webp" hidden>
+      <source src="/assets/noa/show/hook-mechanic.mp4" type="video/mp4">
+      <track kind="captions" srclang="he" label="עברית" src="/assets/noa/show/hook-mechanic.he.vtt" default>
+    </video>
+    <video id="film-boutique" data-video="noa_boutique" aria-label="הפתיח שלי לעסק מסוג חנות בגדים" playsinline controls preload="none" width="720" height="900" poster="/assets/noa/show/hook-boutique.webp" hidden>
+      <source src="/assets/noa/show/hook-boutique.mp4" type="video/mp4">
+      <track kind="captions" srclang="he" label="עברית" src="/assets/noa/show/hook-boutique.he.vtt" default>
+    </video>
+    <video id="film-lock" data-video="noa_lock" aria-label="הפתיח שלי לעסק מסוג מנעולן" playsinline controls preload="none" width="720" height="900" poster="/assets/noa/show/hook-lock.webp" hidden>
       <source src="/assets/noa/show/hook-lock.mp4" type="video/mp4">
       <track kind="captions" srclang="he" label="עברית" src="/assets/noa/show/hook-lock.he.vtt" default>
     </video>
   </dialog>
-  <section class="ideas" id="ideas" aria-labelledby="samples-title">
+  <section class="showcase" id="ideas" aria-labelledby="samples-title">
     <div class="wrap">
-      <div class="sample-head">
-        <h2 id="samples-title">איך פותחים פרסומת ל…</h2>
-        <div class="sample-choices" role="group" aria-label="בחירת עסק לדוגמה" hidden>
-          <button type="button" data-example="bakery" aria-controls="sample-bakery" aria-pressed="true">מאפייה</button>
-          <button type="button" data-example="lock" aria-controls="sample-lock" aria-pressed="false">מנעולן</button>
-        </div>
+      <div class="cut-heading"><h2 id="samples-title">ככה אני פותחת פרסומת.</h2></div>
+      <div class="cut-choices" aria-label="בחירת עסק לדוגמה">
+          <a href="#sample-bakery" id="choice-bakery">מאפייה</a>
+          <a href="#sample-salon" id="choice-salon">מספרת נשים</a>
+          <a href="#sample-mechanic" id="choice-mechanic">מוסך</a>
+          <a href="#sample-boutique" id="choice-boutique">חנות בגדים</a>
+          <a href="#sample-lock" id="choice-lock">מנעולן</a>
       </div>
-      <div class="sample-stage" id="sample" aria-live="polite">
-        <figure class="sample-piece" id="sample-bakery">
-          <a class="sample-cover" href="/assets/noa/show/hook-bakery.mp4" data-player="film-bakery" aria-label="לצפייה בפתיחה למאפייה" aria-haspopup="dialog">
-            <img src="/assets/noa/show/hook-bakery.webp" width="720" height="900" alt="" loading="lazy">
-            <span class="sample-play"><b class="play-disc" aria-hidden="true"></b>לצפייה בפתיחה</span>
+      <div class="cut-screen">
+        <article class="cut cut-bakery" id="sample-bakery" aria-labelledby="choice-bakery">
+          <a class="cut-art" href="/assets/noa/show/hook-bakery-b.mp4" data-player="film-bakery" aria-label="לצפייה בסרטון לדוגמה · מאפייה" aria-haspopup="dialog">
+            <img src="/assets/noa/show/bakery.webp" alt="" width="850" height="640" loading="lazy">
+            <span class="cut-watch"><span class="cut-disc" aria-hidden="true"></span> לצפייה <bdi dir="ltr">0:12</bdi></span>
           </a>
-          <figcaption><span class="sr">פתיחה למאפייה</span><blockquote>אמרתי לו שבא לי משהו חם במיטה. הוא הביא קרואסון שקדים. <strong>סוף סוף גבר שמקשיב.</strong></blockquote></figcaption>
-        </figure>
-        <figure class="sample-piece" id="sample-lock">
-          <a class="sample-cover" href="/assets/noa/show/hook-lock.mp4" data-player="film-lock" aria-label="לצפייה בפתיחה למנעולן" aria-haspopup="dialog">
-            <img src="/assets/noa/show/hook-lock.webp" width="720" height="900" alt="" loading="lazy">
-            <span class="sample-play"><b class="play-disc" aria-hidden="true"></b>לצפייה בפתיחה</span>
+          <div class="cut-copy"><h3>מאפייה</h3><blockquote><p>אמרתי לו שבא לי משהו חם במיטה.</p><p>הוא הביא קרואסון שקדים. סוף סוף גבר שמקשיב.</p></blockquote></div>
+        </article>
+        <article class="cut cut-salon" id="sample-salon" aria-labelledby="choice-salon">
+          <a class="cut-art" href="/assets/noa/show/hook-salon.mp4" data-player="film-salon" aria-label="לצפייה בסרטון לדוגמה · מספרת נשים" aria-haspopup="dialog">
+            <img src="/assets/noa/show/salon.webp" alt="" width="850" height="640" loading="lazy">
+            <span class="cut-watch"><span class="cut-disc" aria-hidden="true"></span> לצפייה <bdi dir="ltr">0:10</bdi></span>
           </a>
-          <figcaption><span class="sr">פתיחה למנעולן</span><blockquote>יש גבר אחד שאני מוכנה לראות בשתיים בלילה. <strong>המנעולן.</strong> המפתח בפנים, ואני בחוץ בפיג׳מה.</blockquote></figcaption>
-        </figure>
+          <div class="cut-copy"><h3>מספרת נשים</h3><blockquote><p>הוא בטוח שעשיתי פן בשביל הדייט.</p><p>חמוד. קיבלת דייט כי חבל לבזבז פן.</p></blockquote></div>
+        </article>
+        <article class="cut cut-mechanic" id="sample-mechanic" aria-labelledby="choice-mechanic">
+          <a class="cut-art" href="/assets/noa/show/hook-mechanic.mp4" data-player="film-mechanic" aria-label="לצפייה בסרטון לדוגמה · מוסך" aria-haspopup="dialog">
+            <img src="/assets/noa/show/mechanic.webp" alt="" width="850" height="640" loading="lazy">
+            <span class="cut-watch"><span class="cut-disc" aria-hidden="true"></span> לצפייה <bdi dir="ltr">0:13</bdi></span>
+          </a>
+          <div class="cut-copy"><h3>מוסך</h3><blockquote><p>אצל המוסכניק אני מוציאה קולות שאף גבר לא שמע ממני.</p><p>לכי תסבירי לו בעל פה מה האוטו עושה בפנייה שמאלה.</p></blockquote></div>
+        </article>
+        <article class="cut cut-boutique" id="sample-boutique" aria-labelledby="choice-boutique">
+          <a class="cut-art" href="/assets/noa/show/hook-boutique.mp4" data-player="film-boutique" aria-label="לצפייה בסרטון לדוגמה · חנות בגדים" aria-haspopup="dialog">
+            <img src="/assets/noa/show/boutique.webp" alt="" width="850" height="640" loading="lazy">
+            <span class="cut-watch"><span class="cut-disc" aria-hidden="true"></span> לצפייה <bdi dir="ltr">0:13</bdi></span>
+          </a>
+          <div class="cut-copy"><h3>חנות בגדים</h3><blockquote><p>הוא לחש שהשמלה הזאת תיראה יותר טוב על הרצפה.</p><p>הראיתי לו את תג המחיר. בחיים לא ראיתי גבר קם כל כך מהר להביא קולב.</p></blockquote></div>
+        </article>
+        <article class="cut cut-lock" id="sample-lock" aria-labelledby="choice-lock">
+          <a class="cut-art" href="/assets/noa/show/hook-lock.mp4" data-player="film-lock" aria-label="לצפייה בסרטון לדוגמה · מנעולן" aria-haspopup="dialog">
+            <img src="/assets/noa/show/lock.webp" alt="" width="850" height="640" loading="lazy">
+            <span class="cut-watch"><span class="cut-disc" aria-hidden="true"></span> לצפייה <bdi dir="ltr">0:08</bdi></span>
+          </a>
+          <div class="cut-copy"><h3>מנעולן</h3><blockquote><p>יש גבר אחד שאני מוכנה לראות בשתיים בלילה.</p><p>המנעולן. המפתח בפנים, ואני בחוץ בפיג׳מה.</p></blockquote></div>
+        </article>
       </div>
-      <a class="inline-link" href="https://wa.me/972559501280?text=%D7%94%D7%99%D7%99%20%D7%A0%D7%95%D7%A2%D7%94%2C%20%D7%90%D7%A9%D7%9E%D7%97%20%D7%9C%D7%A9%D7%95%D7%A8%D7%AA%20%D7%A4%D7%AA%D7%99%D7%97%D7%94.%20%D7%94%D7%A2%D7%A1%D7%A7%20%D7%A9%D7%9C%D7%99%3A%20" data-wa data-cta="noa_sample">לפתיחה לעסק שלי בוואטסאפ</a>
+      <a class="cut-invite inline-link" href="https://wa.me/972559501280?text=%D7%94%D7%99%D7%99%20%D7%A0%D7%95%D7%A2%D7%94%2C%20%D7%90%D7%A9%D7%9E%D7%97%20%D7%9C%D7%A9%D7%95%D7%A8%D7%AA%20%D7%A4%D7%AA%D7%99%D7%97%D7%94.%20%D7%94%D7%A2%D7%A1%D7%A7%20%D7%A9%D7%9C%D7%99%3A%20" data-wa data-cta="noa_sample">לפתיחה לעסק שלי בוואטסאפ</a>
     </div>
   </section>
   <section id="package" class="wrap package" aria-labelledby="offer-title">
