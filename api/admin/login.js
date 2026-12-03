@@ -26,7 +26,7 @@ export const POST = handle(async (request) => {
     const token = newToken();
     await q(`INSERT INTO admin_tokens (token_hash, kind, email, expires_at) VALUES ($1, 'login', $2, now() + make_interval(mins => $3))`,
       [sha256(token), email, LOGIN_TTL_MIN]);
-    const res = await notify('admin_login', { email, link: cfg.siteUrl + '/admin#login=' + token, minutes: LOGIN_TTL_MIN, environment: cfg.environment });
+    const res = await notify('admin_login', { email, link: cfg.siteUrl + (b.view === 'noa' ? '/admin?next=noa' : '/admin') + '#login=' + token, minutes: LOGIN_TTL_MIN, environment: cfg.environment });
     if (!res.ok) {
       await q(`DELETE FROM admin_tokens WHERE token_hash = $1`, [sha256(token)]);
       console.error('[admin_login] send failed', res.reason || res.status);

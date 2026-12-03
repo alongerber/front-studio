@@ -1,0 +1,30 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { freshDb, sql, call, basic } from './helpers.js';
+import { GET } from '../api/admin/summary.js';
+
+test('private Noa dashboard counts a sender once across paid routes and preserves absent Meta data', async () => {
+  await freshDb();
+  const dashboard = headers => call(GET,'GET','/api/admin/summary?view=noa',{headers});
+  assert.equal((await dashboard({})).status,401);
+  assert.deepEqual((await dashboard(basic())).data.flights,[]);
+  await sql(`INSERT INTO noa_media_flights(environment,campaign,channel,starts_at,ends_at,budget_ils,delivery,checked_at)
+    VALUES ('test','120253469086080391','site_ad',now()-interval '1 hour',now()+interval '1 day',150,'ACTIVE',now()),
+    ('test','2','wa_ad',now()-interval '1 hour',now()+interval '1 day',150,'ACTIVE',now())`);
+  await sql(`INSERT INTO wa_messages(environment,id,contact_id,direction,message_at,status,is_test,noa_channel)
+    VALUES ('test','first','visitor','in',now()-interval '5 minutes','received',false,'site_ad'),
+    ('test','second','visitor','in',now()-interval '4 minutes','received',false,'wa_ad'),
+    ('test','check','tester','in',now()-interval '3 minutes','received',true,'site_ad')`);
+  await sql(`INSERT INTO noa_ad_counts(environment,day,ad,event,qa,total)
+    VALUES ('test',(now() AT TIME ZONE 'Asia/Jerusalem')::date,'120253469089810391','page_visible',false,4),
+    ('test',(now() AT TIME ZONE 'Asia/Jerusalem')::date,'120253469089810391','page_visible',true,9)`);
+  const r=await dashboard(basic());
+  assert.equal(r.status,200);
+  assert.equal(r.data.flights.length,2);
+  assert.equal(r.data.flights[0].spend_ils,null);
+  assert.equal(r.data.routes.find(x=>x.channel==='site_ad').contacts,1);
+  assert.equal(r.data.routes.find(x=>x.channel==='wa_ad').contacts,0);
+  assert.equal(Number(r.data.traffic[0].visible),4);
+  assert.equal(r.data.traffic[0].outbound,null);
+  assert.ok(!JSON.stringify(r.data).includes('visitor'));
+});

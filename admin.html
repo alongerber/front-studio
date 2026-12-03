@@ -116,7 +116,7 @@ td.act{font-weight:600}
   <div class="tiles" id="contactCounts"></div>
   <p class="muted" style="margin-bottom:14px">בקשות חזרה שנשמרו בטופס בטווח שנבחר, ללא בדיקות מסומנות. פתיחת צ׳אט אינה פנייה; בקשת חזרה אינה עדיין לקוח מתאים או מכירה. הספירה כוללת גם מי שסירב למדידת פרסום.</p>
   <div class="grid">
-    <section class="card wide" id="noa"><h2>נועה · שיחות והזמנות ב־590 ₪</h2><p id="noaHeadline" role="status"></p><div id="noaMedia"></div><p class="muted" id="noaPeriod"></p><p id="noaCapacity" class="muted"></p><p><a href="/n/noa?utm_source=meta&amp;utm_medium=paid_social&amp;utm_campaign=front_noa_website&amp;ad_id={{ad.id}}" target="_blank" rel="noopener">קישור להדבקה במודעה שמובילה לאתר</a></p><div style="overflow-x:auto"><table id="noaRoutes"></table></div><h3>מודעות לאתר לפי יום בישראל</h3><div style="overflow-x:auto"><table id="noaAdDays"></table></div><p class="muted">מקף בעמודות מטא מציין שטרם התקבל נתון. תצוגות מקדימות ורובוטים מזוהים מופיעים בנפרד. הבקשות והטעינות הן ספירות מצטברות.</p><details><summary>הזנת נתון מאומת ממנהל המודעות</summary><form id="metaDayForm">
+    <section class="card wide" id="noa"><h2>נועה · שיחות והזמנות ב־590 ₪</h2><p><a href="/noa-dashboard">פתיחת לוח הקמפיינים של נועה</a></p><p id="noaHeadline" role="status"></p><div id="noaMedia"></div><p class="muted" id="noaPeriod"></p><p id="noaCapacity" class="muted"></p><p><a href="/n/noa?utm_source=meta&amp;utm_medium=paid_social&amp;utm_campaign=front_noa_website&amp;ad_id={{ad.id}}" target="_blank" rel="noopener">קישור להדבקה במודעה שמובילה לאתר</a></p><div style="overflow-x:auto"><table id="noaRoutes"></table></div><h3>מודעות לאתר לפי יום בישראל</h3><div style="overflow-x:auto"><table id="noaAdDays"></table></div><p class="muted">מקף בעמודות מטא מציין שטרם התקבל נתון. תצוגות מקדימות ורובוטים מזוהים מופיעים בנפרד. הבקשות והטעינות הן ספירות מצטברות.</p><details><summary>הזנת נתון מאומת ממנהל המודעות</summary><form id="metaDayForm">
       <label>תאריך הדוח בישראל <input type="date" name="day" required></label>
       <label>מזהה מודעת האתר <input name="ad" inputmode="numeric" pattern="[0-9]{5,22}" required></label>
       <label>לחיצות יוצאות <input type="number" name="outbound" min="0" step="1" required></label>
@@ -153,6 +153,14 @@ td.act{font-weight:600}
 
 <script>
 (function(){'use strict';
+var view = new URLSearchParams(location.search);
+if ((view.get('view')==='noa' || location.hash==='#noa') && view.get('view')!=='detail'){
+  location.replace('/noa-dashboard');
+  return;
+}
+var returnToNoa = view.get('next')==='noa';
+var redeemingLink = /^#login=/.test(location.hash);
+if(returnToNoa) document.querySelector('#login h1').textContent='כניסה ללוח של נועה';
 var $=function(id){return document.getElementById(id);};
 function esc(s){var t=document.createElement('span');t.textContent=s==null?'':String(s);return t.innerHTML;}
 // The session is a server cookie (HttpOnly); nothing is kept in this page's storage.
@@ -169,7 +177,7 @@ function post(body,headers){ return fetch('/api/admin/login',{method:'POST',cach
   .then(function(r){ return r.json().catch(function(){return{};}).then(function(j){ if(!r.ok) throw new Error(j.error||('http_'+r.status)); return j; }); }); }
 function sendLink(){ var b=$('sendLink'), em=$('em').value.trim(); if(!em){ $('lmsg').textContent='כתבו את כתובת האימייל שלכם.'; $('em').focus(); return; } b.disabled=true; $('lmsg').textContent='שולחים…';
   try{ if($('remember').checked) localStorage.setItem('front_admin_remember','1'); else localStorage.removeItem('front_admin_remember'); }catch(e){}
-  post({action:'request',email:em}).then(function(){ $('lmsg').textContent='אם הכתובת מורשית, נשלח אליה קישור כניסה. אפשר לסגור את הדף ולפתוח את הקישור מהמייל.'; },
+  post({action:'request',email:em,view:returnToNoa?'noa':undefined}).then(function(){ $('lmsg').textContent='אם הכתובת מורשית, נשלח אליה קישור כניסה. אפשר לסגור את הדף ולפתוח את הקישור מהמייל.'; },
     function(e){ $('lmsg').textContent=e.message==='send_failed'?'לא הצלחנו לשלוח את המייל כרגע. נסו שוב בעוד דקה.':e.message==='admin_not_configured'?'הכניסה במייל עוד לא הוגדרה בשרת.':'משהו השתבש. נסו שוב בעוד דקה.'; })
     .then(function(){ b.disabled=false; }); }
 function pwLogin(){ var em=$('em').value.trim(), pw=$('lpw').value, b=$('pwLogin');
@@ -186,7 +194,7 @@ $('sendLink').onclick=sendLink; $('em').addEventListener('keydown',function(e){ 
 $('logout').onclick=logout;
 // Arriving from the sign-in link: exchange it once for a session, and take it out of the address bar.
 (function(){ var m=/^#login=([A-Za-z0-9_-]{20,128})$/.exec(location.hash); if(!m) return;
-  try{ history.replaceState(null,'',location.pathname); }catch(e){}
+  try{ history.replaceState(null,'',location.pathname+location.search); }catch(e){}
   $('lmsg').textContent='נכנסים…';
   // "remember me" is chosen on the device that opens the link (the choice is kept only until the link is used)
   var rem=false; try{ rem=localStorage.getItem('front_admin_remember')==='1'; localStorage.removeItem('front_admin_remember'); }catch(e){}
@@ -281,6 +289,9 @@ function renderNoaMedia(d, routeRows){
   $('noaPeriod').textContent='התקציב, החשיפות וההוצאה ממטא מצטברים לכל קמפיין. הטבלאות מציגות את הפעילות בטווח שבחרת. השעות לפי ישראל.';
 }
 function load(){
+  if(returnToNoa){
+    return post({action:'status'}).then(function(){ location.replace('/noa-dashboard'); });
+  }
   return api('/api/admin/summary?days='+$('days').value).then(function(d){
     $('login').hidden=true; $('app').hidden=false; $('env').textContent='· '+(d.environment==='production'?'לקוחות אמיתיים':'סביבת בדיקה ('+d.environment+')');
     LAST=d; renderOps(d); account(); renderSupport(d.support||[]); if(window.loadWaCustomers)window.loadWaCustomers();
@@ -596,7 +607,7 @@ function find(){ var b=$('find'), v=$('findId').value.trim().toUpperCase();
 }
 $('find').onclick=find; $('findId').addEventListener('keydown',function(e){ if(e.key==='Enter') find(); });
 // A remembered session opens the dashboard directly; otherwise the sign-in form stays.
-if(!/^#login=/.test(location.hash)) load().catch(function(){ signedOut(); });
+if(!redeemingLink) load().catch(function(){ signedOut(); });
 })();
 </script>
 <script src="/assets/wa-admin.js"></script>
