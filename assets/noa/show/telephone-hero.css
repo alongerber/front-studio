@@ -1,6 +1,6 @@
 /* Noa's telephone campaign. Keep the landing artwork independent of the checkout layout. */
 .stage-nav {
-  position: absolute; inset: 0 0 auto; z-index: 3;
+  position: relative; height: 0; z-index: 3;
   background: transparent; border: 0; color: #fff9f2;
 }
 .stage-nav .nav { min-height: 82px; border-bottom: 1px solid #fff3; }
@@ -96,14 +96,13 @@
   .mast-kicker { font-size: .86rem; margin-bottom: 10px; }
   .mast-kicker i { width: 18px; }
   .mast-copy h1 { font-size: clamp(2.16rem,8.65vw,3.8rem); letter-spacing: -.059em; line-height: 1.12; }
-  .mast-copy h1 span { display: inline; }
   .mast-copy h1 em { font-size: 1.14em; line-height: 1.05; margin-top: 1px; }
   .mast-offer { font-size: 1.04rem; margin: 15px 0 12px; }
   .mast-actions { gap: 15px; }
   .mast-wa { padding-inline: 17px; gap: 11px; }
   .mast-order { font-size: .88rem; }
   .mast-note { font-size: .85rem; margin-top: 6px; }
-  .trailer { left: 0; bottom: auto; top: clamp(176px, 28.5svh, 256px); gap: 7px; font-size: .8rem; padding: 4px 4px 4px 11px; }
+  .trailer { left: 0; bottom: auto; top: calc(clamp(246px, 40svh, 358px) - 55px); gap: 7px; font-size: .8rem; padding: 4px 4px 4px 11px; }
   .trailer-play { width: 34px; height: 34px; }
   .trailer small { margin-top: 2px; font-size: .7rem; }
 }
