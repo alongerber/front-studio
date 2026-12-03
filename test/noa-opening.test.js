@@ -235,8 +235,17 @@ test('a conditional payment question and a yes to another opening do not trigger
   }
 });
 
+test('liking an idea does not attach portfolio or payment links', async()=>{
+  for (const action of ['examples','checkout']) {
+    modelReturns({situation:'other',kind:'chat',action,reply:'נלך על הטלפון שקוטע את הסולו. לשלוח לך קישור להזמנה?'});
+    const result=await generateNoaReply([user('ייצוג אמנים'),{role:'assistant',content:'הטלפון קוטע את הסולו. איך הרעיון?'},user('אחלה ממש')],'WhatsApp');
+    assert.equal(result.engine,'model');
+    assert.doesNotMatch(result.reply,/https?:/);
+  }
+});
+
 test('a request for filmed proof receives the samples link without initiating checkout',async()=>{
-  modelReturns({kind:'chat',action:'examples',reply:'אפשר לראות איך הפתיח למאפייה נשמע מול מצלמה.'});
+  modelReturns({situation:'portfolio',kind:'chat',action:'examples',reply:'אפשר לראות איך הפתיח למאפייה נשמע מול מצלמה.'});
   const result=await generateNoaReply([user('לפני שמחליטים יש סרטון אמיתי שאפשר לראות?')],'WhatsApp');
   assert.match(result.reply,/מצלמה\.\nhttps:\/\/front-studio\.vercel\.app\/noa#ideas$/);
   assert.doesNotMatch(result.reply,/noa-order/);
