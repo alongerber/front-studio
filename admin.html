@@ -49,6 +49,9 @@ details{margin-top:8px}summary{cursor:pointer;color:var(--ink2)}
 .st-ok{color:var(--ok)}.st-wait{color:var(--warn)}.st-no{color:var(--ink3)}.st-bad{color:var(--err)}
 .status{min-height:1.4em;font-size:13.5px}
 td.act{font-weight:600}
+#noaMedia{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:10px;margin:14px 0}
+.noa-flight{border:1px solid var(--line);border-radius:10px;padding:14px}.noa-flight h3{font-size:17px;margin-bottom:4px}
+.noa-flight dl{display:grid;grid-template-columns:1fr auto;gap:3px 12px;margin:8px 0}.noa-flight dd{font-variant-numeric:tabular-nums}
 </style>
 </head>
 <body>
@@ -113,7 +116,7 @@ td.act{font-weight:600}
   <div class="tiles" id="contactCounts"></div>
   <p class="muted" style="margin-bottom:14px">בקשות חזרה שנשמרו בטופס בטווח שנבחר, ללא בדיקות מסומנות. פתיחת צ׳אט אינה פנייה; בקשת חזרה אינה עדיין לקוח מתאים או מכירה. הספירה כוללת גם מי שסירב למדידת פרסום.</p>
   <div class="grid">
-    <section class="card wide" id="noa"><h2>נועה · שיחות והזמנות ב־590 ₪</h2><p id="noaCapacity"></p><p><a href="/n/noa?utm_source=meta&amp;utm_medium=paid_social&amp;utm_campaign=front_noa_website&amp;ad_id={{ad.id}}" target="_blank" rel="noopener">קישור להדבקה במודעה שמובילה לאתר</a></p><div style="overflow-x:auto"><table id="noaRoutes"></table></div><h3>מודעות לאתר לפי יום בישראל</h3><div style="overflow-x:auto"><table id="noaAdDays"></table></div><p class="muted">מקף בעמודות מטא מציין שטרם התקבל נתון. תצוגות מקדימות ורובוטים מזוהים מופיעים בנפרד. הבקשות והטעינות הן ספירות מצטברות.</p><details><summary>הזנת נתון מאומת ממנהל המודעות</summary><form id="metaDayForm">
+    <section class="card wide" id="noa"><h2>נועה · שיחות והזמנות ב־590 ₪</h2><p id="noaHeadline" role="status"></p><div id="noaMedia"></div><p class="muted" id="noaPeriod"></p><p id="noaCapacity" class="muted"></p><p><a href="/n/noa?utm_source=meta&amp;utm_medium=paid_social&amp;utm_campaign=front_noa_website&amp;ad_id={{ad.id}}" target="_blank" rel="noopener">קישור להדבקה במודעה שמובילה לאתר</a></p><div style="overflow-x:auto"><table id="noaRoutes"></table></div><h3>מודעות לאתר לפי יום בישראל</h3><div style="overflow-x:auto"><table id="noaAdDays"></table></div><p class="muted">מקף בעמודות מטא מציין שטרם התקבל נתון. תצוגות מקדימות ורובוטים מזוהים מופיעים בנפרד. הבקשות והטעינות הן ספירות מצטברות.</p><details><summary>הזנת נתון מאומת ממנהל המודעות</summary><form id="metaDayForm">
       <label>תאריך הדוח בישראל <input type="date" name="day" required></label>
       <label>מזהה מודעת האתר <input name="ad" inputmode="numeric" pattern="[0-9]{5,22}" required></label>
       <label>לחיצות יוצאות <input type="number" name="outbound" min="0" step="1" required></label>
@@ -232,6 +235,8 @@ function refresh(label){ var b=$('reload'); b.disabled=true; msg(label);
 // tabs
 var TABS=['ops','measure','tech'];
 function tab(name){ TABS.forEach(function(t){ $('t-'+t).setAttribute('aria-selected',String(t===name)); $('p-'+t).hidden=t!==name; }); }
+var openNoa = new URLSearchParams(location.search).get('view')==='noa' || location.hash==='#noa';
+if (openNoa) tab('measure');
 TABS.forEach(function(t){ $('t-'+t).onclick=function(){ tab(t); }; });
 $('showAll').onchange=function(){ if(LAST) renderOps(LAST); };
 
@@ -254,6 +259,27 @@ function renderSupport(list){
     api('/api/admin/manage',{action:'support_done',support_id:Number(b.getAttribute('data-supdone'))}).then(function(r){ $('supmsg').textContent=r.closed?'סומן כטופל.':'כבר סומן קודם.'; return load(); },
       function(e){ b.disabled=false; $('supmsg').textContent='לא נשמר: '+e.message; }); }; });
 }
+function renderNoaMedia(d, routeRows){
+  var flights=d.noa_media||[];
+  var states={PENDING_REVIEW:'בבדיקת מטא',IN_REVIEW:'בבדיקת מטא',ACTIVE:'מופעלת במטא',IN_PROCESS:'בעיבוד במטא',SCHEDULED:'מתוזמנת',DISAPPROVED:'נדחתה במטא',WITH_ISSUES:'דורשת בדיקה במטא',PAUSED:'מושהית',CAMPAIGN_PAUSED:'מושהית',ADSET_PAUSED:'מושהית',COMPLETED:'הסתיימה'};
+  function time(v){return new Date(v).toLocaleString('he-IL',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Jerusalem'});}
+  function amount(v){return Number(v).toLocaleString('he-IL',{maximumFractionDigits:2})+' ₪';}
+  function row(label,value){return '<dt>'+esc(label)+'</dt><dd>'+esc(value)+'</dd>';}
+  var site=routeRows.site_ad||{}, wa=routeRows.wa_ad||{};
+  if(Number(site.paid||0)+Number(wa.paid||0)>0) $('noaHeadline').textContent='מישהו כבר הוציא ארנק. למטה רואים מאיזה מסלול הוא הגיע.';
+  else if(Number(site.wa_chats||0)+Number(site.web_chats||0)+Number(wa.wa_chats||0)>0) $('noaHeadline').textContent='נועה כבר כתבה פתיח לעסק. הקופה עוד שומרת על זכות השתיקה.';
+  else if(Number(site.inbound||0)+Number(wa.inbound||0)>0) $('noaHeadline').textContent='הוואטסאפ צלצל. עכשיו בודקים מי בא עם עסק.';
+  else $('noaHeadline').textContent=flights.length && flights.every(function(f){return f.delivery==='PENDING_REVIEW' || f.delivery==='IN_REVIEW';})?'הסרט אצל המבקרים. הפעם אלה מטא.':'עוד לא נרשמה פנייה מהמודעות בתקופה שבחרת.';
+  $('noaMedia').innerHTML=flights.map(function(f){
+    var name=f.channel==='site_ad'?'מודעה לאתר':'מודעה ישר לוואטסאפ';
+    var status=Date.now()>=Date.parse(f.ends_at)?'חלון הפרסום הסתיים':states[f.delivery]||f.delivery;
+    return '<article class="noa-flight"><h3>'+esc(name)+'</h3><p>'+esc(status)+'</p><small>'+esc(time(f.starts_at))+' – '+esc(time(f.ends_at))+'</small><dl>'+
+      row('תקציב לכל הריצה',amount(f.budget_ils))+row('הוצאה שדווחה',f.spend_ils==null?'טרם דווח':amount(f.spend_ils))+
+      row('חשיפות',f.impressions==null?'טרם דווח':Number(f.impressions).toLocaleString('he-IL'))+
+      '</dl><p class="muted">מצב המודעה נבדק '+esc(time(f.checked_at))+(f.metrics_at?' · נתוני הוצאה וחשיפות '+esc(time(f.metrics_at)):'')+'</p></article>';
+  }).join('');
+  $('noaPeriod').textContent='התקציב, החשיפות וההוצאה ממטא מצטברים לכל קמפיין. הטבלאות מציגות את הפעילות בטווח שבחרת. השעות לפי ישראל.';
+}
 function load(){
   return api('/api/admin/summary?days='+$('days').value).then(function(d){
     $('login').hidden=true; $('app').hidden=false; $('env').textContent='· '+(d.environment==='production'?'לקוחות אמיתיים':'סביבת בדיקה ('+d.environment+')');
@@ -263,6 +289,8 @@ function load(){
     var DN={page_shell:'HTML נטען',app_ready:'קוד האתר מוכן',page_visible:'הדף בחלון פעיל',whatsapp_click:'לחיצות לוואטסאפ — לא הודעות',agent_requested:'בקשת פתיחת צ׳אט',agent_ui_ready:'הצ׳אט מוכן לכתיבה',agent_load_failed:'כשל טעינת צ׳אט',agent_config_failed:'כשל הגדרת צ׳אט',agent_render_timeout:'הצ׳אט לא הוצג בזמן'};
     var routes={site_ad:'מודעה לאתר',site_direct:'אתר ללא הפניה מזוהה',site_other:'הפניה אחרת לאתר',wa_ad:'מודעה ישירות לוואטסאפ',wa_direct:'וואטסאפ ללא מודעה מזוהה',unknown:'מקור לא ידוע'};
     var routeRows=Object.fromEntries((d.noa_routes||[]).map(function(r){return [r.channel,r];}));
+    renderNoaMedia(d,routeRows);
+    if(openNoa){openNoa=false;tab('measure');$('noa').scrollIntoView({block:'start'});}
     var stages=[['web_chats','שיחות באתר עם פתיחה'],['inbound','הודעות נכנסות'],['accepted','הודעות שקיבלו תשובה שאושרה לשליחה'],['delivered','הודעות עם אישור מסירת תשובה'],['wa_chats','שיחות בוואטסאפ עם פתיחה'],['checkout','הזמנות שהגיעו ל־PayPal'],['paid','שולמו']];
     $('noaRoutes').innerHTML='<tr><th>מסלול</th>'+stages.map(function(x){return '<th>'+x[1]+'</th>';}).join('')+'</tr>'+Object.keys(routes).map(function(k){var r=routeRows[k]||{};return '<tr><td>'+esc(routes[k])+'</td>'+stages.map(function(x){return '<td>'+esc(r[x[0]]||0)+'</td>';}).join('')+'</tr>';}).join('');
     var daily=d.noa_ad_days||[], columns=['outbound','landing','requests','loads','visible','clicks','previews'];
