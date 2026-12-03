@@ -220,8 +220,6 @@ test('public Noa source uses a new history, blocks old sales tools and gives per
 test('Noa accepts the website button, a website draft and a direct greeting on the shared number', async () => {
   process.env.WA_MODE = 'live';
   const first = 'היי נועה, אשמח לשורת פתיחה. העסק שלי: ';
-  await send(inbound, incoming('noa-web', first, '972500001111'));
-  assert.match(metaCalls().at(-1).body.text.body, /מה העסק שלך/);
   const base = globalThis.fetch, requests = [];
   process.env.AI_GATEWAY_API_KEY = 'test-only';
   try {
@@ -231,8 +229,11 @@ test('Noa accepts the website button, a website draft and a direct greeting on t
       return Response.json({choices:[{message:{content:JSON.stringify({kind:'chat',subject:'',reply:'נמשיך מכאן.',alternative:''})},finish_reason:'stop'}]});
     };
     const context = 'כתבתי לך: מאפייה\nענית לי: הכיוון הוא קרואסון שקדים\nאפשר להמשיך מכאן?';
+    await send(inbound, incoming('noa-web', first, '972500001111'));
+    assert.match(requests.at(-1).at(-1).content,/פתיחה לעסק שלי/);
+    assert.match(metaCalls().at(-1).body.text.body,/נמשיך/);
     await send(inbound, incoming('noa-web-draft', 'היי נועה, דיברנו באתר.\n' + context, '972500001112'));
-    assert.equal(requests[0].at(-1).content, context);
+    assert.equal(requests.at(-1).at(-1).content, context);
     await send(inbound, incoming('noa-web-hello', 'היי נועה, את כאן?', '972500001113'));
     assert.equal(requests.at(-1).at(-1).content, 'את כאן?');
     assert.equal(agentCalls().length, 0);

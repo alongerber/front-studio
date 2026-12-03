@@ -27,14 +27,15 @@ let busy = false, savingBrief = false, editedBrief = false;
 function showBubble(text, mine = false, kind) {
   const p = document.createElement('p');
   p.className = mine ? 'bubble mine' : 'bubble';
-  const links = /(?:\[[^\]\n]{1,100}\]\()?https:\/\/front-studio\.vercel\.app\/(noa-order|noa#(?:brief|handoff))(?=$|[\s.,!?;)״])\)?/gu;
+  const links = /(?:\[[^\]\n]{1,100}\]\()?https:\/\/front-studio\.vercel\.app\/(noa-order|noa#(?:brief|handoff|ideas))(?=$|[\s.,!?;)״])\)?/gu;
   let cursor = 0;
   for (const match of mine ? [] : text.matchAll(links)) {
     const checkout = match[1] === 'noa-order';
     const link = document.createElement('a');
-    link.href = checkout ? orderPath : '#brief';
-    link.textContent = checkout ? 'להזמנת הסרטון שלי · 590 ₪' : 'לבקשת המשך בכתב';
-    if (!checkout) link.addEventListener('click', () => { id('brief').open = true; });
+    const examples = match[1] === 'noa#ideas';
+    link.href = checkout ? orderPath : examples ? '#ideas' : '#brief';
+    link.textContent = checkout ? 'להזמנת הסרטון שלי · 590 ₪' : examples ? 'לפתיחות המצולמות שלי' : 'לבקשת המשך בכתב';
+    if (link.hash === '#brief') link.addEventListener('click', () => { id('brief').open = true; });
     p.append(text.slice(cursor, match.index), link);
     cursor = match.index + match[0].length;
   }

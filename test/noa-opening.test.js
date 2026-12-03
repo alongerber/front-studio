@@ -55,7 +55,7 @@ test('revisions can use the customer’s previous product; ambiguous brand names
   const context = [user('מנעולן'), {role:'assistant',content:'כיוון קודם'}, user('זה לא קשור. תנסי שוב')];
   assert.match((await generateNoaReply(context)).reply,/מנעולן/);
   assert.equal((await generateNoaReply([user('אורקה')])).reply,'מה מוכרים באורקה?');
-  assert.match((await generateNoaReply([user('כמה עולה הסרטון?')])).reply,/^590 ₪ לסרטון של כ־40 שניות/);
+  assert.equal((await generateNoaReply([user('כמה עולה הסרטון?')])).reply,'590 ₪ לסרטון.');
 });
 test('only the grounded editorial revision is exposed to the customer', async () => {
   const subject = 'קרואסון';
@@ -82,7 +82,7 @@ test('a repeated category cannot rescue a hook about a prop the viewer has never
 test('an explicit Noa payment request gets the 590 checkout even when the model cannot run', async () => {
   const calls = modelReturns();
   const result = await generateNoaReply([user('אני רוצה לשלם על הסרטון שלך ב־590 ₪')], 'WhatsApp');
-  assert.equal(result.kind,'chat');assert.equal(calls.length,0);
+  assert.equal(result.kind,'chat');assert.equal(calls.length,2);
   assert.match(result.reply,/590 ₪/);assert.match(result.reply,/https:\/\/front-studio\.vercel\.app\/noa-order$/);
 });
 
@@ -212,4 +212,32 @@ test('a Hebrew final letter and a double prefix still ground a revised opening i
   modelReturns({kind:'opening',subject:'מזגן',reply:line},null,null);
   const result=await generateNoaReply([user('טכנאי מזגנים'),{role:'assistant',content:prior},user('עוד כיוון הפעם למסעדות')]);
   assert.equal(result.reply,line);
+});
+
+test('checkout follows an affirmative in context and never echoes a signed link from history',async()=>{
+  const url='https://front-studio.vercel.app/noa-order';
+  for (const channel of ['website','WhatsApp']) {
+    const calls=modelReturns({kind:'chat',action:'checkout',reply:'נלך על הכיוון של המוט שנשבר. אפשר להזמין כאן.'});
+    const history=[user('אני מתקן חכות'),{role:'assistant',content:'להפיק את הכיוון הזה? '+url+'#w=privateToken'},user('כן')];
+    const result=await generateNoaReply(history,channel);
+    assert.equal(result.reply,'נלך על הכיוון של המוט שנשבר. אפשר להזמין כאן.\n'+url);
+    assert.ok(!JSON.stringify(calls[0]).includes('privateToken'));
+  }
+});
+
+test('a conditional payment question and a yes to another opening do not trigger checkout',async()=>{
+  const url='https://front-studio.vercel.app/noa-order';
+  for (const latest of ['איך משלמים אם השותף שלי עוד לא אישר?', 'כן']) {
+    modelReturns({kind:'chat',action:'none',reply:'מה השותף צריך לראות כדי להחליט? '+url+'#w=old'});
+    const result=await generateNoaReply([user('אני מוכר כינורות'),{role:'assistant',content:'תרצה עוד כיוון?'},user(latest)]);
+    assert.equal(result.reply,'מה השותף צריך לראות כדי להחליט?');
+    assert.equal(result.engine,'model');
+  }
+});
+
+test('a request for filmed proof receives the samples link without initiating checkout',async()=>{
+  modelReturns({kind:'chat',action:'examples',reply:'אפשר לראות איך הפתיח למאפייה נשמע מול מצלמה.'});
+  const result=await generateNoaReply([user('לפני שמחליטים יש סרטון אמיתי שאפשר לראות?')],'WhatsApp');
+  assert.match(result.reply,/מצלמה\.\nhttps:\/\/front-studio\.vercel\.app\/noa#ideas$/);
+  assert.doesNotMatch(result.reply,/noa-order/);
 });
