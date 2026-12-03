@@ -241,3 +241,8 @@ test('a request for filmed proof receives the samples link without initiating ch
   assert.match(result.reply,/מצלמה\.\nhttps:\/\/front-studio\.vercel\.app\/noa#ideas$/);
   assert.doesNotMatch(result.reply,/noa-order/);
 });
+
+test('Noa presents her fixed price without implying an entry price or rewriting the rest of the sale',async()=>{
+  modelReturns({kind:'chat',action:'none',reply:'הסרטון שלי מתחיל ב־590 ₪. אפשר לאשר את התסריט לפני הצילום.'});
+  assert.equal((await generateNoaReply([user('מה העלות אם אני לא מצטלמת?')])).reply,'הסרטון שלי עולה 590 ₪. אפשר לאשר את התסריט לפני הצילום.');
+});
