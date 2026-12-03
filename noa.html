@@ -3,41 +3,47 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#251d1b">
+  <meta name="theme-color" content="#260810">
   <title>נועה מ־FRONT | פרסומת לעסק בלי להצטלם</title>
   <meta name="description" content="בלי חצובה. בלי רינג לייט. אני נועה, ואני כותבת ומצטלמת בפרסומת לעסק שלך. כ־40 שניות ב־590 ₪. שורת הפתיחה הראשונה עליי.">
   <meta property="og:title" content="הוא מבקש את המספר שלי. אני נותנת לו את שלך. | פרסומת לעסק שלך | נועה מ־FRONT">
   <meta property="og:description" content="פרסומת לעסק שלך בלי להצטלם. כותבים לי בוואטסאפ מה מוכרים ומקבלים שורת פתיחה בחינם.">
-  <meta property="og:image" content="https://front-studio.vercel.app/assets/noa/show/noa-director.webp">
+  <meta property="og:image" content="https://front-studio.vercel.app/assets/noa/editorial/noa-cover.webp">
   <link rel="preload" href="/assets/noa/editorial/frank-display.woff" as="font" type="font/woff" crossorigin>
   <link rel="stylesheet" href="/assets/noa/show/studio.css?v=9">
+  <link rel="stylesheet" href="/assets/noa/show/telephone-hero.css?v=1">
   <script defer src="/assets/diagnostics.js?v=6"></script>
   <script defer src="/assets/front.js?v=noa6"></script>
   <script type="module" src="/assets/noa/show/studio.js?v=10"></script>
 </head>
 <body data-offer="noa">
 <a class="skip" href="#main">דילוג לתוכן</a>
-<header><nav class="wrap nav" aria-label="ניווט ראשי">
+<header class="stage-nav"><nav class="wrap nav" aria-label="ניווט ראשי">
   <a class="mark" href="#main" aria-label="נועה מ־FRONT, לראש העמוד"><span dir="ltr">Noa<i>.</i></span><small>מבית <bdi>FRONT</bdi></small></a>
   <div class="nav-links"><a href="#ideas">דוגמאות</a><a href="#package">מה מקבלים</a><a class="nav-write" data-wa data-cta="noa_nav" href="https://wa.me/972559501280?text=%D7%94%D7%99%D7%99%20%D7%A0%D7%95%D7%A2%D7%94%2C%20%D7%90%D7%A9%D7%9E%D7%97%20%D7%9C%D7%A9%D7%95%D7%A8%D7%AA%20%D7%A4%D7%AA%D7%99%D7%97%D7%94.%20%D7%94%D7%A2%D7%A1%D7%A7%20%D7%A9%D7%9C%D7%99%3A%20">הוואטסאפ שלי</a></div>
 </nav></header>
 <main id="main">
-  <section class="hero wrap" aria-labelledby="title">
-    <div class="hero-heading">
-      <p class="eyebrow">נועה מ־<bdi>FRONT</bdi> · פרסומת לעסק שלך</p>
-      <h1 id="title">הוא מבקש את המספר שלי.<em>אני נותנת לו את שלך.</em></h1>
-
+  <section class="masthead" aria-labelledby="title">
+    <picture class="mast-art">
+      <source media="(max-width: 700px)" srcset="/assets/noa/editorial/noa-cover-mobile.webp">
+      <img src="/assets/noa/editorial/noa-cover.webp" width="1600" height="900" fetchpriority="high" alt="">
+    </picture>
+    <div class="mast-frame wrap">
+      <div class="mast-copy">
+        <p class="mast-kicker">נועה מ־FRONT <i aria-hidden="true"></i> פרסומת לעסק שלך</p>
+        <h1 id="title"><span>הוא מבקש את </span><span>המספר שלי.</span><em>אני נותנת לו את שלך.</em></h1>
+        <p class="mast-offer">אני כותבת, מצטלמת ועורכת בשבילך. <span>כ־40 שניות · <bdi dir="rtl">590 ₪</bdi></span></p>
+        <div class="mast-actions">
+          <a class="mast-wa" href="https://wa.me/972559501280?text=%D7%94%D7%99%D7%99%20%D7%A0%D7%95%D7%A2%D7%94%2C%20%D7%90%D7%A9%D7%9E%D7%97%20%D7%9C%D7%A9%D7%95%D7%A8%D7%AA%20%D7%A4%D7%AA%D7%99%D7%97%D7%94.%20%D7%94%D7%A2%D7%A1%D7%A7%20%D7%A9%D7%9C%D7%99%3A%20" data-wa data-cta="noa_hero">נועה, תכתבי לי פתיחה<i class="chat-icon" aria-hidden="true"></i></a>
+          <a class="mast-order" href="/noa-order" data-order>להזמנת הסרטון</a>
+        </div>
+        <p class="mast-note">פתיחה ראשונה בחינם בוואטסאפ.</p>
+      </div>
+      <a class="trailer" id="play" href="/assets/noa/show/noa-director.mp4" data-player="film" aria-haspopup="dialog" aria-label="לצפייה בפרסומת שלי עם קול, 49 שניות">
+        <span class="trailer-play" aria-hidden="true"></span>
+        <span>לצפות בפרסומת שלי<small>עם קול <bdi dir="ltr">0:49</bdi></small></span>
+      </a>
     </div>
-    <div class="hero-pitch">
-      <p class="intro">מישהו צריך להצטלם לפרסומת שלך. <span>אני כבר עם מיקרופון.</span></p>
-      <p class="terms"><bdi dir="ltr">590 ₪</bdi><span>כ־40 שניות, מוכן לפרסום</span></p>
-      <a class="button" href="https://wa.me/972559501280?text=%D7%94%D7%99%D7%99%20%D7%A0%D7%95%D7%A2%D7%94%2C%20%D7%90%D7%A9%D7%9E%D7%97%20%D7%9C%D7%A9%D7%95%D7%A8%D7%AA%20%D7%A4%D7%AA%D7%99%D7%97%D7%94.%20%D7%94%D7%A2%D7%A1%D7%A7%20%D7%A9%D7%9C%D7%99%3A%20" data-wa data-cta="noa_hero"><i class="chat-icon" aria-hidden="true"></i>פתיחה חינם בוואטסאפ</a>
-      <p class="under-button"><a data-order href="/noa-order">להזמנת פרסומת איתי</a></p>
-    </div>
-    <button class="film-cover" id="play" type="button" data-player="film" aria-haspopup="dialog" aria-label="לצפייה בפרסומת שלי, 49 שניות">
-      <img src="/assets/noa/show/noa-director.webp" alt="" width="640" height="670" fetchpriority="high">
-      <span class="film-control"><b class="play-disc" aria-hidden="true"></b><span>לצפות בפרסומת שלי</span><small dir="ltr">0:49</small></span>
-    </button>
   </section>
   <dialog id="cinema" aria-label="הפרסומת של נועה">
     <button id="closefilm" type="button" aria-label="סגירת הסרטון">×</button>
