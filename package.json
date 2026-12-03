@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@neondatabase/serverless": "^1.0.0",
+    "@vercel/functions": "3.12.1",
     "@vercel/oidc": "^5.0.0"
   },
   "devDependencies": {

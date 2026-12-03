@@ -12,7 +12,7 @@
   var campaigns = ['front_perfume_20261129', 'front_perfume_website_20261130'];
   var tag = params.get('utm_campaign');
   var siteChannel = 'site_direct';
-  if (tag === 'front_noa_website') siteChannel = 'site_ad';
+  if (tag === 'front_noa_website' || location.pathname === '/n/noa') siteChannel = 'site_ad';
   else if (tag || params.has('utm_source') || params.has('fbclid') || params.has('utm_medium') ||
       (document.referrer && new URL(document.referrer).origin !== location.origin)) siteChannel = 'site_other';
   if (noa) F.noaChannel = siteChannel;
@@ -24,7 +24,7 @@
     if (event !== 'whatsapp_click') sent[event] = true;
     try {
       fetch('/api/diagnostics', { method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', keepalive: true,
-        headers: { 'content-type': 'application/json' }, body: JSON.stringify({ event: event, context: context, qa: qa, campaign: campaign }) }).catch(function () {});
+        headers: { 'content-type': 'application/json' }, body: JSON.stringify({ event: event, context: context, qa: qa, campaign: campaign, ...(noa && siteChannel === 'site_ad' && /^\d{5,22}$/.test(params.get('ad_id') || '') ? { ad:params.get('ad_id') } : {}) }) }).catch(function () {});
     } catch (e) {}
     if (event === 'app_ready') { ready = true; visible(); }
   };

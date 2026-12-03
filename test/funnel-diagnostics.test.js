@@ -124,3 +124,16 @@ test('Noa page counts distinguish tagged ads, untagged entry and referrals witho
     assert.deepEqual(Object.keys(requests[0]).sort(),['campaign','context','event','qa']);
   }
 });
+
+test('Noa daily comparison joins the Meta day and ad and keeps test visits and missing metrics separate',async()=>{
+  const {adSignal,campaignDays,saveMetaDay}=await import('../lib/noa-measure.js');
+  const day=(await q("SELECT to_char(now() AT TIME ZONE 'Asia/Jerusalem','YYYY-MM-DD') AS date"))[0].date;
+  for(const [event,qa] of [['server_request',false],['page_visible',false],['server_request',true]]) {
+    const signal=adSignal(event,'12345000',qa);
+    await q(signal.text,signal.params);
+  }
+  await saveMetaDay({day,ad:'12345000',outbound:3,landing:null});
+  const rows=await campaignDays(1), live=rows.find(r=>!r.qa), probe=rows.find(r=>r.qa);
+  assert.equal(live.outbound,3);assert.equal(live.landing,null);assert.equal(Number(live.requests),1);
+  assert.equal(Number(live.visible),1);assert.equal(probe.outbound,null);
+});

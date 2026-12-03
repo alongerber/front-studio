@@ -59,3 +59,9 @@
   .order-extras { margin-top: 3px; }
   .duo { grid-template-columns: minmax(0, 1fr); gap: 17px; }
 }
+#workshop { margin: 28px 0; padding-top: 20px; border-top: 1px solid var(--line); }
+#workshop h2 { font-size: 1.65rem; }
+#workshop h3 { margin-top: 24px; }
+#work-log { max-height: 19rem; overflow-y: auto; }
+#work-log p, #work-draft { white-space: pre-wrap; overflow-wrap: anywhere; padding: 10px 14px; background: #fffaf2; border-radius: 8px; margin: 10px 0; }
+#work-status { margin-top: 10px; }

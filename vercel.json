@@ -147,5 +147,27 @@
         }
       ]
     }
-  ]
+  ],
+  "rewrites": [
+    {
+      "source": "/noa",
+      "has": [
+        {
+          "type": "query",
+          "key": "utm_campaign",
+          "value": "front_noa_website"
+        }
+      ],
+      "destination": "/api/noa/entry"
+    },
+    {
+      "source": "/n/noa",
+      "destination": "/api/noa/entry"
+    }
+  ],
+  "functions": {
+    "api/noa/entry.js": {
+      "includeFiles": "noa.html"
+    }
+  }
 }

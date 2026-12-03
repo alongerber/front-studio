@@ -1,4 +1,5 @@
 // Operational totals only. No cookies, IP hashes, raw user agents, URLs, identifiers or content are stored.
+import { adSignal } from '../lib/noa-measure.js';
 import { transaction } from '../lib/db.js';
 import { cfg } from '../lib/config.js';
 import { json, handle, readJson } from '../lib/util.js';
@@ -11,7 +12,7 @@ export const POST = handle(async request => {
   const origin = request.headers.get('origin');
   if (!origin || origin !== new URL(request.url).origin || request.headers.get('sec-fetch-site') === 'cross-site') return json({ ok: false }, 403);
   const b = await readJson(request, 512);
-  if (!b || Object.keys(b).some(k => !['event', 'context', 'qa', 'campaign'].includes(k)) || !DIAGNOSTIC_EVENTS.has(b.event) || !CONTEXTS.has(b.context) || typeof b.qa !== 'boolean' || (b.campaign !== undefined && !CAMPAIGNS.has(b.campaign))) return json({ ok: false }, 400);
+  if (!b || Object.keys(b).some(k => !['event', 'context', 'qa', 'campaign', 'ad'].includes(k)) || !DIAGNOSTIC_EVENTS.has(b.event) || !CONTEXTS.has(b.context) || typeof b.qa !== 'boolean' || (b.campaign !== undefined && !CAMPAIGNS.has(b.campaign))) return json({ ok: false }, 400);
   // A fixed global bucket avoids introducing a visitor identifier for abuse protection.
   await rateLimit('diagnostics:' + cfg.environment, 3000);
   await transaction([{ text: `INSERT INTO diagnostic_counts (environment,hour,event_name,browser_context,is_test,total)
@@ -21,6 +22,7 @@ export const POST = handle(async request => {
     { text: `INSERT INTO diagnostic_campaign_counts (environment,hour,campaign,event_name,browser_context,is_test,total)
            VALUES ($1,date_trunc('hour',now()),$2,$3,$4,$5,1)
            ON CONFLICT (environment,hour,campaign,event_name,browser_context,is_test)
-           DO UPDATE SET total=diagnostic_campaign_counts.total+1`, params: [cfg.environment,b.campaign || 'not_classified',b.event,b.context,b.qa] }]);
+           DO UPDATE SET total=diagnostic_campaign_counts.total+1`, params: [cfg.environment,b.campaign || 'not_classified',b.event,b.context,b.qa] },
+    ...(b.campaign === 'noa_site_ad' ? [adSignal(b.event,b.ad,b.qa)] : [])]);
   return json({ ok: true });
 });

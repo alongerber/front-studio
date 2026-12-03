@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { freshDb, pg, sql, mock, call, uuid4 } from './helpers.js';
 import { GET as config } from '../api/config.js';
 import { POST as create } from '../api/order.js';
+import { POST as workshop,GET as savedWorkshop } from '../api/noa/workshop.js';
 import { POST as prepare } from '../api/noa/prepare.js';
 import { POST as checkout } from '../api/paypal/create.js';
 import { POST as capture } from '../api/paypal/capture.js';
@@ -26,6 +27,7 @@ test('Noa order owns its price, PayPal capture, brief, receipt link and three in
  assert.equal((await post(checkout,'/api/paypal/create',own)).status,409);
  assert.equal((await post(prepare,'/api/noa/prepare',{...info,...legacy})).status,409);
  assert.equal((await post(prepare,'/api/noa/prepare',{...info,...own})).data.saved,true);
+ assert.equal((await post(workshop,'/api/noa/workshop',{...own,action:'approve',revision:0})).status,409);
  const p=(await post(checkout,'/api/paypal/create',own)).data.id;
  const pp=mock.pp.get(p);assert.deepEqual(pp.purchase_units[0].amount,{value:'590.00',currency_code:'ILS'});
  const saved=(await sql('SELECT * FROM orders WHERE order_id=$1',[own.order_id]))[0];
@@ -37,7 +39,22 @@ test('Noa order owns its price, PayPal capture, brief, receipt link and three in
  assert.equal((await post(capture,'/api/paypal/capture',body)).data.paid,true);
  assert.equal((await post(capture,'/api/paypal/capture',body)).data.paid,true);
  const current=(await call(getOrder,'GET','/api/order?order_id='+own.order_id,{headers:{'x-order-token':own.token}})).data.order;
- assert.deepEqual([current.paid,current.product,current.brief_done],[true,'noa_590',true]);
+ assert.deepEqual([current.paid,current.product,current.brief_done],[true,'noa_590',false]);
+ assert.equal(mock.calls.filter(c=>c.url.includes('hook.make.test') && new URLSearchParams(c.body).get('a')==='finish').length,0);
+ const original=global.fetch, previousKey=process.env.AI_GATEWAY_API_KEY;
+ process.env.AI_GATEWAY_API_KEY='unit-test';
+ global.fetch=async(url,opts)=>String(url).includes('ai-gateway.vercel.sh')?Response.json({choices:[{message:{content:JSON.stringify({reply:'שני כיוונים למצלמה',draft:'מזכרות מאמסטרדם, נפתח במזוודה'})}}]}):original(url,opts);
+ const turn={...own,id:uuid4(),action:'talk',message:'תציעי שני כיוונים',revision:0};
+ try {
+   const a=await post(workshop,'/api/noa/workshop',turn);
+   assert.equal(a.status,200);
+   assert.equal(a.data.turns.length,1);
+   assert.equal((await post(workshop,'/api/noa/workshop',turn)).data.turns.length,1);
+   assert.equal((await post(workshop,'/api/noa/workshop',{...turn,id:uuid4()})).status,409);
+ } finally { global.fetch=original;if(previousKey===undefined) delete process.env.AI_GATEWAY_API_KEY; else process.env.AI_GATEWAY_API_KEY=previousKey; }
+ assert.equal((await call(savedWorkshop,'GET','/api/noa/workshop?order_id='+own.order_id,{headers:{'x-order-token':legacy.token}})).status,404);
+ assert.equal((await post(workshop,'/api/noa/workshop',{...own,action:'approve',revision:0})).status,409);
+ for(let i=0;i<2;i++) assert.equal((await post(workshop,'/api/noa/workshop',{...own,action:'approve',revision:1})).data.approved,true);
  const messages=mock.calls.filter(c=>c.url.includes('hook.make.test')).map(c=>new URLSearchParams(c.body));
  assert.deepEqual(messages.map(m=>m.get('a')).sort(),['finish','paid','receipt']);
  for(const m of messages){assert.equal(m.get('product'),'noa_590');assert.equal(m.get('source'),'noa');assert.equal(Number(m.get('amount')),590);}

@@ -1,3 +1,4 @@
+import { showWorkshop } from './workshop.js';
 const F = window.FRONT;
 const el = id => document.getElementById(id);
 const form = el('details');
@@ -11,7 +12,7 @@ let processing = false;
 function resumeLocation(credentials) {
   history.replaceState(null, '', F.resumeUrl(credentials));
 }
-function showOrder(data) {
+function showOrder(data,own) {
   if (data.product !== 'noa_590' || Number(data.amount) !== 590 || data.currency !== 'ILS') throw Error('wrong_offer');
   const locked = data.paid || data.refunded || data.status === 'pending';
   el('after').hidden = !locked;
@@ -20,8 +21,9 @@ function showOrder(data) {
   if (locked) {
     el('heading').textContent = data.refunded ? 'ההזמנה הוחזרה' : data.paid ? 'התשלום התקבל' : 'ממתינים לאישור PayPal';
     status.textContent = data.refunded ? 'ההחזר נרשם להזמנה שלך.' : data.paid ?
-      (data.brief_done ? 'הפרטים אצלי. אשלח לך את התסריט לאישור.' : 'התשלום אומת. אפשר לכתוב לי עם מספר ההזמנה להמשך.') :
+      (data.brief_done ? 'הפרטים אצלי. אשלח לך את התסריט לאישור.' : 'התשלום התקבל. אפשר לפתח איתי רעיונות או לאשר את הכיוון שכבר בחרת.') :
       'אחרי שיגיע אישור התשלום אפשר יהיה להתקדם. אין צורך לשלם שוב.';
+    if (data.paid && !data.refunded) showWorkshop(own,data);
     el('order-ref').textContent = 'מספר ההזמנה שלך: ' + data.order_id;
     el('another').hidden = !data.paid && !data.refunded;
     return;
@@ -36,13 +38,13 @@ async function load() {
   if (test) { status.textContent = 'זו תצוגת בדיקה. התשלום חסום כאן.'; return; }
   try {
     const c = await F.config();
-    if (c.product !== 'noa_590' || Number(c.amount)!==590 || c.currency !== 'ILS' || !c.checkout_open) throw Error('closed');
+    if (c.product !== 'noa_590' || Number(c.amount)!==590 || c.currency !== 'ILS') throw Error('closed');
     el('delivery').textContent = 'זמן המסירה: ' + c.delivery_time + '. עיכוב בחומרים או באישור התסריט דוחה את המסירה בהתאם. מדיה והפצה בנפרד.';
     if (waLink) {
       const r = await F.api('/api/whatsapp/checkout',{token:waLink,product:'noa_590'});
       if (r.test_mode && !r.order) { status.textContent='זה קישור של שיחת בדיקה. התשלום חסום כאן.'; return; }
-      showOrder(r.order);
       const own = {order_id:r.order_id,token:r.token};
+      showOrder(r.order,own);
       F.saveOrder(own); resumeLocation(own); return;
     }
     let credentials = F.order;
@@ -51,8 +53,9 @@ async function load() {
       let data;
       try { data = (await F.api('/api/order?order_id='+encodeURIComponent(credentials.order_id), null, {token:credentials.token})).order; }
       catch(e) { if (e.status !== 404 || supplied) throw e; F.saveOrder(null); }
-      if (data) { showOrder(data); F.saveOrder(credentials); return; }
+      if (data) { showOrder(data,credentials); F.saveOrder(credentials); return; }
     }
+    if (!c.checkout_open) throw Error('closed');
     try {
       const last = JSON.parse(sessionStorage.getItem('front-noa-speaker-v2'))?.turns?.filter(t => t.kind === 'opening').at(-1);
       if (last) form.elements.direction.value = last.reply.slice(0,900);
