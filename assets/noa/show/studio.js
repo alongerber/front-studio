@@ -14,9 +14,9 @@ function save() {
 document.querySelectorAll('[data-order]').forEach(link => { link.href = orderPath; });
 const messagePrefix = {site_ad:'היי נועה, הגעתי מהמודעה דרך האתר. העסק שלי: ',site_direct:'היי נועה, הגעתי לאתר שלך. העסק שלי: '};
 for (const link of document.querySelectorAll('a[data-wa]')) {
-  if (messagePrefix[channel]) {
+  if (test || messagePrefix[channel]) {
     const url = new URL(link.href);
-    url.searchParams.set('text', messagePrefix[channel]);
+    url.searchParams.set('text', test ? 'בדיקת מסירה לנועה — מה מחיר הסרטון?' : messagePrefix[channel]);
     link.href = url.href;
   }
 }

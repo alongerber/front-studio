@@ -274,3 +274,14 @@ test('without a source a price inquiry can explicitly select Noa',async()=>{
   assert.match(metaCalls().at(-1).body.text.body,/590 ₪/);
   assert.ok((await sql('SELECT noa_route_id FROM wa_chats'))[0].noa_route_id);
 });
+
+test('a delivery probe remains separate from the customer history and counts',async()=>{
+  process.env.WA_MODE='live';
+  const result=await send(inbound,incoming('probe1','בדיקת מסירה לנועה — מה מחיר הסרטון?'));
+  assert.equal(result.status,200);
+  const rows=await sql("SELECT is_test,direction,status FROM wa_messages ORDER BY direction");
+  assert.deepEqual(rows.map(r=>[r.is_test,r.direction,r.status]),[[true,'in','replied'],[true,'out','accepted']]);
+  assert.match(metaCalls()[0].body.text.body,/590/);
+  const chat=(await sql('SELECT is_test,noa_route_id,conversation_id FROM wa_chats'))[0];
+  assert.equal(chat.is_test,false);assert.equal(chat.noa_route_id,null);assert.equal(chat.conversation_id,null);
+});
