@@ -198,7 +198,7 @@ test('the writer and editor cannot add an on-the-spot service promise to a bare 
 
 test('an optional audience question triggers a fresh ad for an identifiable service',async()=>{
   const line='זאת נזילה מהמזגן או שהסלון שלי התחיל להזיע?';
-  modelReturns({kind:'clarify',reply:'מה קהל היעד שלך?',subject:'',alternative:''},
+  modelReturns({situation:'creative',kind:'clarify',reply:'מה קהל היעד שלך?',subject:'',alternative:''},
     {kind:'opening',subject:'מזגנים',reply:line},{choice:'1',subject:'מזגנים',heard:'נזילה מהמזגן',rewrite:''});
   const answer=await generateNoaReply([user('טכנאי מזגנים')]);
   assert.equal(answer.kind,'opening');
@@ -217,7 +217,7 @@ test('a Hebrew final letter and a double prefix still ground a revised opening i
 test('checkout follows an affirmative in context and never echoes a signed link from history',async()=>{
   const url='https://front-studio.vercel.app/noa-order';
   for (const channel of ['website','WhatsApp']) {
-    const calls=modelReturns({kind:'chat',action:'checkout',reply:'נלך על הכיוון של המוט שנשבר. אפשר להזמין כאן.'});
+    const calls=modelReturns({situation:'ready',kind:'chat',action:'checkout',reply:'נלך על הכיוון של המוט שנשבר. אפשר להזמין כאן.'});
     const history=[user('אני מתקן חכות'),{role:'assistant',content:'להפיק את הכיוון הזה? '+url+'#w=privateToken'},user('כן')];
     const result=await generateNoaReply(history,channel);
     assert.equal(result.reply,'נלך על הכיוון של המוט שנשבר. אפשר להזמין כאן.\n'+url);
@@ -245,4 +245,31 @@ test('a request for filmed proof receives the samples link without initiating ch
 test('Noa presents her fixed price without implying an entry price or rewriting the rest of the sale',async()=>{
   modelReturns({kind:'chat',action:'none',reply:'הסרטון שלי מתחיל ב־590 ₪. אפשר לאשר את התסריט לפני הצילום.'});
   assert.equal((await generateNoaReply([user('מה העלות אם אני לא מצטלמת?')])).reply,'הסרטון שלי עולה 590 ₪. אפשר לאשר את התסריט לפני הצילום.');
+});
+
+
+test('a sales discovery question survives the creative audience filter', async () => {
+  const question = 'איזה קהל תרצו להביא לטיפול הזה?';
+  const calls = modelReturns({situation:'discovery',kind:'clarify',reply:question});
+  const start = Date.now();
+  const result = await generateNoaReply([user('אני רוצה לפרסם מרפאה. איך מתחילים?')], 'WhatsApp');
+  assert.equal(result.reply, question);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].reasoning_effort, 'low');
+  assert.ok(Date.now() - start >= 1190);
+});
+
+test('an unclear scope cannot attach a checkout despite a conflicting action', async () => {
+  const question = 'שלושה רעיונות לבחירה או שלושה סרטונים להפקה?';
+  modelReturns({situation:'scope',kind:'chat',reply:question,action:'checkout'});
+  const result = await generateNoaReply([user('מרפאת שיניים'), user('3 תסריטים')]);
+  assert.equal(result.reply, question);
+});
+
+test('hesitation misrouted to a creative opening retries as a conversation', async () => {
+  const question = 'מה היית רוצה לדעת לפני שתחליט?';
+  modelReturns({situation:'hesitation',kind:'opening',subject:'מרפאה',reply:'במרפאה שלי מחכים רק לתור.'},
+    {situation:'hesitation',kind:'chat',reply:question,action:'none'});
+  const result = await generateNoaReply([user('מרפאה'), {role:'assistant',content:'סרטון ב־590 ₪.'}, user('חושב על זה')]);
+  assert.equal(result.reply, question);
 });
