@@ -50,6 +50,7 @@
     var wasA = A(), wasAD = AD(); consentEpoch++;
     consent = { analytics: analytics ? 'granted' : 'denied', ads: ads ? 'granted' : 'denied', ts: Date.now() };
     wr(L, CK, consent);
+    document.dispatchEvent(new Event('front:consent'));
     syncConsent();                                     // an existing order follows the latest choice (before any reload)
     if (!A()) { buffer.length = 0; queue.length = 0; setCookie('front_aid', '', 0); wr(L, 'front_ft', null); wr(L, 'front_lt', null); wr(L, 'front_sess', null); clearTimeout(flushT); flushT = 0; retryAttempt = 0; }
     if ((wasA && !A()) || (wasAD && !AD())) {        // tools that already loaded cannot be unloaded: revoke and reload

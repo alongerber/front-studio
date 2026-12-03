@@ -5,14 +5,16 @@ import { cfg } from '../lib/config.js';
 import { json, handle, readJson } from '../lib/util.js';
 import { rateLimit } from '../lib/store.js';
 
-export const DIAGNOSTIC_EVENTS = new Set(['page_shell', 'app_ready', 'page_visible', 'whatsapp_click', 'agent_requested', 'agent_ui_ready', 'agent_load_failed', 'agent_config_failed', 'agent_render_timeout']);
+const OPT_IN_EVENTS = new Set(['sample_seen','sample_play','sample_complete','main_play','chat_focus','opening_click','order_view','measured_visit']);
+export const DIAGNOSTIC_EVENTS = new Set(['page_shell', 'app_ready', 'page_visible', 'whatsapp_click', 'agent_requested', 'agent_ui_ready', 'agent_load_failed', 'agent_config_failed', 'agent_render_timeout', ...OPT_IN_EVENTS]);
 const CONTEXTS = new Set(['facebook', 'instagram', 'mobile', 'desktop']);
 const CAMPAIGNS = new Set(['front_perfume_20261129', 'front_perfume_website_20261130', 'front_noa_website', 'noa_site_ad', 'noa_site_direct', 'noa_site_other', 'other']);
 export const POST = handle(async request => {
   const origin = request.headers.get('origin');
   if (!origin || origin !== new URL(request.url).origin || request.headers.get('sec-fetch-site') === 'cross-site') return json({ ok: false }, 403);
   const b = await readJson(request, 512);
-  if (!b || Object.keys(b).some(k => !['event', 'context', 'qa', 'campaign', 'ad'].includes(k)) || !DIAGNOSTIC_EVENTS.has(b.event) || !CONTEXTS.has(b.context) || typeof b.qa !== 'boolean' || (b.campaign !== undefined && !CAMPAIGNS.has(b.campaign))) return json({ ok: false }, 400);
+  if (!b || Object.keys(b).some(k => !['event', 'context', 'qa', 'campaign', 'ad', 'analytics'].includes(k)) || !DIAGNOSTIC_EVENTS.has(b.event) || !CONTEXTS.has(b.context) || typeof b.qa !== 'boolean' || (b.campaign !== undefined && !CAMPAIGNS.has(b.campaign))) return json({ ok: false }, 400);
+  if (OPT_IN_EVENTS.has(b.event) && b.analytics !== true) return json({ ok: true, stored: 0 }, 202);
   // A fixed global bucket avoids introducing a visitor identifier for abuse protection.
   await rateLimit('diagnostics:' + cfg.environment, 3000);
   await transaction([{ text: `INSERT INTO diagnostic_counts (environment,hour,event_name,browser_context,is_test,total)

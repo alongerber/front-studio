@@ -48,7 +48,7 @@ function renderTraffic(rows) {
     for (const entry of entries) {
       if (entries.length>1) section.append(element('small','מודעת אתר · '+entry.ad.slice(-6)));
       const list = element('ol');
-      for (const [key,label] of [['outbound','לחיצות על המודעה שיצאו מפייסבוק או מאינסטגרם'],['landing','טעינות דף שמטא ספרה'],['visible','פעמים שהדף הופיע על המסך לפי האתר'],['wa_clicks','לחיצות על כפתור הוואטסאפ באתר']]) {
+      for (const [key,label] of [['outbound','לחיצות על המודעה שיצאו מפייסבוק או מאינסטגרם'],['landing','טעינות דף שמטא ספרה'],['visible','פעמים שהדף הופיע על המסך לפי האתר'],['measured_visit','הצגות עם אישור מדידה'],['sample_seen','הדוגמה הופיעה במסך'],['sample_play','התחילו לנגן דוגמה'],['sample_complete','הגיעו לסוף דוגמה'],['main_play','ניגנו את הסרטון המלא'],['chat_focus','נכנסו לשדה הכתיבה בצ׳אט'],['opening_click','ביקשו פתיח בוואטסאפ (לחיצה)'],['agent_requested','שלחו הודעה בצ׳אט'],['order_view','פתחו את דף ההזמנה'],['wa_clicks','לחיצות על כפתור הוואטסאפ באתר']]) {
         const local = key === 'visible' || key === 'wa_clicks';
         list.append(element('li',label+' · '+(local && entry[key]==null ? 'לא נרשם' : count(entry[key]))));
       }
@@ -56,7 +56,7 @@ function renderTraffic(rows) {
     }
     box.append(section);
   }
-  const note=element('p','אלו ספירות של פעולות. רענונים ותצוגות מקדימות יכולים ליצור פער. ״טרם דווח״ מציין שעדיין אין מספר ממטא.');
+  const note=element('p','הצגת הדוגמה, ניגונים, כניסה לשדה הצ׳אט, בקשת פתיח ופתיחת דף ההזמנה נמדדים מהגרסה החדשה ורק לאחר אישור מדידה. ספירות אלה הן לכל טעינת דף, לא אנשים ייחודיים. הודעה שנשלחה בצ׳אט ולחיצה על וואטסאפ נספרות בנפרד. רענונים ותצוגות מקדימות יכולים ליצור פער. ״טרם דווח״ מציין שעדיין אין נתון זמין.');
   note.className='source';box.append(note);
 }
 function render(data) {

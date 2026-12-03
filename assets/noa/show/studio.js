@@ -2,7 +2,10 @@ const id = value => document.getElementById(value);
 const query = new URLSearchParams(location.search);
 const test = query.get('test') === '1' || query.get('utm_source') === 'qa';
 const channel = window.FRONT?.noaChannel || 'site_other';
-const orderPath = '/noa-order?' + (test ? 'test=1' : 'via=' + channel);
+const orderQuery = new URLSearchParams({via: channel});
+if (test) orderQuery.set('test','1');
+if (channel === 'site_ad' && /^\d{5,22}$/.test(query.get('ad_id') || '')) orderQuery.set('ad_id',query.get('ad_id'));
+const orderPath = '/noa-order?' + orderQuery;
 const storeKey = test ? 'front-noa-speaker-trial-v2' : 'front-noa-speaker-v2';
 const fresh = () => ({ session: crypto.randomUUID(), turns: [], pending: null, leadRef: crypto.randomUUID() });
 let state;
@@ -131,7 +134,19 @@ const choices = document.querySelector('.cut-choices');
 const tabs = [...choices.querySelectorAll('a')];
 const panels = tabs.map(tab => id(tab.hash.slice(1)));
 choices.setAttribute('role', 'tablist');
+const sampleInvite = document.querySelector('[data-cta="noa_sample"]');
+const demoInvite = document.querySelector('[data-cta="noa_demo"]');
+function openingLink(link, business) {
+  const url = new URL(link.href);
+  if (!test) {
+    const prefix = messagePrefix[channel] || 'היי נועה, אשמח לשורת פתיחה. העסק שלי: ';
+    url.searchParams.set('text', prefix + (business || '') + '\nהשבוע אני רוצה לקדם: ');
+    link.href = url.href;
+  }
+  link.textContent = business ? 'רוצה פתיח כזה לעסק שלי · ' + business : 'רוצה פתיח לעסק שלי';
+}
 function selectCut(index) {
+  openingLink(sampleInvite, tabs[index].textContent.trim());
   tabs.forEach((tab, n) => {
     tab.setAttribute('role', 'tab');
     tab.setAttribute('aria-controls', panels[n].id);
@@ -167,13 +182,27 @@ tabs.forEach((tab, index) => {
 const cinema = id('cinema');
 const videos = [...cinema.querySelectorAll('video')];
 let opener;
+const demo = id('hero-demo');
+if ('IntersectionObserver' in window) {
+  const observer = new IntersectionObserver(entries => {
+    if (entries.some(e => e.isIntersecting && e.intersectionRatio >= .5)) {
+      window.FRONT?.diagnostic?.('sample_seen');
+    }
+  }, {threshold:.5});
+  observer.observe(demo);
+  document.addEventListener('front:consent', () => { observer.unobserve(demo); observer.observe(demo); });
+}
+msg.addEventListener('focus', () => window.FRONT?.diagnostic?.('chat_focus'));
+id('other-demo').addEventListener('click', () => cinema.close());
 for (const video of videos) {
   video.addEventListener('playing', () => {
     if (video.dataset.started) return;
     video.dataset.started = '1';
+    window.FRONT?.diagnostic?.(video.id === 'film' ? 'main_play' : 'sample_play');
     window.FRONT?.track?.('video_start', {video: video.dataset.video});
   });
   video.addEventListener('ended', () => {
+    if (video.id !== 'film') window.FRONT?.diagnostic?.('sample_complete');
     window.FRONT?.track?.('video_complete', {video: video.dataset.video});
   });
 }
@@ -183,6 +212,8 @@ for (const trigger of document.querySelectorAll('[data-player]')) {
     event.preventDefault();
     const player = id(trigger.dataset.player);
     opener = trigger;
+    const panel = trigger.closest('.cut');
+    openingLink(demoInvite, panel?.querySelector('h3')?.textContent || '');
     for (const video of videos) video.hidden = video !== player;
     cinema.setAttribute('aria-label', trigger.getAttribute('aria-label'));
     delete player.dataset.started;

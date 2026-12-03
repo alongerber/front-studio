@@ -5,9 +5,12 @@
   'use strict';
   var F = window.FRONT = window.FRONT || {}, sent = {}, ready = false;
   var allowed = ['page_shell', 'app_ready', 'page_visible', 'whatsapp_click', 'agent_requested', 'agent_ui_ready', 'agent_load_failed', 'agent_config_failed', 'agent_render_timeout'];
+  var behavioral = ['sample_seen', 'sample_play', 'sample_complete', 'main_play', 'chat_focus', 'opening_click', 'order_view', 'measured_visit'];
+  allowed = allowed.concat(behavioral);
   var params = new URLSearchParams(location.search);
   var noa = document.body && document.body.dataset.offer === 'noa';
-  var qa = params.get('utm_source') === 'qa' || (noa && params.get('test') === '1');
+  var orderPage = document.body && document.body.dataset.offer === 'noa-order';
+  var qa = params.get('utm_source') === 'qa' || ((noa || orderPage) && params.get('test') === '1');
   // Only fixed campaign labels leave the browser, never a click ID or arbitrary URL value.
   var campaigns = ['front_perfume_20261129', 'front_perfume_website_20261130'];
   var tag = params.get('utm_campaign');
@@ -15,16 +18,18 @@
   if (tag === 'front_noa_website' || location.pathname === '/n/noa') siteChannel = 'site_ad';
   else if (tag || params.has('utm_source') || params.has('fbclid') || params.has('utm_medium') ||
       (document.referrer && new URL(document.referrer).origin !== location.origin)) siteChannel = 'site_other';
+  if (orderPage) siteChannel = ['site_ad','site_other','site_direct'].includes(params.get('via')) ? params.get('via') : 'site_other';
   if (noa) F.noaChannel = siteChannel;
-  var campaign = noa ? 'noa_' + siteChannel : campaigns.indexOf(tag) >= 0 ? tag : 'other';
+  var campaign = (noa || orderPage) ? 'noa_' + siteChannel : campaigns.indexOf(tag) >= 0 ? tag : 'other';
   var ua = navigator.userAgent || '';
   var context = /instagram/i.test(ua) ? 'instagram' : /fban|fbav/i.test(ua) ? 'facebook' : /mobi|iphone|android/i.test(ua) ? 'mobile' : 'desktop';
   F.diagnostic = function (event) {
+    if (behavioral.includes(event) && F.consent?.().analytics !== 'granted') return;
     if (allowed.indexOf(event) < 0 || (event !== 'whatsapp_click' && sent[event])) return;
     if (event !== 'whatsapp_click') sent[event] = true;
     try {
       fetch('/api/diagnostics', { method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', keepalive: true,
-        headers: { 'content-type': 'application/json' }, body: JSON.stringify({ event: event, context: context, qa: qa, campaign: campaign, ...(noa && siteChannel === 'site_ad' && /^\d{5,22}$/.test(params.get('ad_id') || '') ? { ad:params.get('ad_id') } : {}) }) }).catch(function () {});
+        headers: { 'content-type': 'application/json' }, body: JSON.stringify({ event: event, ...(behavioral.includes(event) ? { analytics: true } : {}), context: context, qa: qa, campaign: campaign, ...((noa || orderPage) && siteChannel === 'site_ad' && /^\d{5,22}$/.test(params.get('ad_id') || '') ? { ad:params.get('ad_id') } : {}) }) }).catch(function () {});
     } catch (e) {}
     if (event === 'app_ready') { ready = true; visible(); }
   };
@@ -38,8 +43,24 @@
   // This does not wait for analytics, intercept navigation or try to force a custom URL scheme.
   document.addEventListener('click', function (e) {
     var link = e.target.closest && e.target.closest('a[data-wa]');
-    if (link) F.diagnostic('whatsapp_click');
+    if (link) {
+      F.diagnostic('whatsapp_click');
+      if (['noa_sample','noa_demo','noa_footer'].includes(link.dataset?.cta)) F.diagnostic('opening_click');
+    }
   }, true);
+  if (orderPage) {
+    function orderVisible() { if (document.visibilityState === 'visible') F.diagnostic('order_view'); }
+    document.addEventListener('visibilitychange', orderVisible);
+    document.addEventListener('front:consent', orderVisible);
+    orderVisible();
+    return;
+  }
+  if (noa) {
+    function measuredVisit() { if (document.visibilityState === 'visible') F.diagnostic('measured_visit'); }
+    document.addEventListener('visibilitychange', measuredVisit);
+    document.addEventListener('front:consent', measuredVisit);
+    document.addEventListener('DOMContentLoaded', measuredVisit);
+  }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { F.diagnostic('page_shell'); }, { once: true });
   else F.diagnostic('page_shell');
 })();
