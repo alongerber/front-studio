@@ -53,7 +53,8 @@
     document.dispatchEvent(new Event('front:consent'));
     syncConsent();                                     // an existing order follows the latest choice (before any reload)
     if (!A()) { buffer.length = 0; queue.length = 0; setCookie('front_aid', '', 0); wr(L, 'front_ft', null); wr(L, 'front_lt', null); wr(L, 'front_sess', null); clearTimeout(flushT); flushT = 0; retryAttempt = 0; }
-    if ((wasA && !A()) || (wasAD && !AD())) {        // tools that already loaded cannot be unloaded: revoke and reload
+    if ((noaLanding && clarityOn && !A()) || (wasA && !A()) || (wasAD && !AD())) {        // tools that already loaded cannot be unloaded: revoke and reload
+      if (noaLanding && clarityOn) syncNoaClarity();
       try { if (window.fbq && !AD()) fbq('consent', 'revoke'); } catch (e) {}
       location.reload(); return;
     }
@@ -75,13 +76,20 @@
   F.syncConsent = syncConsent;
 
   var clarityOn = false, pixelOn = false;
+  function syncNoaClarity() {
+    window.clarity('consentv2', { analytics_Storage: A() ? 'granted' : 'denied', ad_Storage: 'denied' });
+  }
   function applyConsent() {
-    if (A() && !noaOrder && !noaTest && !clarityOn && CFG.clarity) {
+    // The dedicated Noa project has cookie storage disabled by default.
+    var limitedClarity = noaLanding && consent.analytics === 'unset';
+
+    if ((A() || limitedClarity) && !noaOrder && !noaTest && !clarityOn && CFG.clarity) {
       clarityOn = true;
       (function (c, l, a, r, i, t, y) { c[a] = c[a] || function () { (c[a].q = c[a].q || []).push(arguments); };
         t = l.createElement(r); t.async = 1; t.src = 'https://www.clarity.ms/tag/' + i;
         y = l.getElementsByTagName(r)[0]; y.parentNode.insertBefore(t, y); })(window, document, 'clarity', 'script', CFG.clarity);
     }
+    if (noaLanding && clarityOn) syncNoaClarity();
     if (AD() && !noaOrder && !noaTest && !pixelOn && CFG.pixel) {
       pixelOn = true;
       !function (f, b, e, v, n, t, s) { if (f.fbq) return; n = f.fbq = function () { n.callMethod ? n.callMethod.apply(n, arguments) : n.queue.push(arguments); };
@@ -114,7 +122,7 @@
     banner = document.createElement('div'); banner.className = slot ? 'cb cb--inline' : 'cb'; banner.setAttribute('role', slot ? 'region' : 'dialog'); banner.setAttribute('aria-label', 'הגדרות פרטיות');
     banner.setAttribute('data-clarity-mask', 'true');
     banner.innerHTML =
-      '<p class="cb__t">' + (noaOffer ? 'האתר סופר פעולות במצטבר. שחזור ביקורים וכלי פרסום מופעלים לפי בחירתכם.' : 'מדידת שימוש ופרסום מופעלת רק באישורכם. אפשר להמשיך גם בלי לאשר.') + '</p>' +
+      '<p class="cb__t">' + (noaLanding ? 'Clarity מודד פעולות בעמוד בלי עוגיות לפני הבחירה. לביטול בחרו ״רק מה שהכרחי״. עוגיות מדידה וכלי פרסום דורשים אישור.' : noaOrder ? 'האתר סופר פעולות במצטבר.' : 'מדידת שימוש ופרסום מופעלת רק באישורכם. אפשר להמשיך גם בלי לאשר.') + '</p>' +
       '<div class="cb__o"' + (withChoices ? '' : ' hidden') + '>' +
       '<label><input type="checkbox" id="cbA"' + (A() ? ' checked' : '') + '> מדידת שימוש באתר (כדי לשפר אותו)</label>' +
       '<label><input type="checkbox" id="cbD"' + (AD() ? ' checked' : '') + '> מדידת פרסום (Meta)</label></div>' +

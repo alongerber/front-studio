@@ -166,3 +166,5 @@
 | הזמנות, תשלומים, אפיון | `orders` + `payments` (כולם) |
 | שיחות | `conversations` (webhook, מאוחר) |
 | הוצאה, חשיפות, צפיות וידאו, הקלקות | Meta Marketing API (ייחוס Meta). חיבור קריאה נפרד; לא חוסם |
+
+Noa landing only: dedicated Clarity project znr64nlhwh defaults to cookies off. Before a choice, send denied analytics and advertising storage. An explicit analytics refusal disables the tag on reload. Analytics consent enables analytics storage only. Noa checkout and QA exclude Clarity.

@@ -33,6 +33,9 @@
       fetch('/api/diagnostics', { method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', keepalive: true,
         headers: { 'content-type': 'application/json' }, body: JSON.stringify({ event: event, ...(event === 'measured_visit' ? { analytics: true } : {}), context: context, qa: qa, campaign: campaign, ...((noa || orderPage) && siteChannel === 'site_ad' && /^\d{5,22}$/.test(params.get('ad_id') || '') ? { ad:params.get('ad_id') } : {}) }) }).catch(function () {});
     } catch (e) {}
+    if (noa && !qa && window.clarity && F.consent?.().analytics !== 'denied' && behavioral.includes(event)) {
+      try { window.clarity('event', 'noa_' + event); } catch (e) {}
+    }
     if (event === 'app_ready') { ready = true; visible(); }
   };
   function visible() {
