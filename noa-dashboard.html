@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#f5f5f2"><title>הקמפיינים של נועה · FRONT</title>
-<link rel="stylesheet" href="/assets/noa/dashboard.css?v=6"><script src="/assets/noa/dashboard.js?v=6" defer></script>
+<link rel="stylesheet" href="/assets/noa/dashboard.css?v=7"><script src="/assets/noa/dashboard.js?v=7" defer></script>
 </head>
 <body>
 <header class="top"><div class="wrap topline"><span class="brand" lang="en">FRONT<span>.</span></span><nav aria-label="פעולות בלוח"><button id="refresh" type="button">רענון נתונים</button><a href="/admin">ניהול FRONT</a></nav></div></header>
@@ -21,6 +21,7 @@
       <button type="button" aria-pressed="true" aria-controls="overview" data-view="overview">תמונת מצב</button>
       <button type="button" aria-pressed="false" aria-controls="journey" data-view="journey">פעולות באתר</button>
       <button type="button" aria-pressed="false" aria-controls="experience" data-view="experience">חוויית ביקור · Clarity</button>
+      <button type="button" aria-pressed="false" aria-controls="market" data-view="market">מול השוק</button>
     </nav>
     <div id="overview" class="view-panel">
     <section class="compare" aria-labelledby="compareTitle">
@@ -57,6 +58,20 @@
       <div id="clarityMetrics" class="clarity-grid"></div>
       <p id="clarityTime" class="source"></p>
       <a class="deep" href="https://clarity.microsoft.com/projects/view/znr64nlhwh/dashboard" target="_blank" rel="noopener noreferrer">לפרויקט של נועה ב־Clarity ↗</a>
+    </section>
+    <section id="market" class="view-panel surface" hidden aria-labelledby="marketTitle">
+      <h2 id="marketTitle">איך נועה עומדת מול השוק?</h2>
+      <p class="lead">כל מדד מציג את מה שנמדד אצלך ואת נקודת הייחוס הקרובה ביותר שמצאנו. המדגמים החיצוניים אינם מדגם ייעודי לעסקים בישראל.</p>
+      <label for="marketScope">מה להשוות?</label>
+      <select id="marketScope">
+        <option value="video-site">מודעת וידאו לאתר · חלון ראשון</option>
+        <option value="video-wa">מודעת וידאו לוואטסאפ · חלון ראשון</option>
+        <option value="site">מעבר לאתר ופעולות בדף</option>
+        <option value="orders">פניות, עלויות ותשלומים</option>
+        <option value="clarity">חוויית ביקור · Clarity</option>
+      </select>
+      <p id="marketContext" class="source"></p>
+      <div id="marketMetrics" aria-live="polite"></div>
     </section>
     <footer><a id="viewAd" href="https://www.facebook.com/61590441615063/posts/122161342953348053/" target="_blank" rel="noopener noreferrer" hidden>למודעת האתר בפייסבוק ↗</a><a href="/admin?view=detail#noa">לפירוט הטכני המלא</a></footer>
   </div>
