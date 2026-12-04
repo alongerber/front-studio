@@ -176,6 +176,7 @@ function setTrafficAds() {
   const labels = {'120253469089810391':'יממת הפרסום הראשונה','120253469091030391':'יממת הפרסום השנייה'};
   fillSelect(byId('trafficAd'),matching.map(row => [row.ad,labels[row.ad] || 'מודעה '+row.ad.slice(-6)]));
   renderJourney();
+  if (!byId('market').hidden) renderMarket();
 }
 function renderJourney() {
   const row = trafficRows.find(item => item.day === byId('trafficDay').value && item.ad === byId('trafficAd').value);
@@ -202,7 +203,7 @@ function renderJourney() {
   note.className='source';box.append(note);
 }
 byId('trafficDay').addEventListener('change',setTrafficAds);
-byId('trafficAd').addEventListener('change',renderJourney);
+byId('trafficAd').addEventListener('change',() => { renderJourney();renderMarket(); });
 
 function renderClarity(data) {
   const cards=byId('clarityMetrics');
@@ -247,6 +248,125 @@ function renderRouteChart() {
   });
 }
 byId('metricChoice').addEventListener('change',renderRouteChart);
+const videoMarket = {
+  name: 'GoMarble · אוקטובר 2026',
+  url: 'https://www.gomarble.ai/ai-tools/hook-rate-calculator/',
+};
+const retentionMarket = {
+  name: 'Biddyco · 2026',
+  url: 'https://www.biddyco.com/blog-posts/hook-rate-benchmarks-meta',
+};
+const trafficMarket = {
+  name: 'WordStream · 2026',
+  url: 'https://www.wordstream.com/blog/facebook-ads-benchmarks-2026',
+};
+const conversionMarket = {
+  name: 'Unbounce · 2024',
+  url: 'https://unbounce.com/conversion-benchmark-report/professional-services-conversion-rate/',
+};
+// Verified Ads Manager snapshot. Kept separate from counters refreshed by the campaign report.
+const videoSnapshot = {
+  'video-site': { campaign:'120253469086080391', impressions:2329, link:264, landing:241, spend:74.53, plays:1703, three:1158, thru:399, marks:[457,277,146,95,80] },
+  'video-wa': { campaign:'120253469093610391', impressions:636, link:6, spend:74.74, plays:497, three:282, thru:96, marks:[111,69,45,32,30] },
+};
+let marketData;
+
+function metricRatio(numerator, denominator, scale = 100) {
+  return numerator != null && denominator != null && Number(denominator) > 0
+    ? Number(numerator) * scale / Number(denominator) : null;
+}
+function percent(value) {
+  return value == null ? 'טרם דווח' : count(value) + '%';
+}
+function countedRate(numerator, denominator) {
+  const rate = metricRatio(numerator,denominator);
+  return rate == null ? 'טרם דווח' : percent(rate) + ' · ' + count(numerator) + ' מתוך ' + count(denominator);
+}
+function marketCard(label, observed, reference, explanation, source) {
+  const card=element('article');
+  card.append(element('h3',label));
+  const details=element('dl');
+  for (const [key,value] of [['אצל נועה',observed],['נקודת ייחוס',reference || 'אין מדד שוק תואם שאומת']]) {
+    const row=element('div');row.append(element('dt',key),element('dd',value));details.append(row);
+  }
+  card.append(details);
+  if (explanation) card.append(element('p',explanation));
+  if (source) {
+    const link=element('a',source.name);link.href=source.url;
+    link.target='_blank';link.rel='noopener noreferrer';card.append(link);
+  }
+  return card;
+}
+function renderMarket() {
+  if (!marketData) return;
+  const scope=byId('marketScope').value;
+  const target=byId('marketMetrics');target.replaceChildren();
+  const context=byId('marketContext');
+  const add=(...args)=>target.append(marketCard(...args));
+  const ad=videoSnapshot[scope];
+  if (ad) {
+    if (!marketData.flights.some(f=>f.campaign===ad.campaign)) {
+      context.textContent='אין תצפית וידאו מאומתת לתקופת הפרסום הזו.';return;
+    }
+    context.textContent='תצפית שמורה ממנהל המודעות. 3–4 בדצמבר 2026, נבדקה סביב 13:00 ישראל. מודעת החלון הראשון בלבד.';
+    add('התחילו לנגן את המודעה',countedRate(ad.plays,ad.impressions),null,'כולל הפעלות אוטומטיות.');
+    add('צפו לפחות 3 שניות',countedRate(ad.three,ad.impressions),'22.15% חציון · 15.81%–29.11% במחצית האמצעית','שיעור מתוך כלל החשיפות. המדגם כולל 680 חשבונות Meta.',videoMarket);
+    add('נשארו לצפות אחרי הפתיחה',countedRate(ad.thru,ad.three),'22% חציון','צפיות של 15 שניות או עד הסוף בסרטון קצר, מתוך צפיות של 3 שניות.',retentionMarket);
+    add('עומק צפייה במודעה',['25%','50%','75%','95%','100%'].map((label,i)=>label+' מהסרטון: '+count(ad.marks[i])).join(' · '),null,'ספירות מצטברות של הגעה לכל נקודה. המדד רגיש לאורך הסרטון ולמיקום המודעה.');
+    add('הגיעו לסוף מתוך ההפעלות',countedRate(ad.marks[4],ad.plays),null,'השיעור מחושב מספירות מצטברות.');
+    add('לחצו על קישור במודעה',countedRate(ad.link,ad.impressions),scope==='video-site'?'1.64% ממוצע בקמפייני תנועה לשירותים עסקיים':null,scope==='video-site'?'נקודת ייחוס חיצונית לקמפיין תנועה. היא מושפעת מהקהל, מהמדינה ומהמיקום.':'לחיצה לפתיחת וואטסאפ נמדדת בנפרד מהודעה שנשלחה.',scope==='video-site'?trafficMarket:null);
+    add('עלות ללחיצה על הקישור',money(metricRatio(ad.spend,ad.link,1)),scope==='video-site'?'0.70 דולר בממוצע בקמפייני תנועה לשירותים עסקיים':null,'העלות אצל נועה מוצגת בשקלים. דוח השוק מוצג במטבע המקורי.',scope==='video-site'?trafficMarket:null);
+    if (ad.landing != null) add('מקישור לטעינת דף',countedRate(ad.landing,ad.link),'84.5% חציון',
+      'החישוב משתמש בלחיצות קישור ובטעינות של מטא. מדגם הייחוס כולל 60 מותגי מסחר ישיר לצרכן ולכן הוא נקודת הקשר טכנית.',
+      {name:'MHI Media · 2026',url:'https://mhigrowthengine.com/blog/meta-ads-funnel-benchmarks-2026/'});
+    return;
+  }
+  if (scope==='site') {
+    const row=marketData.traffic.find(r=>r.day===byId('trafficDay').value && r.ad===byId('trafficAd').value);
+    context.textContent=row?'לפי היום והמודעה שנבחרו בלשונית ״פעולות באתר״ · '+row.day+' · מודעה '+row.ad.slice(-6):'אין כרגע שורת דיווח למודעת אתר.';
+    if (!row) return;
+    add('טעינות לעומת לחיצות יוצאות',countedRate(row.landing,row.outbound),null,'שתי ספירות של מטא. יחס מעל 100% אפשרי בגלל ייחוס ועיתוי דיווח.');
+    add('הצעת המחיר הופיעה',countedRate(row.offer_seen,row.funnel_visible),null,'מתוך הצגות דף עם המדידה החדשה.');
+    for (const [label,value,base] of [
+      ['הדוגמה הופיעה','sample_seen','funnel_visible'],['לחצו לנגן דוגמה','sample_click','sample_seen'],
+      ['ניגון הדוגמה התחיל','sample_play','sample_click'],['נוגנו 3 שניות בדוגמה','sample_3s','sample_play'],
+      ['הדוגמה נוגנה עד הסוף','sample_complete','sample_play'],['הנגן דיווח על שגיאה','sample_error','sample_click'],
+      ['המתינו מעל 5 שניות לניגון','sample_slow','sample_click'],['לחצו לנגן את הסרטון המלא','main_click','funnel_visible'],
+      ['נוגן הסרטון המלא','main_play','main_click'],['נוגנו 3 שניות בסרטון המלא','main_3s','main_play'],
+      ['הסרטון המלא נוגן עד הסוף','main_complete','main_play'],['שגיאות בנגן הסרטון המלא','main_error','main_click'],
+      ['המתנה מעל 5 שניות לסרטון המלא','main_slow','main_click']
+    ]) add(label,countedRate(row[value],row[base]),null,'יחס בין מונים עצמאיים. ביום המעבר למדידה החדשה הכיסוי עשוי להשתנות בין שלבים.');
+    for (const [label,key] of [
+      ['לחיצות לוואטסאפ','wa_clicks'],['בקשות לפתיח בוואטסאפ','opening_click'],['התחילו לכתוב בצ׳אט','chat_focus'],
+      ['שלחו הודעה בצ׳אט','agent_requested'],['לחצו להזמנה','order_click'],['פתחו את דף ההזמנה','order_view'],
+      ['שלחו פרטי הזמנה','order_submit'],['הגיעו לשלב התשלום','order_ready'],['שגיאות בהזמנה','order_error']
+    ]) add(label,count(row[key]),null,'ספירת פעולות בדף.');
+    return;
+  }
+  if (scope==='orders') {
+    context.textContent='נתוני הקמפיין המצטברים. שיחות ותשלומים לפי השיוך ב־FRONT.';
+    for (const [key,label] of [['site_ad','מסלול האתר'],['wa_ad','מסלול וואטסאפ ישיר']]) {
+      const route=marketData.routes.find(r=>r.channel===key);
+      const flight=marketData.flights.find(f=>f.channel===key);
+      const cpa=metricRatio(flight?.spend_ils,route?.contacts,1);
+      const sale=metricRatio(flight?.spend_ils,route?.paid,1);
+      add(label+' · עלות לאלף חשיפות',flight?.impressions>0&&flight.spend_ils!=null?money(metricRatio(flight.spend_ils,flight.impressions,1000)):'טרם דווח');
+      add(label+' · פניות בפועל ועלות לפנייה',count(route?.contacts)+' פניות'+(cpa==null?'':' · '+money(cpa)+' לפנייה'));
+      add(label+' · הזמנות שהגיעו לתשלום',count(route?.checkout));
+      add(label+' · תשלומים ועלות לרכישה',count(route?.paid)+' תשלומים'+(sale==null?'':' · '+money(sale)+' לרכישה'));
+    }
+    add('המרות בדפי שירותים מקצועיים','אירועים שמוגדרים ב־FRONT מוצגים בכרטיסים למעלה','4.4% בדפי נחיתה מתנועה חברתית ממומנת','נתון הקשר בלבד. העסקים במדגם הגדירו המרות שונות, למשל מילוי טופס. שיעור זה אינו יעד לתשלומים אצל נועה.',conversionMarket);
+    return;
+  }
+  const clarity=marketData.clarity;
+  context.textContent=clarity?.measured_at?'נתוני Clarity לכלל מקורות התנועה · '+when(clarity.measured_at):'ממתינים לתצפית מספרית מ־Clarity.';
+  add('ביקורים',count(clarity?.sessions));
+  add('עומק גלילה',percent(clarity?.scroll_percent));
+  add('לחיצות ללא תגובה',percent(clarity?.dead_click_percent));
+  add('חזרה מהירה',percent(clarity?.quick_back_percent),null,'חזרה מהירה של Clarity היא מדד שונה מנטישת ביקור. שיעור הנטישה אינו זמין בלוח.');
+}
+byId('marketScope').addEventListener('change',renderMarket);
+
 function render(data) {
   if (!data.flights.length) {
     byId('report').hidden=true;byId('flightDates').textContent='';
@@ -284,7 +404,9 @@ function render(data) {
   addRow(steps,'קיבלו פתיח לעסק בוואטסאפ',results.map(r=>count(r?.wa_openings)));
   addRow(steps,'קיבלו פתיח בצ׳אט באתר',[count(results[0]?.site_openings),'לא עובר באתר']);
   addRow(steps,'הזמנות שהגיעו לתשלום',results.map(r=>count(r?.checkout)));
+  marketData=data;
   setTrafficDays(data.traffic);
+  renderMarket();
   renderClarity(data.clarity);
   byId('viewAd').hidden=!data.flights.some(f=>f.campaign==='120253469086080391');
   byId('report').hidden=false;byId('notice').textContent='';
