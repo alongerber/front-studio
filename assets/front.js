@@ -13,7 +13,7 @@
   var entryParams = new URLSearchParams(location.search);
   var noaTest = noaOffer && (entryParams.get('test') === '1' || entryParams.get('utm_source') === 'qa');
   var CFG = F.CFG = {
-    pixel: '', clarity: 'xdrn5fa9p1', agent: '',   // pixel and agent are set only by the server (/api/config)
+    pixel: '', clarity: noaLanding ? 'znr64nlhwh' : 'xdrn5fa9p1', agent: '',   // pixel and agent are set only by the server (/api/config)
     version: meta ? meta.content : 'v5', wa: '', price: noaOffer ? 590 : 1290, product: noaOffer ? 'noa_590' : 'ad_1290'
   };
 
