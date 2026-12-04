@@ -48,15 +48,39 @@ function renderTraffic(rows) {
     for (const entry of entries) {
       if (entries.length>1) section.append(element('small','מודעת אתר · '+entry.ad.slice(-6)));
       const list = element('ol');
-      for (const [key,label] of [['outbound','לחיצות על המודעה שיצאו מפייסבוק או מאינסטגרם'],['landing','טעינות דף שמטא ספרה'],['visible','פעמים שהדף הופיע על המסך לפי האתר'],['measured_visit','הצגות עם אישור מדידה'],['sample_seen','הדוגמה הופיעה במסך'],['sample_play','התחילו לנגן דוגמה'],['sample_complete','הגיעו לסוף דוגמה'],['main_play','ניגנו את הסרטון המלא'],['chat_focus','נכנסו לשדה הכתיבה בצ׳אט'],['opening_click','ביקשו פתיח בוואטסאפ (לחיצה)'],['agent_requested','שלחו הודעה בצ׳אט'],['order_view','פתחו את דף ההזמנה'],['wa_clicks','לחיצות על כפתור הוואטסאפ באתר']]) {
-        const local = key === 'visible' || key === 'wa_clicks';
-        list.append(element('li',label+' · '+(local && entry[key]==null ? 'לא נרשם' : count(entry[key]))));
+      const stages = [
+        ['outbound','לחיצות שיצאו מפייסבוק או מאינסטגרם','meta'],
+        ['landing','טעינות דף שמטא ספרה','meta'],
+        ['visible','פעמים שהדף הופיע על המסך לפי האתר','site'],
+        ['measured_visit','הצגות עם אישור מדידה','consent'],
+        ['sample_seen','הדוגמה הופיעה במסך','consent'],
+        ['sample_play','התחילו לנגן דוגמה','consent'],
+        ['sample_complete','הגיעו לסוף דוגמה','consent'],
+        ['main_play','ניגנו את הסרטון המלא','consent'],
+        ['chat_focus','נכנסו לשדה הכתיבה בצ׳אט','consent'],
+        ['opening_click','ביקשו פתיח בוואטסאפ (לחיצה)','consent'],
+        ['agent_requested','שלחו הודעה בצ׳אט','site'],
+        ['order_view','פתחו את דף ההזמנה','consent'],
+        ['wa_clicks','לחיצות על כפתור הוואטסאפ באתר','site']
+      ];
+      let coverageShown = false;
+      for (const [key,label,source] of stages) {
+        if (source === 'consent' && entry[key] == null && entry.measured_visit == null) {
+          if (!coverageShown) {
+            list.append(element('li','מדידת הפעילות בתוך הדף · אין הצגה משויכת עם אישור מדידה ביום הזה. מספר הצופים בסרטונים, המשתמשים בשדה הצ׳אט והמבקרים בדף ההזמנה אינו ידוע.'));
+            coverageShown = true;
+          }
+          continue;
+        }
+        const missing = source === 'meta' ? 'מטא לא מסרה נתון' :
+          source === 'consent' ? 'לא נרשם בביקורים שנמדדו' : 'לא נרשם אירוע משויך';
+        list.append(element('li',label+' · '+(entry[key] == null ? missing : count(entry[key]))));
       }
       section.append(list);
     }
     box.append(section);
   }
-  const note=element('p','הצגת הדוגמה, ניגונים, כניסה לשדה הצ׳אט, בקשת פתיח ופתיחת דף ההזמנה נמדדים מהגרסה החדשה ורק לאחר אישור מדידה. ספירות אלה הן לכל טעינת דף, לא אנשים ייחודיים. הודעה שנשלחה בצ׳אט ולחיצה על וואטסאפ נספרות בנפרד. רענונים ותצוגות מקדימות יכולים ליצור פער. ״טרם דווח״ מציין שעדיין אין נתון זמין.');
+  const note=element('p','הצגת הדוגמה, ניגונים, כניסה לשדה הצ׳אט, בקשת פתיח ופתיחת דף ההזמנה נמדדים מהגרסה החדשה ורק לאחר אישור מדידה. ספירות אלה הן לכל טעינת דף, לא אנשים ייחודיים. הודעה שנשלחה בצ׳אט ולחיצה על וואטסאפ נספרות בנפרד. רענונים ותצוגות מקדימות יכולים ליצור פער.');
   note.className='source';box.append(note);
 }
 function render(data) {
