@@ -46,8 +46,10 @@ function renderTraffic(rows) {
     const section = element('section'); section.className = 'day';
     section.append(element('h4',new Date(day+'T12:00:00Z').toLocaleDateString('he-IL',{...il,day:'numeric',month:'long'})));
     for (const entry of entries) {
-      if (entries.length>1) section.append(element('small','מודעת אתר · '+entry.ad.slice(-6)));
-      const list = element('ol');
+      section.append(element('small','מודעת אתר · מסתיימת ב־'+entry.ad.slice(-6)));
+      const list = element('dl'); list.className = 'signals';
+      const unknown = element('details');
+      const missingRows = [];
       const stages = [
         ['outbound','לחיצות שיצאו מפייסבוק או מאינסטגרם','meta'],
         ['landing','טעינות דף שמטא ספרה','meta'],
@@ -80,15 +82,69 @@ function renderTraffic(rows) {
         ['wa_clicks','לחיצות על כפתור הוואטסאפ באתר','site']
       ];
       for (const [key,label,source] of stages) {
-        const missing = source === 'meta' ? 'מטא לא מסרה נתון' : 'לא נרשם אירוע משויך';
-        list.append(element('li',label+' · '+(entry[key] == null ? missing : count(entry[key]))));
+        if (entry[key] == null) {
+          missingRows.push(label + (source === 'meta' ? ' · מטא לא מסרה נתון' : ' · אין ספירה משויכת'));
+          continue;
+        }
+        const row = element('div');
+        row.append(element('dt',label),element('dd',count(entry[key])));
+        list.append(row);
       }
       section.append(list);
+      if (missingRows.length) {
+        unknown.className = 'missing';
+        unknown.append(element('summary','מדדים שחסר להם נתון (' + missingRows.length + ')'));
+        const labels = element('ul');
+        for (const label of missingRows) labels.append(element('li',label));
+        unknown.append(labels);
+        section.append(unknown);
+      }
     }
     box.append(section);
   }
   const note=element('p','המונים החדשים סופרים פעולות גם לפני בחירת מדידה. בדקו את מספר ההצגות עם המונים החדשים לפני השוואה בין שלבים. לפני העדכון ניגונים ופעולות נוספות נספרו רק לאחר אישור. כל שלב נספר פעם אחת לכל טעינת דף, מלבד לחיצות וואטסאפ שנספרות בכל לחיצה. שורה חסרה אינה אפס.');
   note.className='source';box.append(note);
+}
+function renderInsights(flights, results, traffic) {
+  const box = byId('insights');
+  box.replaceChildren();
+  function fact(title, explanation) {
+    const item = element('article');
+    item.append(element('h3',title),element('p',explanation));
+    box.append(item);
+  }
+  const direct = results[1], spend = flights[1]?.spend_ils;
+  if (direct?.contacts != null && Number(direct.contacts) > 0 && spend != null) {
+    fact(money(Number(spend) / Number(direct.contacts)) + ' לפנייה בוואטסאפ ישיר',
+      'החישוב מבוסס על הוצאה של ' + money(spend) + ' ועל ' + count(direct.contacts) +
+      (Number(direct.contacts) === 1 ? ' אדם שפנה במסלול הזה.' : ' אנשים שפנו במסלול הזה.') + (Number(direct.contacts) === 1 ? ' עד כה פנה אדם אחד. העלות יכולה להשתנות משמעותית עם הפנייה הבאה.' : ' כל אדם נספר פעם אחת, גם אם שלח כמה הודעות.'));
+  } else if (direct?.contacts != null && Number(direct.contacts) === 0) {
+    fact('וואטסאפ ישיר: עדיין אין פנייה משויכת', spend == null ? 'ממתינים גם לדיווח ההוצאה ממטא.' : 'מטא דיווחה על הוצאה של ' + money(spend) + ' במסלול הזה. עלות לפנייה תהיה זמינה כשאדם יפנה.');
+  }
+  const site = results[0], siteSpend = flights[0]?.spend_ils;
+  if (site?.contacts != null && site?.paid != null && siteSpend != null) {
+    fact('מה קרה לכסף במסלול האתר?',
+      'מתוך הוצאה של '+money(siteSpend)+' שויכו למסלול '+count(site.contacts)+' פונים בוואטסאפ ו־'+count(site.paid)+' הזמנות ששולמו.'+
+      (Number(site.contacts) === 0 && Number(site.paid) === 0 ? ' כדי לבדוק היכן נעצרו הפעולות, פתחו למטה את הפירוט לפי יום ומודעה.' : ' הפניות והתשלומים נספרים בנפרד.'));
+  }
+  // Use the latest row with matched Meta observations. Never combine partial ad rows.
+  const row = traffic.find(r => r.outbound != null && r.landing != null);
+  if (row) {
+    const label = new Date(row.day+'T12:00:00Z').toLocaleDateString('he-IL',{...il,day:'numeric',month:'long'});
+    fact('מהמודעה לאתר: '+count(row.outbound)+' לחיצות ו־'+count(row.landing)+' טעינות',
+      'לפי מטא, '+label+', מודעה שמסתיימת ב־'+row.ad.slice(-6)+(row.meta_at?' · עדכון '+when(row.meta_at):'')+
+      '. אלה פעולות. אדם אחד יכול להיספר יותר מפעם אחת.');
+  }
+  const latest = traffic.find(r=>r.funnel_visible != null);
+  if (latest) {
+    const signals = [['sample_click','לחיצות על דוגמה'],['sample_play','התחלות ניגון'],['sample_slow','המתנות של יותר מ־5 שניות'],['sample_error','שגיאות נגן']];
+    const seen = signals.filter(([key])=>latest[key]!=null).map(([key,label])=>label+' · '+count(latest[key]));
+    const day = new Date(latest.day+'T12:00:00Z').toLocaleDateString('he-IL',{...il,day:'numeric',month:'long'});
+    fact('כיסוי המדידה בתוך הדף',day+', מודעה שמסתיימת ב־'+latest.ad.slice(-6)+': '+count(latest.funnel_visible)+' הצגות דף עם המדידה החדשה. '+
+      (seen.length ? seen.join('. ')+'.' : 'עדיין אין נתוני הפעלת דוגמה משויכים לשורה הזאת.')+
+      ' המדידה הורחבה ב־4.12; חלק מנתוני הניגון באותו יום נאספו לפני העדכון.');
+  }
+  if (!box.children.length) fact('ממתינים לדיווח ראשון','כשהנתונים יגיעו יופיעו כאן ההוצאה, הפניות והפעילות בדף.');
 }
 function render(data) {
   if (!data.flights.length) {
@@ -102,23 +158,20 @@ function render(data) {
   const end=Math.max(...data.flights.map(f=>Date.parse(f.ends_at)));
   const observed=flights.filter(Boolean);
   const sum = (rows,key) => rows.every(r=>r && r[key]!=null) ? rows.reduce((a,r)=>a+Number(r[key]),0) : null;
-  const spend=sum(observed,'spend_ils'), budget=sum(observed,'budget_ils');
+  const spend=sum(flights,'spend_ils'), budget=sum(flights,'budget_ils');
   const people=sum(results,'contacts'), paid=sum(results,'paid');
-  byId('flightDates').textContent='תקופת הפרסום · '+when(begin)+' עד '+when(end)+' · שעון ישראל';
+  byId('flightDates').textContent=(Date.now() < end ? 'דוח ביניים · ' : 'תקופת הפרסום · ')+when(begin)+' עד '+when(end)+' · שעון ישראל';
   byId('spend').textContent=spend==null?'—':money(spend);
-  byId('budget').textContent=spend==null?'ממתינים לדיווח הוצאה מלא':('מתוך '+money(budget)+' שהוקצו');
+  byId('budget').textContent=spend==null?'ממתינים לדיווח הוצאה מלא':budget==null?'הוצאה מצטברת לפי מטא':('מתוך '+money(budget)+' שהוקצו');
   byId('people').textContent=count(people);byId('orders').textContent=count(paid);
-  byId('takeaway').textContent=paid>0?'נרשם תשלום. בטבלה אפשר לראות מאיזה מסלול הגיעה ההזמנה.':
-    people>0?'כבר פנו בוואטסאפ. עדיין אין הזמנה ששולמה דרך המודעות.':
-    results.some(r=>Number(r?.site_openings)>0)?'נועה כבר הציעה רעיון לעסק בצ׳אט באתר. עדיין אין פנייה בוואטסאפ.':
-    spend===0?'מטא מדווחת על הוצאה של 0 ₪. מוקדם להשוות בין שני המסלולים.':
-    'עדיין לא נרשמה פנייה בוואטסאפ שמשויכת למודעות.';
+  renderInsights(flights,results,data.traffic);
   const table=byId('comparison');table.replaceChildren();
   addRow(table,'מצב המודעה',flights.map(state),true);
   addRow(table,'הוצאה',flights.map(f=>f?.spend_ils==null?'טרם דווח':money(f.spend_ils)));
   addRow(table,'פעמים שהמודעה הוצגה',flights.map(f=>count(f?.impressions)));
   addRow(table,'אנשים שפנו בוואטסאפ',results.map(r=>count(r?.contacts)));
   addRow(table,'הזמנות ששולמו',results.map(r=>count(r?.paid)));
+  addRow(table,'עלות ממוצעת לאדם שפנה',flights.map((f,i)=>f?.spend_ils == null || results[i]?.contacts == null ? 'חסר נתון' : Number(results[i].contacts) > 0 ? money(Number(f.spend_ils)/Number(results[i].contacts)) : 'אין פניות לחישוב'));
   const times=observed.map(f=>f.metrics_at?when(f.metrics_at):'טרם דווח');
   const common=times.every(t=>t===times[0]);
   const updated=common ? 'נתוני מטא · '+times[0] : observed.map((f,i)=>(f.channel==='wa_ad'?'וואטסאפ':'אתר')+' · '+times[i]).join('  /  ');

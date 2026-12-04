@@ -4,11 +4,11 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#faf8f4"><title>הקמפיינים של נועה · FRONT</title>
-<link rel="stylesheet" href="/assets/noa/dashboard.css"><script src="/assets/noa/dashboard.js?v=4" defer></script>
+<link rel="stylesheet" href="/assets/noa/dashboard.css?v=5"><script src="/assets/noa/dashboard.js?v=5" defer></script>
 </head>
 <body>
 <header class="top"><div class="wrap topline"><span class="brand" lang="en">FRONT<span>.</span></span><nav aria-label="פעולות בלוח"><button id="refresh" type="button">רענון נתונים</button><a href="/admin">ניהול FRONT</a></nav></div></header>
-<main class="wrap">
+<a class="skip" href="#main">דילוג לנתונים</a><main id="main" class="wrap">
   <header class="intro"><div><h1>הקמפיינים של נועה</h1><p id="flightDates"></p></div><img src="/assets/noa/editorial/noa-cover-mobile.webp" alt="" width="64" height="64"></header>
   <p id="notice" role="status" aria-live="polite">טוען את נתוני הקמפיינים…</p>
   <div id="report" hidden>
@@ -17,23 +17,27 @@
       <div class="metric"><span>כמה פנו בוואטסאפ?</span><strong id="people">—</strong><small>אנשים ששלחו הודעה</small></div>
       <div class="metric"><span>כמה הזמנות שולמו?</span><strong id="orders">—</strong><small>תשלומים שאומתו</small></div>
     </section>
-    <p id="takeaway" aria-live="polite"></p>
+    <section class="insight-panel" aria-labelledby="insightTitle">
+      <h2 id="insightTitle">מה אפשר ללמוד כרגע?</h2>
+      <div id="insights"></div>
+    </section>
     <section class="compare" aria-labelledby="compareTitle">
-      <h2 id="compareTitle">מאיפה הגיעו התוצאות?</h2>
+      <h2 id="compareTitle">האתר מול וואטסאפ ישיר</h2>
       <table><thead><tr><th scope="col"><span class="sr">מדד</span></th><th scope="col">דרך האתר</th><th scope="col">ישר לוואטסאפ</th></tr></thead><tbody id="comparison"></tbody></table>
       <p class="source" id="asOf"></p>
     </section>
     <section class="inspect" aria-label="מידע נוסף">
-      <details><summary>מה קרה בין הלחיצה לפנייה?</summary>
+      <details><summary>מה עשו באתר? פירוט לפי יום ומודעה</summary>
         <p>מודעת האתר מעבירה לדף הדוגמאות. מודעת הוואטסאפ פותחת שיחה ישירות.</p>
-        <h3>בדרך מהמודעה לאתר</h3><div id="traffic"></div>
-        <h3>מה קרה אחרי הפנייה?</h3>
+        <div id="traffic"></div>
+      </details>
+      <details><summary>מה קרה אחרי הפנייה?</summary>
         <table><thead><tr><th scope="col"><span class="sr">שלב</span></th><th scope="col">דרך האתר</th><th scope="col">ישר לוואטסאפ</th></tr></thead><tbody id="steps"></tbody></table>
         <p class="source">״קיבלו פתיח״ פירושו שנועה הציעה רעיון מותאם לעסק. בודקים בנפרד שיחה באתר ושיחה בוואטסאפ, כי אותו אדם יכול להשתמש בשתיהן.</p>
       </details>
       <details><summary>איך נספרות התוצאות?</summary><p>ההוצאה והחשיפות מגיעות מדוחות מטא. אדם ששלח כמה הודעות בוואטסאפ נספר פעם אחת, במסלול המודעה שממנו פנה לראשונה בתקופה המוצגת. בדיקות מסומנות אינן נכללות. הזמנה נספרת אחרי אישור תשלום ושיוך למודעה של נועה. החזר מלא מוציא אותה מהספירה.</p></details>
     </section>
-    <footer><a id="viewAd" href="https://www.facebook.com/61590441615063/posts/122161342953348053/" target="_blank" rel="noopener noreferrer" hidden>למודעת האתר בפייסבוק ↗</a><a href="/admin?view=detail#noa">לפירוט הטכני המלא</a></footer>
+    <footer><a href="https://clarity.microsoft.com/projects/view/znr64nlhwh/gettingstarted" target="_blank" rel="noopener noreferrer">לצפייה בביקורים ב־Clarity ↗</a><a id="viewAd" href="https://www.facebook.com/61590441615063/posts/122161342953348053/" target="_blank" rel="noopener noreferrer" hidden>למודעת האתר בפייסבוק ↗</a><a href="/admin?view=detail#noa">לפירוט הטכני המלא</a></footer>
   </div>
 </main>
 </body></html>
