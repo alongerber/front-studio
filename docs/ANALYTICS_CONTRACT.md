@@ -25,6 +25,8 @@
 - תור המדידה מנסה שוב בכשל זמני עם אותם מזהי אירועים; ביטול הסכמה מוחק את התור ומונע ניסיון חוזר.
 - בדיקות עם utm_source=qa ומזהי בדיקות שאומתו מוחרגות מתצוגות הדיווח, בלי למחוק רשומות מקור. הודעת משתמש אינה בהכרח ליד מסחרי.
 - אבחון תפעולי מצטבר נפרד: `/api/diagnostics` מקבל רק שם שלב מרשימה סגורה, סוג דפדפן גס ודגל בדיקה. אין מזהי ביקור, עוגיות, כתובת מלאה, תוכן, IP או User-Agent בטבלת האבחון. נשלח ללא credentials וללא referrer. נשמרים מונים לשעה בלבד, בנפרד ממטא ו־Clarity, ללא דרישת הסכמה למעקב הפרסומי.
+- Noa landing and order pages also report fixed aggregate funnel stages before an analytics choice, including offer and CTA visibility, playback request/start/three played seconds/end/error, chat and order stages. The daily ad key identifies the creative only. Each stage is deduplicated in page memory except WhatsApp activations. `funnel_visible` marks the new landing instrumentation; older behavioral counters had opt-in coverage. `measured_visit` still requires a grant. Event counts are not linked visitor histories.
+
 - המונים החדשים הם אותות טעינה/תקינות, לא אנשים ייחודיים ולא מעקב מסלול אישי. אין retry למונים כדי לא להכפיל בשל תשובה שאבדה. חוסם רשת, JS כבוי, בוטים או סגירת דף עשויים להשפיע עליהם. אי אפשר לשחזר בעזרתם תנועה שקדמה לפריסה.
 
 ## 1. עקרונות

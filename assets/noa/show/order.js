@@ -63,6 +63,7 @@ async function load() {
     status.textContent = detailsHint;
     form.hidden = false;
   } catch(e) {
+    F.diagnostic?.('order_error');
     form.hidden = true;
     status.textContent = (supplied || waLink) ? 'הקישור להזמנה לא זמין. אפשר לפתוח שוב את הקישור מהאישור במייל או לכתוב לי.' : 'כרגע אי אפשר לפתוח את ההזמנה. אפשר לרענן או לכתוב לי.';
   }
@@ -70,6 +71,7 @@ async function load() {
 form.addEventListener('submit', async event => {
   event.preventDefault();
   if (processing || test) return;
+  F.diagnostic?.('order_submit');
   processing = true;
   const button = form.querySelector('button');
   button.disabled = true;
@@ -79,6 +81,7 @@ form.addEventListener('submit', async event => {
     await F.api('/api/noa/prepare',{...own,...fields,accepted:form.elements.accepted.checked});
     resumeLocation(own);
     // This payment must stay bound to the order whose details the customer just approved.
+    F.diagnostic?.('order_ready');
     form.hidden = true; el('pay').hidden = false;
     el('purchase-direction').textContent = fields.business + ' · ' + fields.direction;
     status.textContent = 'הפרטים נשמרו. האישור הסופי לתשלום ניתן בחלון PayPal.';
@@ -86,6 +89,7 @@ form.addEventListener('submit', async event => {
       onComplete:() => location.reload()});
     el('paytitle').scrollIntoView({block:'nearest'});
   } catch(e) {
+    F.diagnostic?.('order_error');
     status.textContent = e.status === 400 ? 'צריך שם, טלפון תקין, מייל וכיוון לסרטון. כדאי לבדוק את הפרטים.' : 'שמירת ההזמנה לא הושלמה. הפרטים נשארו כאן ואפשר לנסות שוב.';
   } finally { processing = false; button.disabled = false; }
 });

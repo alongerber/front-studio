@@ -52,35 +52,42 @@ function renderTraffic(rows) {
         ['outbound','לחיצות שיצאו מפייסבוק או מאינסטגרם','meta'],
         ['landing','טעינות דף שמטא ספרה','meta'],
         ['visible','פעמים שהדף הופיע על המסך לפי האתר','site'],
-        ['measured_visit','הצגות עם אישור מדידה','consent'],
-        ['sample_seen','הדוגמה הופיעה במסך','consent'],
-        ['sample_play','התחילו לנגן דוגמה','consent'],
-        ['sample_complete','הגיעו לסוף דוגמה','consent'],
-        ['main_play','ניגנו את הסרטון המלא','consent'],
-        ['chat_focus','נכנסו לשדה הכתיבה בצ׳אט','consent'],
-        ['opening_click','ביקשו פתיח בוואטסאפ (לחיצה)','consent'],
+        ['funnel_visible','הצגות עם המונים החדשים','site'],
+        ['offer_seen','ההצעה והמחיר הופיעו על המסך','site'],
+        ['measured_visit','הצגות עם אישור מדידה','site'],
+        ['sample_seen','הדוגמה הופיעה במסך','site'],
+        ['sample_click','לחצו לנגן דוגמה','site'],
+        ['sample_play','התחילו לנגן דוגמה','site'],
+        ['sample_3s','נוגנו לפחות 3 שניות של דוגמה','site'],
+        ['sample_slow','הדוגמה טרם ניגנה אחרי 5 שניות','site'],
+        ['sample_error','הנגן דיווח על תקלה בדוגמה','site'],
+        ['sample_complete','הגיעו לסוף דוגמה','site'],
+        ['main_click','לחצו לנגן את הסרטון המלא','site'],
+        ['main_play','ניגנו את הסרטון המלא','site'],
+        ['main_3s','נוגנו לפחות 3 שניות בסרטון המלא','site'],
+        ['main_complete','הגיעו לסוף הסרטון המלא','site'],
+        ['main_slow','הסרטון המלא טרם ניגן אחרי 5 שניות','site'],
+        ['main_error','הנגן דיווח על תקלה בסרטון המלא','site'],
+        ['wa_seen','כפתור וואטסאפ הופיע על המסך','site'],
+        ['chat_focus','נכנסו לשדה הכתיבה בצ׳אט','site'],
+        ['opening_click','ביקשו פתיח בוואטסאפ (לחיצה)','site'],
         ['agent_requested','שלחו הודעה בצ׳אט','site'],
-        ['order_view','פתחו את דף ההזמנה','consent'],
+        ['order_click','לחצו לעבור להזמנה','site'],
+        ['order_view','פתחו את דף ההזמנה','site'],
+        ['order_submit','ניסו לשלוח פרטי הזמנה','site'],
+        ['order_ready','פרטי ההזמנה נשמרו ושלב התשלום נפתח','site'],
+        ['order_error','אירעה שגיאה בפתיחה או בשמירת ההזמנה','site'],
         ['wa_clicks','לחיצות על כפתור הוואטסאפ באתר','site']
       ];
-      let coverageShown = false;
       for (const [key,label,source] of stages) {
-        if (source === 'consent' && entry[key] == null && entry.measured_visit == null) {
-          if (!coverageShown) {
-            list.append(element('li','מדידת הפעילות בתוך הדף · אין הצגה משויכת עם אישור מדידה ביום הזה. מספר הצופים בסרטונים, המשתמשים בשדה הצ׳אט והמבקרים בדף ההזמנה אינו ידוע.'));
-            coverageShown = true;
-          }
-          continue;
-        }
-        const missing = source === 'meta' ? 'מטא לא מסרה נתון' :
-          source === 'consent' ? 'לא נרשם בביקורים שנמדדו' : 'לא נרשם אירוע משויך';
+        const missing = source === 'meta' ? 'מטא לא מסרה נתון' : 'לא נרשם אירוע משויך';
         list.append(element('li',label+' · '+(entry[key] == null ? missing : count(entry[key]))));
       }
       section.append(list);
     }
     box.append(section);
   }
-  const note=element('p','הצגת הדוגמה, ניגונים, כניסה לשדה הצ׳אט, בקשת פתיח ופתיחת דף ההזמנה נמדדים מהגרסה החדשה ורק לאחר אישור מדידה. ספירות אלה הן לכל טעינת דף, לא אנשים ייחודיים. הודעה שנשלחה בצ׳אט ולחיצה על וואטסאפ נספרות בנפרד. רענונים ותצוגות מקדימות יכולים ליצור פער.');
+  const note=element('p','המונים החדשים סופרים פעולות גם לפני בחירת מדידה. בדקו את מספר ההצגות עם המונים החדשים לפני השוואה בין שלבים. לפני העדכון ניגונים ופעולות נוספות נספרו רק לאחר אישור. כל שלב נספר פעם אחת לכל טעינת דף, מלבד לחיצות וואטסאפ שנספרות בכל לחיצה. שורה חסרה אינה אפס.');
   note.className='source';box.append(note);
 }
 function render(data) {

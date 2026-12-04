@@ -114,7 +114,7 @@
     banner = document.createElement('div'); banner.className = slot ? 'cb cb--inline' : 'cb'; banner.setAttribute('role', slot ? 'region' : 'dialog'); banner.setAttribute('aria-label', 'הגדרות פרטיות');
     banner.setAttribute('data-clarity-mask', 'true');
     banner.innerHTML =
-      '<p class="cb__t">מדידת שימוש ופרסום מופעלת רק באישורכם. אפשר להמשיך גם בלי לאשר.</p>' +
+      '<p class="cb__t">' + (noaOffer ? 'האתר סופר פעולות במצטבר. שחזור ביקורים וכלי פרסום מופעלים לפי בחירתכם.' : 'מדידת שימוש ופרסום מופעלת רק באישורכם. אפשר להמשיך גם בלי לאשר.') + '</p>' +
       '<div class="cb__o"' + (withChoices ? '' : ' hidden') + '>' +
       '<label><input type="checkbox" id="cbA"' + (A() ? ' checked' : '') + '> מדידת שימוש באתר (כדי לשפר אותו)</label>' +
       '<label><input type="checkbox" id="cbD"' + (AD() ? ' checked' : '') + '> מדידת פרסום (Meta)</label></div>' +

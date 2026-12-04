@@ -5,7 +5,8 @@
   'use strict';
   var F = window.FRONT = window.FRONT || {}, sent = {}, ready = false;
   var allowed = ['page_shell', 'app_ready', 'page_visible', 'whatsapp_click', 'agent_requested', 'agent_ui_ready', 'agent_load_failed', 'agent_config_failed', 'agent_render_timeout'];
-  var behavioral = ['sample_seen', 'sample_play', 'sample_complete', 'main_play', 'chat_focus', 'opening_click', 'order_view', 'measured_visit'];
+  var behavioral = ['sample_seen', 'sample_play', 'sample_complete', 'main_play', 'chat_focus', 'opening_click', 'order_view', 'measured_visit',
+    'funnel_visible', 'offer_seen', 'sample_click', 'sample_3s', 'sample_slow', 'main_slow', 'sample_error', 'main_click', 'main_3s', 'main_complete', 'main_error', 'order_click', 'order_submit', 'order_ready', 'order_error', 'wa_seen'];
   allowed = allowed.concat(behavioral);
   var params = new URLSearchParams(location.search);
   var noa = document.body && document.body.dataset.offer === 'noa';
@@ -24,18 +25,22 @@
   var ua = navigator.userAgent || '';
   var context = /instagram/i.test(ua) ? 'instagram' : /fban|fbav/i.test(ua) ? 'facebook' : /mobi|iphone|android/i.test(ua) ? 'mobile' : 'desktop';
   F.diagnostic = function (event) {
-    if (behavioral.includes(event) && F.consent?.().analytics !== 'granted') return;
+    if (behavioral.includes(event) && !noa && !orderPage) return;
+    if (event === 'measured_visit' && F.consent?.().analytics !== 'granted') return;
     if (allowed.indexOf(event) < 0 || (event !== 'whatsapp_click' && sent[event])) return;
     if (event !== 'whatsapp_click') sent[event] = true;
     try {
       fetch('/api/diagnostics', { method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', keepalive: true,
-        headers: { 'content-type': 'application/json' }, body: JSON.stringify({ event: event, ...(behavioral.includes(event) ? { analytics: true } : {}), context: context, qa: qa, campaign: campaign, ...((noa || orderPage) && siteChannel === 'site_ad' && /^\d{5,22}$/.test(params.get('ad_id') || '') ? { ad:params.get('ad_id') } : {}) }) }).catch(function () {});
+        headers: { 'content-type': 'application/json' }, body: JSON.stringify({ event: event, ...(event === 'measured_visit' ? { analytics: true } : {}), context: context, qa: qa, campaign: campaign, ...((noa || orderPage) && siteChannel === 'site_ad' && /^\d{5,22}$/.test(params.get('ad_id') || '') ? { ad:params.get('ad_id') } : {}) }) }).catch(function () {});
     } catch (e) {}
     if (event === 'app_ready') { ready = true; visible(); }
   };
   function visible() {
     if (ready && document.visibilityState === 'visible') requestAnimationFrame(function () {
-      if (document.visibilityState === 'visible') F.diagnostic('page_visible');
+      if (document.visibilityState === 'visible') {
+        F.diagnostic('page_visible');
+        if (noa) F.diagnostic('funnel_visible');
+      }
     });
   }
   document.addEventListener('visibilitychange', visible);

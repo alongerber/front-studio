@@ -73,6 +73,10 @@ id('continue-wa').addEventListener('click', event => {
     '\nענית לי: ' + last.reply.slice(0,400) + '\nאפשר להמשיך מכאן?');
   location.assign(url.href);
 });
+document.addEventListener('click', event => {
+  const link = event.target.closest('a');
+  if (link && link.origin === location.origin && link.pathname === '/noa-order') window.FRONT?.diagnostic?.('order_click');
+}, true);
 function fillBrief() {
   if (!editedBrief) leadMessage.value = (state.turns.at(-1)?.reply || '').slice(0, leadMessage.maxLength);
 }
@@ -181,20 +185,42 @@ tabs.forEach((tab, index) => {
 
 const cinema = id('cinema');
 const videos = [...cinema.querySelectorAll('video')];
-let opener;
+let opener, startTimer;
 const demo = id('hero-demo');
 if ('IntersectionObserver' in window) {
+  const targets = new Map([[demo, 'sample_seen'], [document.querySelector('.mast-kicker'), 'offer_seen']]);
+  for (const link of document.querySelectorAll('a[data-wa]')) targets.set(link, 'wa_seen');
   const observer = new IntersectionObserver(entries => {
-    if (entries.some(e => e.isIntersecting && e.intersectionRatio >= .5)) {
-      window.FRONT?.diagnostic?.('sample_seen');
+    for (const entry of entries) {
+      if (document.visibilityState !== 'visible' || entry.intersectionRatio < .5) continue;
+      window.FRONT?.diagnostic?.(targets.get(entry.target));
+      observer.unobserve(entry.target);
     }
   }, {threshold:.5});
-  observer.observe(demo);
-  document.addEventListener('front:consent', () => { observer.unobserve(demo); observer.observe(demo); });
+  function observeVisibleTargets() {
+    if (document.visibilityState !== 'visible') return;
+    for (const node of targets.keys()) {
+      observer.unobserve(node);
+      observer.observe(node);
+    }
+  }
+  observeVisibleTargets();
+  document.addEventListener('visibilitychange', observeVisibleTargets);
 }
 msg.addEventListener('focus', () => window.FRONT?.diagnostic?.('chat_focus'));
 id('other-demo').addEventListener('click', () => cinema.close());
 for (const video of videos) {
+  const kind = video.id === 'film' ? 'main' : 'sample';
+  video.addEventListener('timeupdate', () => {
+    if (video.dataset.threeSeconds) return;
+    let seconds = 0;
+    for (let i = 0; i < video.played.length; i++) seconds += video.played.end(i) - video.played.start(i);
+    if (seconds >= 3) {
+      video.dataset.threeSeconds = '1';
+      window.FRONT?.diagnostic?.(kind + '_3s');
+    }
+  });
+  video.addEventListener('error', () => window.FRONT?.diagnostic?.(kind + '_error'));
   video.addEventListener('playing', () => {
     if (video.dataset.started) return;
     video.dataset.started = '1';
@@ -202,12 +228,14 @@ for (const video of videos) {
     window.FRONT?.track?.('video_start', {video: video.dataset.video});
   });
   video.addEventListener('ended', () => {
-    if (video.id !== 'film') window.FRONT?.diagnostic?.('sample_complete');
+    window.FRONT?.diagnostic?.(kind + '_complete');
     window.FRONT?.track?.('video_complete', {video: video.dataset.video});
   });
 }
 for (const trigger of document.querySelectorAll('[data-player]')) {
   trigger.addEventListener('click', event => {
+    const kind = trigger.dataset.player === 'film' ? 'main' : 'sample';
+    window.FRONT?.diagnostic?.(kind + '_click');
     if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || !cinema.showModal) return;
     event.preventDefault();
     const player = id(trigger.dataset.player);
@@ -219,12 +247,19 @@ for (const trigger of document.querySelectorAll('[data-player]')) {
     delete player.dataset.started;
     player.currentTime = 0;
     cinema.showModal();
-    player.play().catch(() => {});
+    clearTimeout(startTimer);
+    startTimer = setTimeout(() => {
+      if (cinema.open && !player.dataset.started && document.visibilityState === 'visible') window.FRONT?.diagnostic?.(kind + '_slow');
+    }, 5000);
+    player.play().catch(error => {
+      if (error.name !== 'AbortError') window.FRONT?.diagnostic?.(kind + '_error');
+    });
   });
 }
 id('closefilm').addEventListener('click', () => cinema.close());
 cinema.addEventListener('click', event => { if (event.target === cinema) cinema.close(); });
 cinema.addEventListener('close', () => {
+  clearTimeout(startTimer);
   for (const video of videos) video.pause();
   opener?.focus({preventScroll: true});
 });

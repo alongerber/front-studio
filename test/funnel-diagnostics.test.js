@@ -137,3 +137,14 @@ test('Noa daily comparison joins the Meta day and ad and keeps test visits and m
   assert.equal(live.outbound,3);assert.equal(live.landing,null);assert.equal(Number(live.requests),1);
   assert.equal(Number(live.visible),1);assert.equal(probe.outbound,null);
 });
+
+test('Noa anonymous playback stages work without granting analytics and keep QA separate', async () => {
+  const base = {campaign:'noa_site_ad', ad:'120253469089810391', context:'mobile', qa:true};
+  for (const event of ['funnel_visible','sample_click','sample_play','sample_3s','sample_complete','sample_slow','sample_error','order_view','order_ready']) {
+    assert.equal((await call(diagnostic,'POST','/api/diagnostics',{headers,body:{...base,event}})).status,200);
+  }
+  assert.equal((await call(diagnostic,'POST','/api/diagnostics',{headers,body:{...base,event:'measured_visit'}})).data.stored,0);
+  assert.equal((await q('SELECT * FROM sessions')).length,0);
+  assert.equal((await q('SELECT * FROM noa_ad_counts WHERE NOT qa')).length,0);
+  assert.equal((await q('SELECT * FROM noa_ad_counts WHERE qa')).length,9);
+});
