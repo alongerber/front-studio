@@ -135,7 +135,7 @@ function renderInsights(flights, results, traffic) {
       'לפי מטא, '+label+', מודעה שמסתיימת ב־'+row.ad.slice(-6)+(row.meta_at?' · עדכון '+when(row.meta_at):'')+
       '. אלה פעולות. אדם אחד יכול להיספר יותר מפעם אחת.');
   }
-  const latest = traffic.find(r=>r.funnel_visible != null);
+  const latest = traffic.filter(r=>r.funnel_visible != null).sort((a,b)=>b.day.localeCompare(a.day) || Number(b.funnel_visible)-Number(a.funnel_visible))[0];
   if (latest) {
     const signals = [['sample_click','לחיצות על דוגמה'],['sample_play','התחלות ניגון'],['sample_slow','המתנות של יותר מ־5 שניות'],['sample_error','שגיאות נגן']];
     const seen = signals.filter(([key])=>latest[key]!=null).map(([key,label])=>label+' · '+count(latest[key]));
@@ -146,6 +146,107 @@ function renderInsights(flights, results, traffic) {
   }
   if (!box.children.length) fact('ממתינים לדיווח ראשון','כשהנתונים יגיעו יופיעו כאן ההוצאה, הפניות והפעילות בדף.');
 }
+let trafficRows = [];
+function showView(name) {
+  document.querySelectorAll('[data-view]').forEach(button => {
+    const selected = button.dataset.view === name;
+    button.setAttribute('aria-pressed',String(selected));
+    byId(button.dataset.view).hidden = !selected;
+  });
+}
+document.querySelectorAll('[data-view]').forEach(button =>
+  button.addEventListener('click',() => showView(button.dataset.view)));
+
+function fillSelect(select, options) {
+  const previous = select.value;
+  select.replaceChildren();
+  for (const [value,label] of options) select.add(new Option(label,value));
+  if (options.some(([value]) => value === previous)) select.value = previous;
+  select.disabled = options.length < 2;
+}
+function setTrafficDays(rows) {
+  trafficRows = rows;
+  const days = [...new Set(rows.map(row => row.day))].sort().reverse();
+  fillSelect(byId('trafficDay'),days.map(day => [day,new Date(day+'T12:00:00Z')
+    .toLocaleDateString('he-IL',{...il,day:'numeric',month:'long'})]));
+  setTrafficAds();
+}
+function setTrafficAds() {
+  const matching = trafficRows.filter(row => row.day === byId('trafficDay').value);
+  const labels = {'120253469089810391':'יממת הפרסום הראשונה','120253469091030391':'יממת הפרסום השנייה'};
+  fillSelect(byId('trafficAd'),matching.map(row => [row.ad,labels[row.ad] || 'מודעה '+row.ad.slice(-6)]));
+  renderJourney();
+}
+function renderJourney() {
+  const row = trafficRows.find(item => item.day === byId('trafficDay').value && item.ad === byId('trafficAd').value);
+  const box = byId('journeyFacts');
+  box.replaceChildren();
+  renderTraffic(row ? [row] : []);
+  if (!row) { box.append(element('p','אין עדיין שורת דיווח למודעת אתר.')); return; }
+  for (const [title,stages] of [
+    ['הגעה לדף',[['לחצו לצאת מהמודעה','outbound'],['טעינות לפי מטא','landing'],['הדף הופיע על המסך','visible']]],
+    ['ההצעה והדוגמה',[['ההצעה הופיעה על המסך','offer_seen'],['הדוגמה הופיעה','sample_seen'],['לחצו לנגן','sample_click'],['הניגון התחיל','sample_play'],['נוגנו 3 שניות','sample_3s'],['הגיעו לסוף','sample_complete']]],
+    ['יצירת קשר והזמנה',[['כפתור וואטסאפ הופיע','wa_seen'],['לחצו על וואטסאפ','wa_clicks'],['לחצו להזמנה','order_click'],['דף ההזמנה נפתח','order_view']]]
+  ]) {
+    const group = element('section'); group.className='stage-group';
+    group.append(element('h3',title));
+    const list=element('dl');
+    for (const [label,key] of stages) {
+      const line=element('div'), value=element('dd',row[key]==null?'אין דיווח':count(row[key]));
+      if(row[key]==null) value.className='unknown';
+      line.append(element('dt',label),value);list.append(line);
+    }
+    group.append(list);box.append(group);
+  }
+  const note=element('p','כל שורה סופרת פעולות. אדם אחד יכול להיספר כמה פעמים. המדידה הורחבה ב־4.12 בצהריים. הצגות עם המדידה החדשה בשורה הזו: '+count(row.funnel_visible)+'.');
+  note.className='source';box.append(note);
+}
+byId('trafficDay').addEventListener('change',setTrafficAds);
+byId('trafficAd').addEventListener('change',renderJourney);
+
+function renderClarity(data) {
+  const cards=byId('clarityMetrics');
+  cards.replaceChildren();
+  byId('clarityStatus').textContent = data?.state === 'pending' ?
+    'Clarity עדיין מכינה את הדוח הראשון לעמוד של נועה.' :
+    data?.state === 'ready' ? 'הנתונים האחרונים שדווחו לפרויקט נועה.' :
+    'אין כרגע דוח חדש מ־Clarity.';
+  byId('clarityTime').textContent = [
+    data?.checked_at && 'בדיקה אחרונה '+when(data.checked_at),
+    data?.measured_at && 'הנתונים נבדקו ב־'+when(data.measured_at),
+    data?.period_start && data?.period_end && 'תקופת המדידה '+when(data.period_start)+' עד '+when(data.period_end)
+  ].filter(Boolean).join(' · ');
+  for (const [key,title,description,unit] of [
+    ['sessions','ביקורים','כמה ביקורים Clarity רשמה בתקופה. אותו אדם יכול לבקר שוב.',''],
+    ['scroll_percent','עומק הגלילה הממוצע','עד איזה אחוז מאורך העמוד הגיעו בממוצע.','%'],
+    ['dead_click_percent','לחיצות ללא תגובה','אחוז הביקורים שבהם לחיצה לא יצרה שינוי ש־Clarity זיהתה.','%'],
+    ['quick_back_percent','חזרה מהירה','אחוז הביקורים שבהם עברו לעמוד אחר וחזרו במהירות.','%']
+  ]) {
+    const card=element('article');
+    const value=data?.[key];
+    card.append(element('h3',title),element('strong',value==null?'ממתין לנתון':count(value)+unit),element('p',description));
+    if(value==null) card.className='pending';
+    cards.append(card);
+  }
+}
+
+let compareFlights = [], compareResults = [];
+function renderRouteChart() {
+  const metric = byId('metricChoice').value;
+  const media = metric === 'spend_ils' || metric === 'impressions';
+  const values = (media ? compareFlights : compareResults).map(row => row?.[metric]);
+  const max = Math.max(0,...values.filter(v => v != null).map(Number));
+  const chart = byId('routeChart');chart.replaceChildren();
+  values.forEach((value,i) => {
+    const item=element('div'), heading=element('div'), track=element('div'), bar=element('span');
+    item.className='chart-row';heading.className='chart-label';track.className='chart-track';
+    heading.append(element('span',i===0?'דרך האתר':'ישירות לוואטסאפ'),
+      element('strong',value==null?'טרם דווח':metric==='spend_ils'?money(value):count(value)));
+    bar.style.width=(max && value!=null ? 100*Number(value)/max : 0)+'%';
+    track.setAttribute('aria-hidden','true');track.append(bar);item.append(heading,track);chart.append(item);
+  });
+}
+byId('metricChoice').addEventListener('change',renderRouteChart);
 function render(data) {
   if (!data.flights.length) {
     byId('report').hidden=true;byId('flightDates').textContent='';
@@ -164,6 +265,7 @@ function render(data) {
   byId('spend').textContent=spend==null?'—':money(spend);
   byId('budget').textContent=spend==null?'ממתינים לדיווח הוצאה מלא':budget==null?'הוצאה מצטברת לפי מטא':('מתוך '+money(budget)+' שהוקצו');
   byId('people').textContent=count(people);byId('orders').textContent=count(paid);
+  compareFlights=flights;compareResults=results;renderRouteChart();
   renderInsights(flights,results,data.traffic);
   const table=byId('comparison');table.replaceChildren();
   addRow(table,'מצב המודעה',flights.map(state),true);
@@ -182,7 +284,8 @@ function render(data) {
   addRow(steps,'קיבלו פתיח לעסק בוואטסאפ',results.map(r=>count(r?.wa_openings)));
   addRow(steps,'קיבלו פתיח בצ׳אט באתר',[count(results[0]?.site_openings),'לא עובר באתר']);
   addRow(steps,'הזמנות שהגיעו לתשלום',results.map(r=>count(r?.checkout)));
-  renderTraffic(data.traffic);
+  setTrafficDays(data.traffic);
+  renderClarity(data.clarity);
   byId('viewAd').hidden=!data.flights.some(f=>f.campaign==='120253469086080391');
   byId('report').hidden=false;byId('notice').textContent='';
 }

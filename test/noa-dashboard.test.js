@@ -28,3 +28,20 @@ test('private Noa dashboard counts a sender once across paid routes and preserve
   assert.equal(r.data.traffic[0].outbound,null);
   assert.ok(!JSON.stringify(r.data).includes('visitor'));
 });
+
+test('Clarity preserves the last measured window after a pending check, including zero and missing fields', async () => {
+  await freshDb();
+  await call(GET,'GET','/api/admin/summary?view=noa',{headers:basic()});
+  await sql(`INSERT INTO noa_media_flights(environment,campaign,channel,starts_at,ends_at,budget_ils,delivery,checked_at)
+    VALUES ('test','2','wa_ad',now()-interval '1 day',now()+interval '1 day',150,'ACTIVE',now())`);
+  await sql(`INSERT INTO noa_clarity_reports(environment,project,checked_at,state,period_start,period_end,sessions,quick_back_percent)
+    VALUES ('test','znr64nlhwh',now()-interval '10 minutes','ready',now()-interval '12 hours',now()-interval '11 minutes',8,0)`);
+  await sql(`INSERT INTO noa_clarity_reports(environment,project,checked_at,state) VALUES ('test','znr64nlhwh',now(),'unavailable')`);
+  const r = await call(GET,'GET','/api/admin/summary?view=noa',{headers:basic()});
+  assert.equal(r.status,200);
+  assert.equal(r.data.clarity.state,'unavailable');
+  assert.equal(r.data.clarity.sessions,8);
+  assert.equal(Number(r.data.clarity.quick_back_percent),0);
+  assert.equal(r.data.clarity.scroll_percent,null);
+  assert.ok(Date.parse(r.data.clarity.measured_at)<Date.parse(r.data.clarity.checked_at));
+});

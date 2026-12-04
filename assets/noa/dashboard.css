@@ -45,3 +45,24 @@ a,button,summary{font:inherit}a{color:inherit;text-underline-offset:4px}button,s
  #insights{grid-template-columns:1fr;gap:15px}
  .source{font-size:14px}.topline{min-height:55px}
 }
+
+/* Reading modes and source-specific data */
+:root{--ink:#172d32;--sea:#126966;--line:#d6dedb;--paper:#fff;background:#f2f5f3;color:var(--ink)}
+.top{background:#142a2e;color:#f4f8f4;border:0}.top a{color:#e3ede9}.brand span{color:#ff936e}.top button{background:#203e42;color:#fff;border-color:#526d70}
+.intro img{border-radius:50%;box-shadow:0 0 0 5px #fff}.totals{background:#18383c;border-radius:18px;padding-block:24px}
+.metric+.metric{border-color:#456469}.metric>span,.metric small{color:#e0efeb}.metric strong{color:#fff}
+.views{display:flex;gap:5px;background:#e2e9e6;border:1px solid #cddad6;padding:5px;border-radius:15px;margin:24px 0 16px}
+.views button{flex:1;border:0;background:transparent;min-height:46px;font-weight:700;line-height:1.25;padding:8px;border-radius:10px;color:#374f52}
+.views button[aria-pressed=true]{background:white;color:#124e4c;box-shadow:0 2px 6px #112f361c}
+.surface{background:white;border:1px solid var(--line);border-radius:18px;padding:clamp(16px,3vw,30px)}
+.view-panel h2{margin:0 0 8px}.view-panel .lead{margin:0 0 20px;color:#41595c}
+.selectors{display:flex;flex-wrap:wrap;gap:12px}.selectors label{flex:1;min-width:130px;font-weight:700;font-size:.9rem}.selectors select{display:block;width:100%;margin-top:4px;border:1px solid #a0b6b2;background:#fff;color:#192f31;border-radius:8px;padding:9px;min-height:44px;font:inherit}.selectors select:disabled{opacity:.85}
+.stage-group{border-top:1px solid var(--line);margin-top:20px}.stage-group h3{margin:14px 0 6px;color:var(--sea);font-size:17px}.stage-group dl{margin:0}.stage-group dl>div,.signals>div{display:flex;align-items:baseline;justify-content:space-between;padding:9px 0;gap:10px;border-bottom:1px solid #edf1ef}.stage-group dd,.signals dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums}.stage-group dd.unknown{font-size:.88em;font-weight:400;color:#596c6e}
+#journey>details{margin-top:18px}.surface summary{font-weight:700;min-height:44px;padding-block:10px}.clarity-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.clarity-grid article{background:#f2f7f6;padding:18px;border-radius:12px}.clarity-grid h3{font-size:16px;margin:0}.clarity-grid strong{display:block;font-size:32px;margin:7px 0;color:var(--sea)}.clarity-grid .pending strong{font-size:17px;color:#536a68}.clarity-grid p{margin:0;font-size:15px}
+#clarityStatus{background:#eef3f7;border-inline-start:3px solid #527f98;padding:12px}.deep{display:inline-flex;min-height:44px;align-items:center;margin-block-start:8px;color:var(--sea);font-weight:700}
+#insights article{border-color:#448982}.compare thead{background:#edf4f1}thead th{color:#275b56}select:focus-visible{outline:3px solid #268480;outline-offset:2px}
+@media(max-width:600px){.views{margin-block:16px;gap:2px}.views button{font-size:14px;padding-inline:4px}.clarity-grid{gap:8px}.clarity-grid article{padding:12px}.clarity-grid p{font-size:14px}.metric small{line-height:1.45}.totals{padding-block:17px}.surface{padding:15px}}
+@media(max-width:360px){.clarity-grid{grid-template-columns:1fr}.selectors{display:grid}.views button{font-size:13px}}
+.chart-controls{display:flex;align-items:center;gap:12px}.chart-controls label{color:#455e60;font-size:15px}.chart-controls select{font:inherit;min-height:44px;background:#f6f9f7;border:1px solid #bdcfca;border-radius:8px;color:var(--ink);padding:4px 10px}
+#routeChart{display:grid;gap:14px;margin:18px 0}.chart-label{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.chart-label strong{font-size:20px;font-variant-numeric:tabular-nums}.chart-track{margin-top:4px;height:10px;background:#edf1ef;border-radius:10px;overflow:hidden}.chart-track span{display:block;height:100%;background:#228179;border-radius:inherit}.chart-row+ .chart-row .chart-track span{background:#b56043}.comparison-detail summary{cursor:pointer;font-size:15px;padding-block:12px;min-height:44px;font-weight:700}
