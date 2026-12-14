@@ -8,7 +8,7 @@ if(tracking==='live'||tracking==='preview'){
  const context=browserContext(navigator.userAgent);
  const qa=tracking==='preview'||p.get('test')==='1'||p.get('utm_source')==='qa';
  const b=createBehavior(),all=[...document.querySelectorAll('[data-noa-section]')],controls=[...document.querySelectorAll('[data-noa-action]')],examples=[...document.querySelectorAll('[data-noa-example]')],v=document.querySelector('video.js-loop');
- let prevTime=null,watched=new Set(),lastTick=performance.now(),ticks=0,maxDepth=0,finished=false,ctaAt=null;
+ let prevTime=null,watched=new Set(),lastTick=performance.now(),ticks=0,maxDepth=0,finished=false,ctaAt=null,videoVisibleTicks=0,videoEverPlayed=false;
  const viewport=()=>({top:window.visualViewport?.offsetTop||0,left:window.visualViewport?.offsetLeft||0,width:window.visualViewport?.width||window.innerWidth,height:window.visualViewport?.height||window.innerHeight||document.documentElement.clientHeight});
  const vh=()=>viewport().height;
  const visiblePx=el=>{const r=el.getBoundingClientRect(),vp=viewport();return Math.max(0,Math.min(r.bottom,vp.top+vp.height)-Math.max(r.top,vp.top));};
@@ -36,6 +36,13 @@ if(tracking==='live'||tracking==='preview'){
     if(current<from)for(let pos=0;pos<current;pos+=.5)watched.add(Math.floor(pos*2));
    }
   }
+  if(watching||v?.currentTime>0.1)videoEverPlayed=true;
+  if(vv&&seconds)videoVisibleTicks++;else if(!vv)videoVisibleTicks=0;
+  const playButton=document.querySelector('[data-noa-play]');
+  if(playButton&&vv&&videoVisibleTicks>=3&&v.paused){
+   playButton.hidden=false;
+   if(!videoEverPlayed&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)b.flag('video_autoplay_blocked');
+  }
   prevTime=playing?current:null;
   b.sample({section:main?.dataset.noaSection,seen:visible.map(e=>e.dataset.noaSection),controls:controls.filter(significant).map(e=>e.dataset.noaAction),exampleSeen:examples.filter(significant).map(e=>e.dataset.noaExample),depth:maxDepth,videoVisible:vv,watching,seconds,videoElapsed,coverage:v?.duration?Math.min(100,watched.size/Math.ceil(v.duration*2)*100):0});
   if(++ticks%5===0)flush();
@@ -51,9 +58,7 @@ if(tracking==='live'||tracking==='preview'){
  v?.addEventListener('seeking',()=>{prevTime=null;});
  const play=document.querySelector('[data-noa-play]');
  if(v&&play){
-  const blocked=()=>{if(v.paused&&document.visibilityState==='visible'){play.hidden=false;if(!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)b.flag('video_autoplay_blocked');flush();}};
-  setTimeout(blocked,3500);
-  v.addEventListener('playing',()=>{play.hidden=true;});
+  v.addEventListener('playing',()=>{videoEverPlayed=true;play.hidden=true;});
   play.addEventListener('click',()=>{b.flag('video_manual_play');flush(true);try{Promise.resolve(v.play()).catch(()=>{play.hidden=false;});}catch{play.hidden=false;}});
  }
 

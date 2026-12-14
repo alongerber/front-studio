@@ -72,7 +72,7 @@ export async function POST(request) {
     }catch(e){
       if(['sol_requires_credits','model_unavailable','model_identity_unavailable','model_output_incomplete','model_output_invalid','lab_call_limit'].includes(e.message))throw e;
       // QA-only diagnostics: reason code, no draft or customer content in logs.
-      const detail=/^(?:creative_(?:timeout_\w+|deadline|room_invalid|quality_gate:judge_\w+)|script_validation)$/.test(e.message)?e.message:'validation';
+      const detail=/^(?:creative_(?:timeout_\w+|deadline|room_invalid(?::(?:structure|format_\d+_length_\d+_guard_\d+))?|quality_gate:judge_\w+)|script_validation)$/.test(e.message)?e.message:'validation';
       console.info('[noa creative QA]',detail,'calls',u?.calls||0);
       return response({ok:false,error:'quality_retry_required',detail,usage:u},422);
     }
