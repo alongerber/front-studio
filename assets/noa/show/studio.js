@@ -2,7 +2,9 @@ const id = value => document.getElementById(value);
 const query = new URLSearchParams(location.search);
 const test = query.get('test') === '1' || query.get('utm_source') === 'qa';
 const channel = window.FRONT?.noaChannel || 'site_other';
-const orderQuery = new URLSearchParams({via: channel});
+const taggedArm = query.get('utm_content') === 'noa_hook_a' ? 'site_ad_a' : query.get('utm_content') === 'noa_hook_b' ? 'site_ad_b' : null;
+const sourceChannel = channel === 'site_ad' && query.get('utm_campaign') === 'front_noa_website' && /^\d{5,22}$/.test(query.get('ad_id') || '') && taggedArm ? taggedArm : channel;
+const orderQuery = new URLSearchParams({via: sourceChannel});
 if (test) orderQuery.set('test','1');
 if (channel === 'site_ad' && /^\d{5,22}$/.test(query.get('ad_id') || '')) orderQuery.set('ad_id',query.get('ad_id'));
 const orderPath = '/noa-order?' + orderQuery;
@@ -15,11 +17,11 @@ function save() {
   try { sessionStorage.setItem(storeKey, JSON.stringify(state)); } catch {}
 }
 document.querySelectorAll('[data-order]').forEach(link => { link.href = orderPath; });
-const messagePrefix = {site_ad:'היי נועה, הגעתי מהמודעה דרך האתר. העסק שלי: ',site_direct:'היי נועה, הגעתי לאתר שלך. העסק שלי: '};
+const messagePrefix = {site_ad:'היי נועה, הגעתי מהמודעה דרך האתר. העסק שלי: ',site_ad_a:'היי נועה, הגעתי מהמודעה דרך האתר (א). העסק שלי: ',site_ad_b:'היי נועה, הגעתי מהמודעה דרך האתר (ב). העסק שלי: ',site_direct:'היי נועה, הגעתי לאתר שלך. העסק שלי: '};
 for (const link of document.querySelectorAll('a[data-wa]')) {
-  if (test || messagePrefix[channel]) {
+  if (test || messagePrefix[sourceChannel]) {
     const url = new URL(link.href);
-    url.searchParams.set('text', test ? 'בדיקת מסירה לנועה — מה מחיר הסרטון?' : messagePrefix[channel]);
+    url.searchParams.set('text', test ? 'בדיקת מסירה לנועה — מה מחיר הסרטון?' : messagePrefix[sourceChannel]);
     link.href = url.href;
   }
 }
@@ -67,7 +69,7 @@ id('continue-wa').addEventListener('click', event => {
   const last = state.turns.at(-1);
   if (!last) return;
   event.preventDefault();
-  const prefix = {site_ad:'היי נועה, דיברנו באתר שהגעתי אליו מהמודעה.',site_direct:'היי נועה, דיברנו באתר שלך.',site_other:'היי נועה, דיברנו באתר.'}[channel];
+  const prefix = {site_ad:'היי נועה, דיברנו באתר שהגעתי אליו מהמודעה.',site_ad_a:'היי נועה, דיברנו באתר שהגעתי אליו מהמודעה (א).',site_ad_b:'היי נועה, דיברנו באתר שהגעתי אליו מהמודעה (ב).',site_direct:'היי נועה, דיברנו באתר שלך.',site_other:'היי נועה, דיברנו באתר.'}[sourceChannel];
   const url = new URL(event.currentTarget.href);
   url.searchParams.set('text', prefix + '\nכתבתי לך: ' + last.message.slice(0,220) +
     '\nענית לי: ' + last.reply.slice(0,400) + '\nאפשר להמשיך מכאן?');
@@ -94,7 +96,7 @@ async function talk(raw) {
   try {
     const res = await fetch('/api/noa/chat', {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ session: state.session, ...state.pending, channel, qa:test }), signal: AbortSignal.timeout(37000)
+      body: JSON.stringify({ session: state.session, ...state.pending, channel:sourceChannel, qa:test }), signal: AbortSignal.timeout(37000)
     });
     if (!res.ok) throw new Error(String(res.status));
     const data = await res.json();
@@ -143,7 +145,7 @@ const demoInvite = document.querySelector('[data-cta="noa_demo"]');
 function openingLink(link, business) {
   const url = new URL(link.href);
   if (!test) {
-    const prefix = messagePrefix[channel] || 'היי נועה, אשמח לשורת פתיחה. העסק שלי: ';
+    const prefix = messagePrefix[sourceChannel] || 'היי נועה, אשמח לשורת פתיחה. העסק שלי: ';
     url.searchParams.set('text', prefix + (business || '') + '\nהשבוע אני רוצה לקדם: ');
     link.href = url.href;
   }
@@ -286,7 +288,7 @@ lead.addEventListener('submit', async event => {
     const form = new FormData(lead);
     const res = await fetch('/api/support', {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ kind: 'contact', source: 'noa', client_ref: state.leadRef, name: form.get('name'),
+      body: JSON.stringify({ kind: 'contact', source: sourceChannel === 'site_ad_a' ? 'noa_a' : sourceChannel === 'site_ad_b' ? 'noa_b' : 'noa', client_ref: state.leadRef, name: form.get('name'),
         phone: form.get('phone'), contact_consent: true, message: 'בקשת הפקה עם נועה · 590 ₪\n' + form.get('message') })
     });
     if (!res.ok || !(await res.json()).saved) throw new Error('unsaved');
@@ -302,3 +304,4 @@ if (test) id('leadstatus').textContent = testNote;
 if (state.pending) { msg.value = state.pending.message; notice.textContent = 'אפשר ללחוץ על שליחה כדי להמשיך.'; }
 render();
 window.FRONT?.diagnostic?.('app_ready');
+

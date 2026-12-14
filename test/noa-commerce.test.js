@@ -74,3 +74,14 @@ test('website checkout records a fixed Noa route only with analytics consent',as
   const rows=await sql('SELECT noa_channel FROM orders WHERE order_id=ANY($1::text[]) ORDER BY created_at',[orders]);
   assert.deepEqual(rows.map(r=>r.noa_channel),['site_ad',null]);
 });
+
+test('experiment arm on website orders respects the same analytics consent gate',async()=>{
+  for (const arm of ['site_ad_a','site_ad_b']) {
+    for (const consent of ['granted','denied']) {
+      const response=await post(create,'/api/order',{product:'noa_590',consent:{analytics:consent},client_ref:uuid4(),noa_channel:arm});
+      const [saved]=await sql('SELECT noa_channel FROM orders WHERE order_id=$1',[response.data.order_id]);
+      assert.equal(saved.noa_channel,consent==='granted' ? arm : null);
+    }
+  }
+});
+

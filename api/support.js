@@ -33,7 +33,7 @@ export const POST = handle(async (request) => {
   }
   if (!orderId && b.order_ref) claimed = clip(String(b.order_ref).trim().toUpperCase(), 40) || null;
   const saved = await saveSupport({ clientRef: b.client_ref, email, message, orderId, claimedRef: claimed,
-    source: ['home', 'thanks', 'agent', 'checkout', 'terms', 'accessibility', 'noa'].includes(b.source) ? b.source : null,
+    source: ['home', 'thanks', 'agent', 'checkout', 'terms', 'accessibility', 'noa'].includes(b.source) || (contact && ['noa_a','noa_b'].includes(b.source)) ? b.source : null,
     name: contact ? name : null, phone: contact ? phone : null, kind: contact ? 'contact' : 'support', isTest: b.is_test === true });
   if (!saved) throw httpError(409, 'conflict');
   // The persisted request decides eligibility, including on retries whose body may have changed.
@@ -49,3 +49,4 @@ export const POST = handle(async (request) => {
   return json({ ok: true, saved: true, ref: supportRef(saved.id), order_attached: !!orderId,
     ...(isLead ? { lead_event_id: 'callback:' + b.client_ref } : {}) });
 });
+

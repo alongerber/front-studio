@@ -33,6 +33,15 @@ test('email-only callback, with a short optional note, is accepted without requi
   assert.equal((await sql('SELECT email FROM support_requests'))[0].email, 'visitor@example.test');
 });
 
+test('an opted-in Noa experiment contact form retains its arm without a visitor identifier',async()=>{
+  for (const source of ['noa_a','noa_b']) {
+    const r=await send(request({source}));
+    assert.equal(r.status,200);
+  }
+  const rows=await sql("SELECT source FROM support_requests ORDER BY id");
+  assert.deepEqual(rows.map(row=>row.source),['noa_a','noa_b']);
+});
+
 test('invalid or missing details and missing contact permission never save a request or send mail', async () => {
   for (const [extra, error] of [
     [{ name: ' ' }, 'name_required'], [{ phone: '' }, 'contact_required'],
@@ -112,3 +121,4 @@ test('a measurement error does not lose the saved callback, and retry repairs th
   assert.equal((await send(body)).status, 200);
   assert.equal((await sql("SELECT * FROM events WHERE event_name = 'callback_captured'")).length, 1);
 });
+

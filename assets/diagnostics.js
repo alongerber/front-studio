@@ -19,7 +19,10 @@
   if (tag === 'front_noa_website' || location.pathname === '/n/noa') siteChannel = 'site_ad';
   else if (tag || params.has('utm_source') || params.has('fbclid') || params.has('utm_medium') ||
       (document.referrer && new URL(document.referrer).origin !== location.origin)) siteChannel = 'site_other';
-  if (orderPage) siteChannel = ['site_ad','site_other','site_direct'].includes(params.get('via')) ? params.get('via') : 'site_other';
+  if (orderPage) {
+    var via = params.get('via');
+    siteChannel = ['site_ad','site_ad_a','site_ad_b'].includes(via) ? 'site_ad' : ['site_other','site_direct'].includes(via) ? via : 'site_other';
+  }
   if (noa) F.noaChannel = siteChannel;
   var campaign = (noa || orderPage) ? 'noa_' + siteChannel : campaigns.indexOf(tag) >= 0 ? tag : 'other';
   var ua = navigator.userAgent || '';
@@ -72,3 +75,4 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { F.diagnostic('page_shell'); }, { once: true });
   else F.diagnostic('page_shell');
 })();
+
