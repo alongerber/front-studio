@@ -11,7 +11,7 @@ import {POST as capture} from '../api/paypal/capture.js';
 import {revenueReport,saveRevenueMeta} from '../lib/noa-revenue-report.js';
 import {saveNote} from '../lib/store.js';
 const script='יש אנשים שמקשיבים למנוע שלהם רק כשהוא מתחיל לדבר בחזרה. אני דווקא אוהבת לשמוע דברים בזמן. אתם מכירים את הרגע הזה לפני נסיעה כשמתחילים לשכנע את עצמכם שהרעש מהרדיו? במקום להרים את הווליום אפשר לבדוק מה באמת קורה. במוסך דוד מטפלים ברכב, ואתם מביאים את מה ששמעתם בדרך. אני לא מבטיחה שהמכונית תספר הכול, אבל יש דברים ששווה לברר לפני שאתם שוב על הכביש. שלחו הודעה למוסך דוד ותשאלו על הבדיקה שמתאימה לרכב שלכם.';
-const data={intent:'script',reply:'הנה התסריט.',script,facts:[{field:'offer',value:'בדיקות רכב',quote:'בדיקות רכב'}],objection:{kind:'none',quote:'',hypothesis:''},need:{kind:'none',quote:''},resolved:false};
+const data={intent:'script',reply:'הנה התסריט.',script,facts:[{field:'offer',value:'בדיקות רכב',quote:'בדיקות רכב'},{field:'audience',value:'למי ששומע רעש',quote:'למי ששומע רעש'},{field:'cta',value:'שישלח הודעה',quote:'שישלח הודעה'}],objection:{kind:'none',quote:'',hypothesis:''},need:{kind:'none',quote:''},resolved:false};
 const req=(path,body)=>new Request('https://front.test'+path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
 test('isolated DB: verified script approval, paywall, one order, immutable script and matched capture',async()=>{
  await freshDb();
@@ -27,7 +27,7 @@ test('isolated DB: verified script approval, paywall, one order, immutable scrip
  const hooks=['יש אנשים שמקשיבים למנוע שלהם רק כשהוא מתחיל לדבר בחזרה.','אני מקשיבה למנוע לפני שהוא מרים את הקול.','מכונית לא צריכה לצעוק כדי שנקשיב.'];
  const directions=['moment','confession','objection'].map((mechanism,i)=>({mechanism,hook:hooks[i],literal_anchor:'בדיקות רכב',second_turn:'אני דווקא אוהבת לשמוע דברים בזמן.',script:finalScript.replace(hooks[0],hooks[i])}));
  const inferFn=async(s,t,r,f,k,o)=>{calls++;return {response:o.schemaName==='noa_creative_directions'?{directions}:o.schemaName==='noa_creative_final'?{chosen_index:1,heard_offer:'בדיקות רכב',heard_action:'שלחו הודעה',offer_line:'במוסך דוד מטפלים ברכב',action_line:'שלחו הודעה למוסך דוד',memorable_line:'אני דווקא אוהבת לשמוע דברים בזמן.',why_memorable:'בדיקת רעש בזמן',first_turn:hooks[0],second_turn:'אני דווקא אוהבת לשמוע דברים בזמן.',scores:{specificity:8,surprise:8,clarity:9,voice:8,sell:9},ready:true}:data}};
- const first=await revenueTurn({contact:c,route,channel,message:m,input:'בדיקות רכב',inferFn});
+ const first=await revenueTurn({contact:c,route,channel,message:m,input:'בדיקות רכב למי ששומע רעש, שישלח הודעה',inferFn});
  assert.equal(first.kind,'script');assert.equal(calls,3);
  const premature=await revenueTurn({contact:c,route,channel,message:{id:'input2'},input:'מאשר',inferFn});
  assert.equal(premature.kind,'script');assert.equal((await q('SELECT * FROM orders')).length,0);

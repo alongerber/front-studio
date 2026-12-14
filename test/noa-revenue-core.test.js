@@ -6,8 +6,8 @@ const script='יש אנשים שמקשיבים למנוע שלהם רק כשהו
 const empty=()=>({intent:'reply',reply:'מה בדיוק תרצה לקדם?',script:'',facts:[],objection:{kind:'none',quote:'',hypothesis:''},need:{kind:'none',quote:''},resolved:false});
 function draft(pilot='observe'){
  const s=newState({business:'מוסך דוד',pilot});
- const input='אני עושה בדיקות רכב, והלקוחות שולחים הודעה. כשאני מתחת לאוטו אני לא עונה.';
- const d={...empty(),intent:'script',reply:'הנה מה שהייתי אומרת.',script,facts:[{field:'offer',value:'בדיקות רכב',quote:'אני עושה בדיקות רכב'},{field:'cta',value:'שולחים הודעה',quote:'הלקוחות שולחים הודעה'}],need:{kind:'missed_leads',quote:'כשאני מתחת לאוטו אני לא עונה.'}};
+ const input='אני עושה בדיקות רכב למי ששומע רעש, והלקוחות שולחים הודעה. כשאני מתחת לאוטו אני לא עונה.';
+ const d={...empty(),intent:'script',reply:'הנה מה שהייתי אומרת.',script,facts:[{field:'offer',value:'בדיקות רכב',quote:'אני עושה בדיקות רכב'},{field:'cta',value:'שולחים הודעה',quote:'הלקוחות שולחים הודעה'},{field:'audience',value:'למי ששומע רעש',quote:'למי ששומע רעש'}],need:{kind:'missed_leads',quote:'כשאני מתחת לאוטו אני לא עונה.'}};
  return turn(s,input,d).state;
 }
 test('script first, no checkout until explicit approval',()=>{
@@ -48,7 +48,7 @@ test('wrong payment amount and fabricated evidence are blocked',()=>{
  const res=turn(s,'מעניין',{...empty(),objection:{kind:'trust',quote:'לא מאמין',hypothesis:'ניחוש'},need:{kind:'appointments',quote:'אין לי זמן'}});assert.equal(res.state.objection,null);assert.equal(res.state.need.kind,'missed_leads');
 });
 test('short script and model-originated approval are rejected or gated',()=>{
- const s=newState();assert.throws(()=>turn(s,'מוסך',{...empty(),intent:'script',script:'טקסט קצר',facts:[{field:'offer',value:'מוסך',quote:'מוסך'}]}),/script_validation/);
+ const s=newState();assert.throws(()=>turn(s,'מוסך, בלי שאלות',{...empty(),intent:'script',script:'טקסט קצר',facts:[{field:'offer',value:'מוסך',quote:'מוסך'}]}),/script_validation/);
  const x=turn(s,'אפשר לשלם',{...empty(),intent:'checkout'});assert.equal(x.state.stage,'brief');assert.equal(x.action,'none');
 });
 test('delayed decision does not become consent or unrequested outbound message',()=>{

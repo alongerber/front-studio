@@ -7,8 +7,8 @@ const hooks=['אני מעדיפה כשהמפתח נשאר אצלך.','אני מ�
 const room={directions:['moment','confession','objection'].map((mechanism,i)=>({mechanism,hook:hooks[i],literal_anchor:'פתיחת דלתות בלי לשבור צילינדר',second_turn:'אני מכירה דרך להיכנס בלי ללחוץ בכוח.',script:script.replace(hooks[0],hooks[i])}))};
 const candidates=room.directions.map((d,i)=>({index:i+1,script:d.script,mechanism:d.mechanism}));
 const judge={chosen_index:1,heard_offer:'פתיחת דלתות',heard_action:'תתקשר לרמי',offer_line:'רמי מנעולים בקריות פותח דלתות בלי לשבור צילינדר',action_line:'תתקשר לרמי מנעולים',memorable_line:'אני מכירה דרך להיכנס בלי ללחוץ בכוח.',why_memorable:'הפעולה היא פתיחת דלת',first_turn:hooks[0],second_turn:'אני מכירה דרך להיכנס בלי ללחוץ בכוח.',scores:{specificity:9,surprise:8,clarity:9,voice:9,sell:8},ready:true};
-const input='רמי מנעולים בקריות פותח דלתות בלי לשבור צילינדר';
-const first={intent:'script',script:'טיוטה ראשונה שלא מועברת',reply:'',facts:[{field:'offer',value:'פותח דלתות בלי לשבור צילינדר',quote:input}],objection:{kind:'none',quote:'',hypothesis:''},need:{kind:'none',quote:''},resolved:false};
+const input='רמי מנעולים בקריות פותח דלתות בלי לשבור צילינדר. לאנשים שננעלו בחוץ. שיתקשרו לרמי.';
+const first={intent:'script',script:'טיוטה ראשונה שלא מועברת',reply:'',facts:[{field:'offer',value:'פותח דלתות בלי לשבור צילינדר',quote:'פותח דלתות בלי לשבור צילינדר'},{field:'audience',value:'לאנשים שננעלו בחוץ',quote:'לאנשים שננעלו בחוץ'},{field:'cta',value:'שיתקשרו לרמי',quote:'שיתקשרו לרמי'}],objection:{kind:'none',quote:'',hypothesis:''},need:{kind:'none',quote:''},resolved:false};
 const fake=(bad=false)=>async(s,t,r,f,k,o)=>{
  if(o.schemaName==='noa_creative_final'){
   assert.equal(o.blindMessages.length,2);const sent=JSON.parse(o.blindMessages[1].content);
@@ -53,4 +53,17 @@ test('deep profile gives a real larger thinking budget only to creative turns; p
  const quick=[];
  const q=await generateRevenueTurn(newState(),'מה המחיר?',{qualityProfile:'deep',inferFn:async(s,t,r,f,k,o)=>{quick.push(o);return {response:{...first,intent:'reply',reply:'590 ₪ אחרי אישור התסריט.',facts:[]}}}});
  assert.equal(quick.length,1);assert.equal(quick[0].reasoning,'low');assert.equal(q.action,'none');
+});
+
+test('raw-food screenshot cannot trigger a script or checkout just from the profession even if model wants to',async()=>{
+ const input='אני בעל עסק לסדנת raw food';
+ const fakeDraft={...first,facts:[{field:'offer',value:'סדנת raw food',quote:'סדנת raw food'}]};
+ let calls=0;
+ const out=await generateRevenueTurn(newState(),input,{inferFn:async()=>{calls++;return {response:fakeDraft};}});
+ assert.equal(calls,1);assert.equal(out.state.stage,'brief');assert.equal(out.state.script,null);assert.equal(out.analysis.mayApprove,false);assert.equal(out.action,'none');assert.ok(out.reply.length<100);assert.equal((out.reply.match(/\?/g)||[]).length,1);
+});
+test('a long sales reply receives one repair, not a truncated or delivered monologue',async()=>{
+ let calls=0;
+ const out=await generateRevenueTurn(newState(),'כמה עולה?',{inferFn:async()=>{calls++;return {response:{...first,intent:'reply',facts:[],reply:calls===1?'מילים '.repeat(80):'590 ₪. קודם תסריט בחינם. רק אם תאשר עוברים לתשלום.'}};}});
+ assert.equal(calls,2);assert.equal(out.reply,'590 ₪. קודם תסריט בחינם. רק אם תאשר עוברים לתשלום.');
 });
