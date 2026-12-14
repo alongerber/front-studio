@@ -264,6 +264,20 @@ test('a click-to-WhatsApp referral selects Noa in an existing perfume conversati
   assert.equal(agentCalls().at(-1).body.user_message_id,'back');
 });
 
+test('website experiment arm survives an explicitly tagged WhatsApp request and checkout',async()=>{
+  process.env.WA_MODE='live';
+  for (const [marker,channel,who] of [['א','site_ad_a','972500008001'],['ב','site_ad_b','972500008002']]) {
+    const source='היי נועה, הגעתי מהמודעה דרך האתר ('+marker+'). העסק שלי: איך משלמים?';
+    const res=await send(inbound,incoming('ab-'+marker,source,who));
+    assert.equal(res.status,200);
+    assert.match(metaCalls().at(-1).body.text.body,/\/noa-order#w=/);
+    const [chat]=await sql('SELECT noa_channel FROM wa_chats WHERE contact_id=$1',[who]);
+    const [link]=await sql('SELECT noa_channel FROM wa_checkout_links WHERE contact_id=$1',[who]);
+    assert.equal(chat.noa_channel,channel);
+    assert.equal(link.noa_channel,channel);
+  }
+});
+
 test('without a source a price inquiry can explicitly select Noa',async()=>{
   process.env.WA_MODE='live';
   const who='972500007778';
@@ -285,3 +299,4 @@ test('a delivery probe remains separate from the customer history and counts',as
   const chat=(await sql('SELECT is_test,noa_route_id,conversation_id FROM wa_chats'))[0];
   assert.equal(chat.is_test,false);assert.equal(chat.noa_route_id,null);assert.equal(chat.conversation_id,null);
 });
+

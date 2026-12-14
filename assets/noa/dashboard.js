@@ -355,6 +355,15 @@ function renderMarket() {
       add(label+' · הזמנות שהגיעו לתשלום',count(route?.checkout));
       add(label+' · תשלומים ועלות לרכישה',count(route?.paid)+' תשלומים'+(sale==null?'':' · '+money(sale)+' לרכישה'));
     }
+    const arms = [['site_ad_a','גרסה א׳'],['site_ad_b','גרסה ב׳']].map(([key,label])=>({label,route:marketData.routes.find(r=>r.channel===key)}));
+    if (arms.some(({route})=>route && ['contacts','site_openings','contact_forms','checkout','paid'].some(key=>Number(route[key])>0))) {
+      for (const {label,route} of arms) {
+        add(label+' · פניות בוואטסאפ',count(route?.contacts));
+        add(label+' · פתיחות בצ׳אט באתר',count(route?.site_openings));
+        add(label+' · בקשות קשר בטופס',count(route?.contact_forms));
+        add(label+' · הזמנות ששולמו',count(route?.paid),null,'רק כששיוך הזרוע נשמר בהזמנה. הזמנות ללא שיוך אינן נזקפות לאף גרסה.');
+      }
+    }
     add('המרות בדפי שירותים מקצועיים','אירועים שמוגדרים ב־FRONT מוצגים בכרטיסים למעלה','4.4% בדפי נחיתה מתנועה חברתית ממומנת','נתון הקשר בלבד. העסקים במדגם הגדירו המרות שונות, למשל מילוי טופס. שיעור זה אינו יעד לתשלומים אצל נועה.',conversionMarket);
     return;
   }
@@ -424,3 +433,4 @@ async function refresh() {
 }
 byId('refresh').addEventListener('click',refresh);
 refresh();
+

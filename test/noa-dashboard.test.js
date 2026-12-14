@@ -29,6 +29,30 @@ test('private Noa dashboard counts a sender once across paid routes and preserve
   assert.ok(!JSON.stringify(r.data).includes('visitor'));
 });
 
+test('the website total includes both experiment arms without counting one sender twice', async () => {
+  await freshDb();
+  await call(GET,'GET','/api/admin/summary?view=noa',{headers:basic()});
+  await sql(`INSERT INTO noa_media_flights(environment,campaign,channel,starts_at,ends_at,budget_ils,delivery,checked_at)
+    VALUES ('test','campaign-ab','site_ad',now()-interval '1 hour',now()+interval '1 day',150,'ACTIVE',now())`);
+  await sql(`INSERT INTO wa_messages(environment,id,contact_id,direction,message_at,status,is_test,noa_channel)
+    VALUES ('test','a1','contact-a','in',now()-interval '5 minutes','received',false,'site_ad_a'),
+    ('test','b2','contact-a','in',now()-interval '3 minutes','received',false,'site_ad_b'),
+    ('test','b1','contact-b','in',now()-interval '2 minutes','received',false,'site_ad_b'),
+    ('test','qa','test-contact','in',now()-interval '1 minute','received',true,'site_ad_a')`);
+  await sql(`INSERT INTO support_requests(client_ref,environment,email,message,source,request_kind,is_test)
+    VALUES ('form-a','test','','synthetic','noa_a','contact',false),('form-b','test','','synthetic','noa_b','contact',false),
+    ('form-qa','test','','synthetic','noa_b','contact',true),('form-other','test','','synthetic','noa','contact',false)`);
+  const r=await call(GET,'GET','/api/admin/summary?view=noa',{headers:basic()});
+  const route=channel=>r.data.routes.find(row=>row.channel===channel);
+  assert.equal(route('site_ad').contacts,2);
+  assert.equal(route('site_ad_a').contacts,1);
+  assert.equal(route('site_ad_b').contacts,1);
+  assert.equal(route('site_ad').contact_forms,2);
+  assert.equal(route('site_ad_a').contact_forms,1);
+  assert.equal(route('site_ad_b').contact_forms,1);
+  assert.ok(!JSON.stringify(r.data).includes('contact-a'));
+});
+
 test('Clarity preserves the last measured window after a pending check, including zero and missing fields', async () => {
   await freshDb();
   await call(GET,'GET','/api/admin/summary?view=noa',{headers:basic()});
@@ -45,3 +69,4 @@ test('Clarity preserves the last measured window after a pending check, includin
   assert.equal(r.data.clarity.scroll_percent,null);
   assert.ok(Date.parse(r.data.clarity.measured_at)<Date.parse(r.data.clarity.checked_at));
 });
+

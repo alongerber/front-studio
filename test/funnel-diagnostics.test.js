@@ -138,6 +138,19 @@ test('Noa daily comparison joins the Meta day and ad and keeps test visits and m
   assert.equal(Number(live.visible),1);assert.equal(probe.outbound,null);
 });
 
+test('an order page reached from an experiment arm retains the anonymous ad counter',()=>{
+  const source=readFileSync(new URL('../assets/diagnostics.js',import.meta.url),'utf8');
+  for(const arm of ['site_ad_a','site_ad_b']) {
+    const requests=[];
+    const window={};
+    const document={body:{dataset:{offer:'noa-order'}},readyState:'complete',visibilityState:'visible',referrer:'',addEventListener(){}};
+    runInNewContext(source,{window,document,URL,URLSearchParams,location:{search:'?via='+arm+'&ad_id=12345678&test=1',pathname:'/noa-order',origin:'https://front.test'},navigator:{userAgent:'mobile'},fetch:(_url,opts)=>{requests.push(JSON.parse(opts.body));return Promise.resolve();}});
+    assert.equal(requests[0].campaign,'noa_site_ad');
+    assert.equal(requests[0].ad,'12345678');
+    assert.equal(requests[0].qa,true);
+  }
+});
+
 test('Noa anonymous playback stages work without granting analytics and keep QA separate', async () => {
   const base = {campaign:'noa_site_ad', ad:'120253469089810391', context:'mobile', qa:true};
   for (const event of ['funnel_visible','sample_click','sample_play','sample_3s','sample_complete','sample_slow','sample_error','order_view','order_ready']) {
@@ -148,3 +161,4 @@ test('Noa anonymous playback stages work without granting analytics and keep QA 
   assert.equal((await q('SELECT * FROM noa_ad_counts WHERE NOT qa')).length,0);
   assert.equal((await q('SELECT * FROM noa_ad_counts WHERE qa')).length,9);
 });
+
