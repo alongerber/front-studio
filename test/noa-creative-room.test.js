@@ -33,3 +33,12 @@ test('rejects scene and direction text, low grades, non-distinct rooms, unsuppor
  assert.equal(validJudge(judge,candidates,{offer:'תספורות'}),false);
  await assert.rejects(generateRevenueTurn(newState(),input,{inferFn:fake(true)}),/creative_quality_gate/);
 });
+test('blind selection may refine wording without adding a new numeric claim; exact final goes through script guard',async()=>{
+ const revised=script.replace('זה בדיוק השירות שאתה מחפש כשננעלת בחוץ','זה בדיוק הרגע שבו כדאי להרים טלפון');
+ const j={...judge,final_script:revised};
+ assert.equal(validJudge(j,candidates),true);
+ assert.equal(validJudge({...j,final_script:revised+' מגיע תוך 10 דקות.'},candidates),false);
+ const inference=async(s,t,r,f,k,o)=>o.schemaName==='noa_creative_final'?{response:j}:fake()(s,t,r,f,k,o);
+ const out=await generateRevenueTurn(newState(),input,{inferFn:inference});
+ assert.equal(out.state.script,revised);assert.equal(out.state.creative.review,'blind_selection_then_rewrite');
+});
