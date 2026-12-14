@@ -42,3 +42,15 @@ test('blind selection may refine wording without adding a new numeric claim; exa
  const out=await generateRevenueTurn(newState(),input,{inferFn:inference});
  assert.equal(out.state.script,revised);assert.equal(out.state.creative.review,'blind_selection_then_rewrite');
 });
+test('deep profile gives a real larger thinking budget only to creative turns; phase hook fires on real work',async()=>{
+ const calls=[];
+ const fn=async(s,t,r,f,k,o)=>{calls.push(o);return fake()(s,t,r,f,k,o);};
+ const phases=[];
+ const out=await generateRevenueTurn(newState(),input,{inferFn:fn,qualityProfile:'deep',budgetMs:100000,onPhase:p=>phases.push(p)});
+ assert.equal(out.state.creative.quality_profile,'deep');assert.equal(calls.length,3);
+ assert.equal(calls[0].reasoning,'low');assert.equal(calls[1].reasoning,'medium');assert.equal(calls[2].reasoning,'medium');
+ assert.ok(calls[1].timeoutMs>22000);assert.deepEqual(phases,['intake','noa_creative_directions','noa_creative_final']);
+ const quick=[];
+ const q=await generateRevenueTurn(newState(),'מה המחיר?',{qualityProfile:'deep',inferFn:async(s,t,r,f,k,o)=>{quick.push(o);return {response:{...first,intent:'reply',reply:'590 ₪ אחרי אישור התסריט.',facts:[]}}}});
+ assert.equal(quick.length,1);assert.equal(quick[0].reasoning,'low');assert.equal(q.action,'none');
+});

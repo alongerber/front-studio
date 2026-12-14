@@ -11,7 +11,7 @@ const objectionLabels={price:'מחיר / ערך',trust:'אמון / הוכחה',e
 const needLabels={missed_leads:'קליטת פניות',appointments:'תורים ותיאומים',quotes:'מעקב הצעות מחיר',repeated_questions:'מענה לשאלות חוזרות',empty_slots:'מילוי תורים פנויים'};
 const errors={sol_requires_credits:'GPT-6.2 Sol עדיין חסום בחשבון Vercel. לא הוחלף מודל. ניתן לטעון קרדיטים, או לבחור במפורש GPT-4.1 לבדיקה זמנית בלבד.',access_required:'זהו חדר בדיקה פרטי. פתח את הקישור האישי שנשלח לך.',lab_unavailable:'חדר הבדיקה אינו זמין או שתוקף הגישה הסתיים.',preview_only:'חדר הניסוי זמין רק בסביבת בדיקה.',quality_retry_required:'הטיוטה לא עמדה בכללי האיכות. שלח שוב או נסח את הבקשה אחרת.',session_expired:'תוקף השיחה פג. פתח שיחה חדשה.',model_unavailable:'המודל לא החזיר תשובה. אנא נסה שוב.',model_output_invalid:'המודל החזיר מענה לא תקין. נסה שוב.',turn_limit:'הגעת למגבלת השיחה. פתח שיחה חדשה.'};
 function node(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;}
-function msg(role,text){const b=node('div',null,'bubble '+role);if(role!=='note')b.append(node('span',role==='noa'?'נועה':'אתה','who'));b.append(document.createTextNode(text));el('messages').append(b);el('messages').scrollTop=el('messages').scrollHeight;}
+function msg(role,text){const b=node('div',null,'bubble '+role);if(role!=='note')b.append(node('span',role==='noa'?'נועה':'אתה','who'));b.append(document.createTextNode(text));el('messages').append(b);el('messages').scrollTop=el('messages').scrollHeight;return b;}
 function notice(text,error=false){el('notice').textContent=text;el('notice').className=error?'error':'';}
 function setBusy(v){busy=v;el('send').disabled=v;el('reset').disabled=v;el('pilot').disabled=v;el('model').disabled=v;document.querySelectorAll('#actions button').forEach(b=>b.disabled=v);}
 async function api(action,payload={}){
@@ -20,7 +20,7 @@ async function api(action,payload={}){
  if(!r.ok||!d.ok){const e=Error(d.error||'lab_unavailable');e.detail=d.detail;e.usage=d.usage;throw e;}token=d.token;latest=d.analysis;return d;
 }
 const row=(label,value,quote)=>{const e=node('div',null,'fact'); e.append(node('strong',label+': '+value));if(quote)e.append(node('span','מתוך השיחה: ״'+quote+'״','quote'));return e;};
-function render(a){const c=a.creative;el('creative').textContent=c?c.directions+' כיוונים נבדקו · מנגנון נבחר: '+(({moment:'רגע הצורך',confession:'וידוי',objection:'היפוך התנגדות'})[c.mechanism]||c.mechanism)+(c.review==='blind_selection_then_rewrite'?' · שוכתב לאחר הבחירה':'')+' · '+Object.entries(c.scores).map(([k,v])=>({specificity:'ספציפיות',surprise:'הפתעה',clarity:'בהירות',voice:'קול נועה',sell:'מכירה'})[k]+': '+v+'/10').join(' · '):'עדיין לא נכתב תסריט.';
+function render(a){const c=a.creative;el('creative').textContent=c?c.directions+' כיוונים נבדקו · מנגנון נבחר: '+(({moment:'רגע הצורך',confession:'וידוי',objection:'היפוך התנגדות'})[c.mechanism]||c.mechanism)+(c.review==='blind_selection_then_rewrite'?' · שוכתב לאחר הבחירה':'')+(c.elapsed_ms?' · '+Math.round(c.elapsed_ms/1000)+' שנ׳':'')+' · '+Object.entries(c.scores).map(([k,v])=>({specificity:'ספציפיות',surprise:'הפתעה',clarity:'בהירות',voice:'קול נועה',sell:'מכירה'})[k]+': '+v+'/10').join(' · '):'עדיין לא נכתב תסריט.';
  el('status').textContent=(stages[a.stage]||a.stage)+' · '+(a.pilot==='observe'?'מדידה בלבד':'בדיקת המשך')+' · '+(a.model.endsWith('6.2-sol')?'Sol 6.2':'4.1 זמני');
  el('facts').replaceChildren();const fs=Object.entries(a.facts||{});if(!fs.length)el('facts').textContent='עוד אין מידע.';fs.forEach(([f,v])=>el('facts').append(row(factLabels[f]||f,v.value,v.quote)));
  el('objection').replaceChildren();if(a.objection){el('objection').append(row('חשש',objectionLabels[a.objection.kind]||a.objection.kind,a.objection.quote),node('p','השערה לבדיקה: '+a.objection.hypothesis,'small'));}else el('objection').textContent='עוד לא זוהה חשש ממשי.';
@@ -42,5 +42,14 @@ async function start(){if(busy)return;setBusy(true);token=null;el('messages').re
 el('reset').addEventListener('click',start);
 el('pilot').addEventListener('change',start);
 el('model').addEventListener('change',start);
-el('composer').addEventListener('submit',async(e)=>{e.preventDefault();if(busy||!token)return;const value=el('message').value.trim();if(!value)return;setBusy(true);notice('נועה בוחנת את מה שכתבת. אם צריך תסריט, שלושה כיוונים ייבחנו לפני שתקבל את הטוב ביותר.');try{const d=await api('message',{text:value});msg('user',value);el('message').value='';msg('noa',d.reply);render(d.analysis);notice('מענה מהמודל הנבחר; לא נשלח ללקוח אמיתי.');}catch(e){if(e.detail){el('creative').textContent='בקרת האיכות עצרה את הניסיון: '+e.detail+' · '+(e.usage?.calls||0)+' קריאות מודל';}notice(errors[e.message]||'לא התקבלה תשובה. ההודעה לא נרשמה; אפשר לנסות שוב.',true);}finally{setBusy(false);}});
+el('composer').addEventListener('submit',async(e)=>{
+ e.preventDefault();if(busy||!token)return;
+ const value=el('message').value.trim();if(!value)return;
+ setBusy(true);const pending=msg('user',value);let statusBubble=null;
+ notice('נועה מעבדת את ההודעה…');
+ const timer=setTimeout(()=>{statusBubble=msg('note','נועה בכתיבה… רגע, אני מחפשת ניסוח שלא נשמע כמו עוד פרסומת.');},4500);
+ try{const d=await api('message',{text:value});el('message').value='';statusBubble?.remove();msg('noa',d.reply);render(d.analysis);notice('מענה מהמודל הנבחר; לא נשלח ללקוח אמיתי.');}
+ catch(e){pending.remove();statusBubble?.remove();if(e.detail){el('creative').textContent='בקרת האיכות עצרה את הניסיון: '+e.detail+' · '+(e.usage?.calls||0)+' קריאות מודל';}notice(errors[e.message]||'לא התקבלה תשובה. ההודעה לא נרשמה; אפשר לנסות שוב.',true);}
+ finally{clearTimeout(timer);setBusy(false);}
+});
 start();

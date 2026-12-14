@@ -4,7 +4,7 @@ import { behaviorReport } from '../../lib/noa-behavior.js';
 import { QA_MODEL } from '../../lib/noa-revenue-gateway.js';
 import { generateRevenueTurn } from '../../lib/noa-creative-room.js';
 
-export const config = { maxDuration: 60 };
+export const config = { maxDuration: 120 };
 const response=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-robots-tag':'noindex, nofollow','referrer-policy':'no-referrer'}});
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const equal=(a,b)=>{if(typeof a!=='string'||typeof b!=='string')return false;const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y);};
@@ -68,7 +68,7 @@ export async function POST(request) {
     throttle();if((s.usage?.calls||0)>=30)throw fail('lab_call_limit',429);
     let u=s.usage,final;
     try{
-      final=await generateRevenueTurn(s,input,{budgetMs:52000,initialTimeout:18000,beforeCall:()=>{if((u?.calls||0)>=30)throw fail('lab_call_limit',429);},onUsage:usage=>{u=totalUsage(u,usage);}});
+      final=await generateRevenueTurn(s,input,{budgetMs:100000,initialTimeout:18000,qualityProfile:s.model===MODEL?'deep':'bounded',beforeCall:()=>{if((u?.calls||0)>=30)throw fail('lab_call_limit',429);},onUsage:usage=>{u=totalUsage(u,usage);}});
     }catch(e){
       if(['sol_requires_credits','model_unavailable','model_identity_unavailable','model_output_incomplete','model_output_invalid','lab_call_limit'].includes(e.message))throw e;
       // QA-only diagnostics: reason code, no draft or customer content in logs.
