@@ -40,18 +40,18 @@ input:focus{outline:none}
 @supports(height:100svh){.hstage{height:min(clamp(500px,168vw,760px),calc(100svh - 71px))}@media(min-width:900px){.hero{min-height:clamp(580px,calc(100svh - 71px),820px)}}}
 </style>
 </head>
-<body>
+<body data-noa-behavior="preview">
 <div dir="rtl" style="font-family: 'Heebo', system-ui, sans-serif; background: #0A0A0B; color: #FFFFFF; font-size: 18px; line-height: 1.55; -webkit-font-smoothing: antialiased">
 
 <div style="position: sticky; top: 0; z-index: 5; background: rgba(10, 10, 11, 0.72); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border-bottom: 1px solid rgba(255, 255, 255, 0.08)">
 <div style="max-width: 1200px; margin: 0 auto; padding: 12px clamp(18px, 4vw, 40px); display: flex; align-items: center; justify-content: space-between; gap: 16px">
 <div style="font-weight: 900; font-size: 20px; letter-spacing: 0.02em">FRONT <span style="color:#A1A1A6;font-size:12px;font-weight:500">תצוגת בדיקה</span></div>
-<a href="#cta" style="font-size: 15px; font-weight: 700; text-decoration: none; padding: 9px 16px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.22); min-height: 26px; display: inline-flex; align-items: center">תסריט חינם</a>
+<a data-noa-action="nav" href="#cta" style="font-size: 15px; font-weight: 700; text-decoration: none; padding: 9px 16px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.22); min-height: 26px; display: inline-flex; align-items: center">תסריט חינם</a>
 </div>
 </div>
 
 <header class="hero">
-<div class="hstage">
+<div class="hstage" data-noa-section="hero">
 <div class="hv">
 <video class="js-loop" autoplay muted loop playsinline preload="metadata" poster="/assets/noa/revenue-v17/noa-full-poster.webp" aria-label="נועה הולכת מהסטודיו למוסך ולמשרד, וכותבת בשפתון: העסק שלך?" style="display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%"><source src="/assets/noa/revenue-v17/noa-full.mp4" type="video/mp4"></video>
 <div class="hs" aria-hidden="true"></div>
@@ -68,15 +68,15 @@ input:focus{outline:none}
 <p class="h1"><span class="hl"><span class="hw">הדבר הבא</span></span><span class="hl"><span class="hw">שנכנס לי</span> <span class="hw" style="background: var(--accent); color: #0A0A0B; padding: 0 0.14em; border-radius: 0.2em; text-shadow: none">לפה:</span></span></p>
 <div style="display: flex; flex-wrap: wrap; gap: 8px; max-width: 620px">
 <label for="biz1" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">שם העסק שלך</label>
-<input id="biz1" type="text" data-biz placeholder="שם העסק שלך" autocomplete="organization" maxlength="40" style="flex: 1 1 220px; min-width: 0; height: 58px; box-sizing: border-box; border: 2px dashed var(--accent); border-radius: 20px; background: rgba(20, 20, 22, 0.86); color: #FFFFFF; padding: 0 20px; font-family: inherit; font-weight: 800; font-size: clamp(20px, 5.6vw, 24px)">
-<a class="act" href="/noa-revenue-lab" data-wa style="flex: 1 0 auto; max-width: 100%; height: 58px; box-sizing: border-box; padding: 0 18px; border-radius: 20px; background: var(--accent); box-shadow: 0 14px 40px -12px var(--accent); display: inline-flex; align-items: center; justify-content: center; gap: 10px; font-weight: 800; font-size: clamp(13px, 4.6vw, 18px); white-space: nowrap; text-decoration: none">
+<input id="biz1" data-noa-action="hero_input" type="text" data-biz placeholder="שם העסק שלך" autocomplete="organization" maxlength="40" style="flex: 1 1 220px; min-width: 0; height: 58px; box-sizing: border-box; border: 2px dashed var(--accent); border-radius: 20px; background: rgba(20, 20, 22, 0.86); color: #FFFFFF; padding: 0 20px; font-family: inherit; font-weight: 800; font-size: clamp(20px, 5.6vw, 24px)">
+<a class="act" href="/noa-revenue-lab" data-wa data-noa-action="hero_cta" style="flex: 1 0 auto; max-width: 100%; height: 58px; box-sizing: border-box; padding: 0 18px; border-radius: 20px; background: var(--accent); box-shadow: 0 14px 40px -12px var(--accent); display: inline-flex; align-items: center; justify-content: center; gap: 10px; font-weight: 800; font-size: clamp(13px, 4.6vw, 18px); white-space: nowrap; text-decoration: none">
 <span>קבל תסריט חינם</span>
 <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="flex: 0 0 auto"><path d="M20 12H5"></path><path d="M11 6l-6 6 6 6"></path></svg>
 </a>
 </div>
 </div>
 </div>
-<div class="hb">
+<div class="hb" data-noa-section="process">
 <ol style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; max-width: 620px; font-size: clamp(11px, 3.5vw, 16px); font-weight: 700; line-height: 1.25">
 <li style="display: flex; flex-direction: column; gap: 8px; min-width: 0"><div style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="flex: 0 0 auto; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #0A0A0B; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 900">1</span><span aria-hidden="true" style="flex: 1 1 0; height: 2px; border-radius: 2px; background: #2C2C30"></span></div><div><span style="display: block">שולח</span><span style="display: block; color: #C7C7CC">שם של עסק</span></div></li>
 <li style="display: flex; flex-direction: column; gap: 8px; min-width: 0"><div style="display: flex; align-items: center; gap: 8px"><span aria-hidden="true" style="flex: 0 0 auto; width: 24px; height: 24px; border-radius: 50%; background: var(--accent); color: #0A0A0B; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 900">2</span><span aria-hidden="true" style="flex: 1 1 0; height: 2px; border-radius: 2px; background: #2C2C30"></span></div><div><span style="display: block">מקבל תסריט</span><span style="display: block; color: var(--accent)">בחינם</span></div></li>
@@ -97,7 +97,7 @@ input:focus{outline:none}
 </header>
 
 
-<section style="max-width: 1200px; margin: 0 auto; padding: 72px clamp(18px, 4vw, 40px) 24px; display: flex; flex-wrap: wrap; gap: 16px">
+<section data-noa-section="value" style="max-width: 1200px; margin: 0 auto; padding: 72px clamp(18px, 4vw, 40px) 24px; display: flex; flex-wrap: wrap; gap: 16px">
 <div style="flex: 1 1 240px; background: #141416; border-radius: 28px; padding: 28px; display: flex; flex-direction: column; gap: 4px">
 <div style="font-weight: 900; font-size: clamp(64px, 8vw, 104px); line-height: 0.9; letter-spacing: -0.04em">40</div>
 <div style="font-size: 18px; color: #C7C7CC">שניות של פרסומת ערוכה, על העסק שלך.</div>
@@ -112,21 +112,21 @@ input:focus{outline:none}
 </div>
 </section>
 
-<section style="max-width: 1200px; margin: 0 auto; padding: 56px clamp(18px, 4vw, 40px) 8px; display: flex; flex-direction: column; gap: 22px">
+<section data-noa-section="industries" style="max-width: 1200px; margin: 0 auto; padding: 56px clamp(18px, 4vw, 40px) 8px; display: flex; flex-direction: column; gap: 22px">
 <h2 style="margin: 0; font-weight: 900; font-size: clamp(34px, 4.6vw, 64px); line-height: 1; letter-spacing: -0.03em">העסק שלך הוא הכוכב.</h2>
 <div class="strip" style="display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; padding-bottom: 8px">
-<figure style="margin: 0; flex: 1 0 150px; scroll-snap-align: start; position: relative; border-radius: 26px; overflow: hidden; aspect-ratio: 4 / 5"><img src="/assets/noa/revenue-v17/biz-mechanic.webp" alt="מפתח ראצ׳ט על מנוע" style="display: block; width: 100%; height: 100%; object-fit: cover"><figcaption style="position: absolute; inset-inline: 0; bottom: 0; padding: 40px 14px 14px; background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.82) 70%); font-weight: 800; font-size: 18px">המוסך שלך</figcaption></figure>
-<figure style="margin: 0; flex: 1 0 150px; scroll-snap-align: start; position: relative; border-radius: 26px; overflow: hidden; aspect-ratio: 4 / 5"><img src="/assets/noa/revenue-v17/biz-bakery.webp" alt="קרואסון שקדים חצוי" style="display: block; width: 100%; height: 100%; object-fit: cover"><figcaption style="position: absolute; inset-inline: 0; bottom: 0; padding: 40px 14px 14px; background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.82) 70%); font-weight: 800; font-size: 18px">המאפייה שלך</figcaption></figure>
-<figure style="margin: 0; flex: 1 0 150px; scroll-snap-align: start; position: relative; border-radius: 26px; overflow: hidden; aspect-ratio: 4 / 5"><img src="/assets/noa/revenue-v17/biz-salon.webp" alt="מברשת פן עם שיער מסולסל סביבה" style="display: block; width: 100%; height: 100%; object-fit: cover"><figcaption style="position: absolute; inset-inline: 0; bottom: 0; padding: 40px 14px 14px; background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.82) 70%); font-weight: 800; font-size: 18px">המספרה שלך</figcaption></figure>
-<figure style="margin: 0; flex: 1 0 150px; scroll-snap-align: start; position: relative; border-radius: 26px; overflow: hidden; aspect-ratio: 4 / 5"><img src="/assets/noa/revenue-v17/biz-boutique.webp" alt="שמלת סאטן על קולב" style="display: block; width: 100%; height: 100%; object-fit: cover"><figcaption style="position: absolute; inset-inline: 0; bottom: 0; padding: 40px 14px 14px; background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.82) 70%); font-weight: 800; font-size: 18px">הבוטיק שלך</figcaption></figure>
-<figure style="margin: 0; flex: 1 0 150px; scroll-snap-align: start; position: relative; border-radius: 26px; overflow: hidden; aspect-ratio: 4 / 5"><img src="/assets/noa/revenue-v17/biz-lock.webp" alt="ידית דלת ומפתח במנעול" style="display: block; width: 100%; height: 100%; object-fit: cover"><figcaption style="position: absolute; inset-inline: 0; bottom: 0; padding: 40px 14px 14px; background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.82) 70%); font-weight: 800; font-size: 18px">המנעולים שלך</figcaption></figure>
+<figure data-noa-example="mechanic" style="margin: 0; flex: 1 0 150px; scroll-snap-align: start; position: relative; border-radius: 26px; overflow: hidden; aspect-ratio: 4 / 5"><img src="/assets/noa/revenue-v17/biz-mechanic.webp" alt="מפתח ראצ׳ט על מנוע" style="display: block; width: 100%; height: 100%; object-fit: cover"><figcaption style="position: absolute; inset-inline: 0; bottom: 0; padding: 40px 14px 14px; background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.82) 70%); font-weight: 800; font-size: 18px">המוסך שלך</figcaption></figure>
+<figure data-noa-example="bakery" style="margin: 0; flex: 1 0 150px; scroll-snap-align: start; position: relative; border-radius: 26px; overflow: hidden; aspect-ratio: 4 / 5"><img src="/assets/noa/revenue-v17/biz-bakery.webp" alt="קרואסון שקדים חצוי" style="display: block; width: 100%; height: 100%; object-fit: cover"><figcaption style="position: absolute; inset-inline: 0; bottom: 0; padding: 40px 14px 14px; background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.82) 70%); font-weight: 800; font-size: 18px">המאפייה שלך</figcaption></figure>
+<figure data-noa-example="salon" style="margin: 0; flex: 1 0 150px; scroll-snap-align: start; position: relative; border-radius: 26px; overflow: hidden; aspect-ratio: 4 / 5"><img src="/assets/noa/revenue-v17/biz-salon.webp" alt="מברשת פן עם שיער מסולסל סביבה" style="display: block; width: 100%; height: 100%; object-fit: cover"><figcaption style="position: absolute; inset-inline: 0; bottom: 0; padding: 40px 14px 14px; background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.82) 70%); font-weight: 800; font-size: 18px">המספרה שלך</figcaption></figure>
+<figure data-noa-example="boutique" style="margin: 0; flex: 1 0 150px; scroll-snap-align: start; position: relative; border-radius: 26px; overflow: hidden; aspect-ratio: 4 / 5"><img src="/assets/noa/revenue-v17/biz-boutique.webp" alt="שמלת סאטן על קולב" style="display: block; width: 100%; height: 100%; object-fit: cover"><figcaption style="position: absolute; inset-inline: 0; bottom: 0; padding: 40px 14px 14px; background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.82) 70%); font-weight: 800; font-size: 18px">הבוטיק שלך</figcaption></figure>
+<figure data-noa-example="lock" style="margin: 0; flex: 1 0 150px; scroll-snap-align: start; position: relative; border-radius: 26px; overflow: hidden; aspect-ratio: 4 / 5"><img src="/assets/noa/revenue-v17/biz-lock.webp" alt="ידית דלת ומפתח במנעול" style="display: block; width: 100%; height: 100%; object-fit: cover"><figcaption style="position: absolute; inset-inline: 0; bottom: 0; padding: 40px 14px 14px; background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.82) 70%); font-weight: 800; font-size: 18px">המנעולים שלך</figcaption></figure>
 <div style="flex: 1 0 150px; scroll-snap-align: start; box-sizing: border-box; border-radius: 26px; aspect-ratio: 4 / 5; border: 2px dashed var(--accent); color: var(--accent); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 12px; text-align: center"><span style="font-size: 14px; font-weight: 700">הבא בתור</span><span style="font-weight: 900; font-size: 22px; line-height: 1.1; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden"><span class="js-name">העסק שלך</span></span></div>
 </div>
 </section>
 
 
 
-<section style="max-width: 1200px; margin: 0 auto; padding: 72px clamp(18px, 4vw, 40px) 56px; display: flex; flex-direction: column; gap: 28px">
+<section data-noa-section="benefits" style="max-width: 1200px; margin: 0 auto; padding: 72px clamp(18px, 4vw, 40px) 56px; display: flex; flex-direction: column; gap: 28px">
 <h2 style="margin: 0; font-weight: 900; font-size: clamp(38px, 5.4vw, 76px); line-height: 0.98; letter-spacing: -0.03em">שלושה דברים שאתה לא עושה.</h2>
 <div style="display: flex; flex-wrap: wrap; gap: 16px">
 <div class="rv" style="flex: 1 1 280px; background: #141416; border-radius: 28px; padding: 30px; display: flex; flex-direction: column; gap: 14px">
@@ -147,7 +147,7 @@ input:focus{outline:none}
 </div>
 </section>
 
-<section style="max-width: 1200px; margin: 0 auto; padding: 24px clamp(18px, 4vw, 40px) 72px">
+<section data-noa-section="price" style="max-width: 1200px; margin: 0 auto; padding: 24px clamp(18px, 4vw, 40px) 72px">
 <div style="background: #141416; border-radius: 36px; padding: clamp(26px, 4.5vw, 56px); display: flex; flex-wrap: wrap; gap: 36px 56px; align-items: center">
 <div style="flex: 999 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 20px">
 <h2 style="margin: 0; font-weight: 900; font-size: clamp(34px, 4.4vw, 60px); line-height: 1; letter-spacing: -0.03em">מה אתה מקבל, וכמה זה עולה.</h2>
@@ -166,12 +166,12 @@ input:focus{outline:none}
 
 
 <div style="font-size: 15px; color: #A1A1A6">משלמים רק אחרי שאישרת את התסריט.</div>
-<a class="act" href="/noa-revenue-lab" data-wa style="height: 60px; box-sizing: border-box; padding: 0 16px; border-radius: 30px; background: var(--accent); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: clamp(13px, 4.6vw, 19px); white-space: nowrap; text-decoration: none">קבל תסריט חינם</a>
+<a class="act" href="/noa-revenue-lab" data-wa data-noa-action="price_cta" style="height: 60px; box-sizing: border-box; padding: 0 16px; border-radius: 30px; background: var(--accent); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: clamp(13px, 4.6vw, 19px); white-space: nowrap; text-decoration: none">קבל תסריט חינם</a>
 </div>
 </div>
 </section>
 
-<section style="max-width: 1200px; margin: 0 auto; padding: 0 clamp(18px, 4vw, 40px) 72px; display: flex; flex-wrap: wrap; gap: 16px">
+<section data-noa-section="fit" style="max-width: 1200px; margin: 0 auto; padding: 0 clamp(18px, 4vw, 40px) 72px; display: flex; flex-wrap: wrap; gap: 16px">
 <div class="rv" style="flex: 1 1 320px; background: #FFFFFF; color: #0A0A0B; border-radius: 28px; padding: 32px; display: flex; flex-direction: column; gap: 14px">
 <h2 style="margin: 0; font-weight: 900; font-size: clamp(28px, 3.2vw, 40px); line-height: 1.05; letter-spacing: -0.02em">זה בשבילך אם</h2>
 <ul style="margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; font-size: 19px; font-weight: 500">
@@ -190,13 +190,13 @@ input:focus{outline:none}
 </div>
 </section>
 
-<section id="cta" style="max-width: 860px; margin: 0 auto; padding: 56px clamp(18px, 4vw, 40px) 104px; display: flex; flex-direction: column; gap: 20px; align-items: center; text-align: center">
+<section id="cta" data-noa-section="final" style="max-width: 860px; margin: 0 auto; padding: 56px clamp(18px, 4vw, 40px) 104px; display: flex; flex-direction: column; gap: 20px; align-items: center; text-align: center">
 <h2 style="margin: 0; font-weight: 900; font-size: clamp(48px, 7.4vw, 108px); line-height: 0.94; letter-spacing: -0.04em">התור של העסק שלך.</h2>
 <p style="margin: 0; font-size: 21px; color: #C7C7CC">שלח שם. קבל תסריט. עד אז, 0 ₪.</p>
 <div style="display: flex; flex-wrap: wrap; gap: 6px; padding: 6px; background: #17171A; border: 1px solid #2C2C30; border-radius: 34px; width: 100%; max-width: 620px; box-sizing: border-box">
 <label for="biz2" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)">שם העסק שלך</label>
-<input id="biz2" type="text" data-biz placeholder="שם העסק שלך" autocomplete="organization" maxlength="40" style="flex: 1 1 180px; min-width: 0; height: 56px; box-sizing: border-box; border: 0; background: transparent; color: #FFFFFF; padding: 0 20px; font-family: inherit; font-size: 19px; text-align: start">
-<a class="act" href="/noa-revenue-lab" data-wa style="flex: 1 0 auto; max-width: 100%; height: 56px; box-sizing: border-box; padding: 0 14px; border-radius: 28px; background: var(--accent); display: inline-flex; align-items: center; justify-content: center; gap: 10px; font-weight: 800; font-size: clamp(13px, 4.6vw, 18px); white-space: nowrap; text-decoration: none">
+<input id="biz2" data-noa-action="final_input" type="text" data-biz placeholder="שם העסק שלך" autocomplete="organization" maxlength="40" style="flex: 1 1 180px; min-width: 0; height: 56px; box-sizing: border-box; border: 0; background: transparent; color: #FFFFFF; padding: 0 20px; font-family: inherit; font-size: 19px; text-align: start">
+<a class="act" href="/noa-revenue-lab" data-wa data-noa-action="final_cta" style="flex: 1 0 auto; max-width: 100%; height: 56px; box-sizing: border-box; padding: 0 14px; border-radius: 28px; background: var(--accent); display: inline-flex; align-items: center; justify-content: center; gap: 10px; font-weight: 800; font-size: clamp(13px, 4.6vw, 18px); white-space: nowrap; text-decoration: none">
 <span>קבל תסריט חינם</span>
 <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H5"></path><path d="M11 6l-6 6 6 6"></path></svg>
 </a>
@@ -204,10 +204,10 @@ input:focus{outline:none}
 <div style="font-size: 15px; color: #A1A1A6">590 ₪ · רק לאחר אישור התסריט</div>
 </section>
 
-<footer style="border-top: 1px solid #1F1F23; padding: 28px clamp(18px, 4vw, 40px); display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: center; font-size: 14px; color: #A1A1A6">
+<footer data-noa-section="footer" style="border-top: 1px solid #1F1F23; padding: 28px clamp(18px, 4vw, 40px); display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: center; font-size: 14px; color: #A1A1A6">
 <span>FRONT</span>
-<a href="/privacy" style="color: #A1A1A6">פרטיות</a>
-<a href="/accessibility" style="color: #A1A1A6">נגישות</a>
+<a data-noa-action="privacy" href="/privacy" style="color: #A1A1A6">פרטיות</a>
+<a data-noa-action="accessibility" href="/accessibility" style="color: #A1A1A6">נגישות</a>
 </footer>
 
 </div>
@@ -221,4 +221,4 @@ input:focus{outline:none}
  document.querySelectorAll('[data-wa]').forEach(a=>a.addEventListener('click',e=>{e.preventDefault();sessionStorage.setItem('noa-lab-business',inputs[0]?.value.trim()||'');location.href='/noa-revenue-lab';}));
  const v=document.querySelector('.js-loop');if(v&&matchMedia('(prefers-reduced-motion: reduce)').matches){v.removeAttribute('autoplay');v.pause();}
 })();
-</script></body></html>
+</script><script type="module" src="/assets/noa/behavior.js"></script></body></html>

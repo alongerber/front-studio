@@ -7,7 +7,7 @@ import { adSignal } from '../../lib/noa-measure.js';
 // Serve the same HTML on the first request. Telemetry must never hold up the hero.
 const page = readFileSync(new URL('../../noa.html', import.meta.url), 'utf8');
 const newPage=readFileSync(new URL('../../noa-revenue-preview.html',import.meta.url),'utf8');
-const livePage=newPage.replace('תצוגת בדיקה','').replace('<body','<body data-offer="noa"')
+const livePage=newPage.replace('תצוגת בדיקה','').replace('<body','<body data-offer="noa"').replace('data-noa-behavior="preview"','data-noa-behavior="live"')
   .replaceAll('href="/noa-revenue-lab"','href="https://wa.me/972559501280?text='+encodeURIComponent('היי נועה, אשמח לשורת פתיחה. העסק שלי:')+'"')
   .replace(/<script>\s*\(function\(\)\{[\s\S]*?<\/script>/,'<script src="/assets/diagnostics.js"></script><script src="/assets/noa/revenue-live.js" defer></script>');
 export function GET(request) {

@@ -20,7 +20,7 @@ async function api(action,payload={}){
  if(!r.ok||!d.ok)throw Error(d.error||'lab_unavailable');token=d.token;latest=d.analysis;return d;
 }
 const row=(label,value,quote)=>{const e=node('div',null,'fact'); e.append(node('strong',label+': '+value));if(quote)e.append(node('span','מתוך השיחה: ״'+quote+'״','quote'));return e;};
-function render(a){
+function render(a){const c=a.creative;el('creative').textContent=c?c.directions+' כיוונים נבדקו · מנגנון נבחר: '+c.mechanism+' · '+Object.entries(c.scores).map(([k,v])=>({specificity:'ספציפיות',surprise:'הפתעה',clarity:'בהירות',voice:'קול נועה',sell:'מכירה'})[k]+': '+v+'/10').join(' · '):'עדיין לא נכתב תסריט.';
  el('status').textContent=(stages[a.stage]||a.stage)+' · '+(a.pilot==='observe'?'מדידה בלבד':'בדיקת המשך')+' · '+(a.model.endsWith('6.2-sol')?'Sol 6.2':'4.1 זמני');
  el('facts').replaceChildren();const fs=Object.entries(a.facts||{});if(!fs.length)el('facts').textContent='עוד אין מידע.';fs.forEach(([f,v])=>el('facts').append(row(factLabels[f]||f,v.value,v.quote)));
  el('objection').replaceChildren();if(a.objection){el('objection').append(row('חשש',objectionLabels[a.objection.kind]||a.objection.kind,a.objection.quote),node('p','השערה לבדיקה: '+a.objection.hypothesis,'small'));}else el('objection').textContent='עוד לא זוהה חשש ממשי.';
@@ -42,5 +42,5 @@ async function start(){if(busy)return;setBusy(true);token=null;el('messages').re
 el('reset').addEventListener('click',start);
 el('pilot').addEventListener('change',start);
 el('model').addEventListener('change',start);
-el('composer').addEventListener('submit',async(e)=>{e.preventDefault();if(busy||!token)return;const value=el('message').value.trim();if(!value)return;setBusy(true);try{const d=await api('message',{text:value});msg('user',value);el('message').value='';msg('noa',d.reply);render(d.analysis);notice('מענה מהמודל הנבחר; לא נשלח ללקוח אמיתי.');}catch(e){notice(errors[e.message]||'לא התקבלה תשובה. ההודעה לא נרשמה; אפשר לנסות שוב.',true);}finally{setBusy(false);}});
+el('composer').addEventListener('submit',async(e)=>{e.preventDefault();if(busy||!token)return;const value=el('message').value.trim();if(!value)return;setBusy(true);notice('נועה בוחנת את מה שכתבת. אם צריך תסריט, שלושה כיוונים ייבחנו לפני שתקבל את הטוב ביותר.');try{const d=await api('message',{text:value});msg('user',value);el('message').value='';msg('noa',d.reply);render(d.analysis);notice('מענה מהמודל הנבחר; לא נשלח ללקוח אמיתי.');}catch(e){notice(errors[e.message]||'לא התקבלה תשובה. ההודעה לא נרשמה; אפשר לנסות שוב.',true);}finally{setBusy(false);}});
 start();

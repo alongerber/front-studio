@@ -1,6 +1,8 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { newState, view, turn, control, requiresModel, MODEL, MAX_TURNS } from '../../lib/noa-revenue-core.js';
-import { infer, QA_MODEL, EDITOR_RULE } from '../../lib/noa-revenue-gateway.js';
+import { behaviorReport } from '../../lib/noa-behavior.js';
+import { QA_MODEL } from '../../lib/noa-revenue-gateway.js';
+import { generateRevenueTurn } from '../../lib/noa-creative-room.js';
 
 export const config = { maxDuration: 60 };
 const response=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-robots-tag':'noindex, nofollow','referrer-policy':'no-referrer'}});
@@ -44,6 +46,10 @@ export async function POST(request) {
     if(key.length>120||!equal(hash(key),c.keyHash))throw fail('access_required',401);
     const raw=await request.text();if(raw.length>120000)throw fail('too_large',413);
     let b;try{b=JSON.parse(raw);}catch{throw fail('invalid_json',400);}
+    if(b.action==='behavior_report'){
+      throttle();const behavior=await behaviorReport(Math.max(1,Math.min(30,Number(b.days)||7)),{qaOnly:true});
+      return response({ok:true,environment:'preview',checked_at:new Date().toISOString(),behavior});
+    }
     if(b.action==='start'){
       throttle();
       const model=b.qaModel===true?QA_MODEL:MODEL;
@@ -60,22 +66,12 @@ export async function POST(request) {
     if(s.turns>=MAX_TURNS)throw fail('turn_limit',429);
     if(!requiresModel(s,input))return response(publicReply(turn(s,input),c));
     throttle();if((s.usage?.calls||0)>=30)throw fail('lab_call_limit',429);
-    let final, u=s.usage, correction='';
-    for(let i=0;i<2;i++){
-      const result=await infer(s,input,correction);
-      u=totalUsage(u,result.usage);
-      try{
-        if(result.response.intent==='script'&&s.model===MODEL){
-          const edited=await infer(s,input,EDITOR_RULE,fetch,null,{candidate:result.response.script,timeoutMs:18000});
-          u=totalUsage(u,edited.usage);
-          if(edited.response.intent!=='script')throw Error('editor_invalid');
-          final=turn(s,input,{...result.response,script:edited.response.script});
-        }else final=turn(s,input,result.response);
-        break;
-      }catch(e){
-        correction='הטיוטה הקודמת לא עברה את כללי השרת. תקני בלי לשנות עובדות: '+e.message+'. החזירי JSON מלא. אם תסריט, 70–100 מילים, אין מחיר אחר ואין קישור. אם שאלה, רק אחת.';
-        if(i===1||result.response.intent==='script')throw fail('quality_retry_required',422);
-      }
+    let u=s.usage,final;
+    try{
+      final=await generateRevenueTurn(s,input,{budgetMs:52000,initialTimeout:18000,beforeCall:()=>{if((u?.calls||0)>=30)throw fail('lab_call_limit',429);},onUsage:usage=>{u=totalUsage(u,usage);}});
+    }catch(e){
+      if(['sol_requires_credits','model_unavailable','model_identity_unavailable','model_output_incomplete','model_output_invalid','lab_call_limit'].includes(e.message))throw e;
+      throw fail('quality_retry_required',422);
     }
     final.state.usage=u;
     return response(publicReply(final,c));
