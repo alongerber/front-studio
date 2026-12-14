@@ -20,7 +20,7 @@ async function api(action,payload={}){
  if(!r.ok||!d.ok){const e=Error(d.error||'lab_unavailable');e.detail=d.detail;e.usage=d.usage;throw e;}token=d.token;latest=d.analysis;return d;
 }
 const row=(label,value,quote)=>{const e=node('div',null,'fact'); e.append(node('strong',label+': '+value));if(quote)e.append(node('span','מתוך השיחה: ״'+quote+'״','quote'));return e;};
-function render(a){const c=a.creative;el('creative').textContent=c?c.directions+' כיוונים נבדקו · מנגנון נבחר: '+c.mechanism+' · '+Object.entries(c.scores).map(([k,v])=>({specificity:'ספציפיות',surprise:'הפתעה',clarity:'בהירות',voice:'קול נועה',sell:'מכירה'})[k]+': '+v+'/10').join(' · '):'עדיין לא נכתב תסריט.';
+function render(a){const c=a.creative;el('creative').textContent=c?c.directions+' כיוונים נבדקו · מנגנון נבחר: '+({moment:'רגע הצורך',confession:'וידוי',objection:'היפוך התנגדות'})[c.mechanism]+' · '+Object.entries(c.scores).map(([k,v])=>({specificity:'ספציפיות',surprise:'הפתעה',clarity:'בהירות',voice:'קול נועה',sell:'מכירה'})[k]+': '+v+'/10').join(' · '):'עדיין לא נכתב תסריט.';
  el('status').textContent=(stages[a.stage]||a.stage)+' · '+(a.pilot==='observe'?'מדידה בלבד':'בדיקת המשך')+' · '+(a.model.endsWith('6.2-sol')?'Sol 6.2':'4.1 זמני');
  el('facts').replaceChildren();const fs=Object.entries(a.facts||{});if(!fs.length)el('facts').textContent='עוד אין מידע.';fs.forEach(([f,v])=>el('facts').append(row(factLabels[f]||f,v.value,v.quote)));
  el('objection').replaceChildren();if(a.objection){el('objection').append(row('חשש',objectionLabels[a.objection.kind]||a.objection.kind,a.objection.quote),node('p','השערה לבדיקה: '+a.objection.hypothesis,'small'));}else el('objection').textContent='עוד לא זוהה חשש ממשי.';

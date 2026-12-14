@@ -1,23 +1,35 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {newState} from '../lib/noa-revenue-core.js';
+import {newState,spokenOnly} from '../lib/noa-revenue-core.js';
 import {generateRevenueTurn,validRoom,validJudge} from '../lib/noa-creative-room.js';
 const script='אני מעדיפה כשהמפתח נשאר אצלך.\nאבל לפעמים הוא מחליט להישאר בצד השני של הדלת.\nזה הרגע שבו אתה עומד בחוץ ומגלה שהכיס שלך הרבה יותר ריק משחשבת.\nאני מכירה דרך להיכנס בלי ללחוץ בכוח.\nרמי מנעולים בקריות פותח דלתות בלי לשבור צילינדר, וזה בדיוק השירות שאתה מחפש כשננעלת בחוץ. לא צריך להתחיל להתווכח עם הידית או לנסות לפרק את הדלת בעצמך. אם נתקעת בחוץ, תתקשר לרמי מנעולים ותספר לו מה קרה. את הדלת, תשאיר לו.';
-const room={directions:['פתיחה דו משמעית','אנלוגיה','היפוך ויזואלי'].map((mechanism,i)=>({mechanism,hook:'כיוון '+i,literal_anchor:'פתיחת דלתות בלי לשבור צילינדר',second_turn:'תפנית '+i,visual_payoff:'מפתח'}))};
-const judge={chosen_mechanism:room.directions[0].mechanism,script,first_turn:'אני מעדיפה כשהמפתח נשאר אצלך.',second_turn:'אני מכירה דרך להיכנס בלי ללחוץ בכוח.',literal_first:'המפתח',literal_second:'פתיחה בלי לשבור',scores:{specificity:9,surprise:8,clarity:9,voice:9,sell:8},ready:true};
+const hooks=['אני מעדיפה כשהמפתח נשאר אצלך.','אני מכירה דלתות שלא מקשיבות.','אין לי סבלנות למפתחות עקשנים.'];
+const room={directions:['moment','confession','objection'].map((mechanism,i)=>({mechanism,hook:hooks[i],literal_anchor:'פתיחת דלתות בלי לשבור צילינדר',second_turn:'אני מכירה דרך להיכנס בלי ללחוץ בכוח.',script:script.replace(hooks[0],hooks[i])}))};
+const candidates=room.directions.map((d,i)=>({index:i+1,script:d.script,mechanism:d.mechanism}));
+const judge={chosen_index:1,heard_offer:'פתיחת דלתות',heard_action:'תתקשר לרמי',offer_line:'רמי מנעולים בקריות פותח דלתות בלי לשבור צילינדר',action_line:'תתקשר לרמי מנעולים',memorable_line:'אני מכירה דרך להיכנס בלי ללחוץ בכוח.',why_memorable:'הפעולה היא פתיחת דלת',first_turn:hooks[0],second_turn:'אני מכירה דרך להיכנס בלי ללחוץ בכוח.',scores:{specificity:9,surprise:8,clarity:9,voice:9,sell:8},ready:true};
 const input='רמי מנעולים בקריות פותח דלתות בלי לשבור צילינדר';
 const first={intent:'script',script:'טיוטה ראשונה שלא מועברת',reply:'',facts:[{field:'offer',value:'פותח דלתות בלי לשבור צילינדר',quote:input}],objection:{kind:'none',quote:'',hypothesis:''},need:{kind:'none',quote:''},resolved:false};
-const fake=(bad=false)=>async(s,t,r,f,k,o)=>({response:o.schemaName==='noa_creative_directions'?room:o.schemaName==='noa_creative_final'?{...judge,ready:!bad}:first,usage:{input:100,output:100}});
-test('three model calls, only selected script passes commercial state transition',async()=>{
+const fake=(bad=false)=>async(s,t,r,f,k,o)=>{
+ if(o.schemaName==='noa_creative_final'){
+  assert.equal(o.blindMessages.length,2);const sent=JSON.parse(o.blindMessages[1].content);
+  assert.ok(sent.every(row=>Object.keys(row).sort().join(',')==='index,script'));
+  assert.notEqual(o.blindMessages[1].content,JSON.stringify({input}));
+  return {response:{...judge,ready:!bad},usage:{input:100,output:100}};
+ }
+ return {response:o.schemaName==='noa_creative_directions'?room:first,usage:{input:100,output:100}};
+};
+test('blind reader receives only three spoken candidates; selected exact script goes through commercial state transition',async()=>{
  let calls=0;
  const out=await generateRevenueTurn(newState({business:'רמי מנעולים'}),input,{inferFn:fake(),beforeCall:()=>{calls++;}});
- assert.equal(calls,3);assert.equal(out.state.script,script);assert.equal(out.state.creative.directions,3);assert.equal(out.state.stage,'draft');
- assert.ok(!out.reply.includes('טיוטה ראשונה'));assert.ok(!out.reply.includes('היפוך ויזואלי'));
+ assert.equal(calls,3);assert.equal(out.state.script,script);assert.equal(out.state.creative.directions,3);assert.equal(out.state.creative.format,'spoken_single_take');assert.equal(out.state.stage,'draft');
+ assert.ok(!out.reply.includes('טיוטה ראשונה'));
 });
-test('rejects low grades, generic hooks, invisible quote, non-distinct rooms and rejected final',async()=>{
+test('rejects scene and direction text, low grades, non-distinct rooms, unsupported offer and rejected final',async()=>{
+ for(const s of ['[שוט ראשון] שלום','נועה: שלום','(מסתכלת למצלמה) שלום','סצנה: מוסך'])assert.equal(spokenOnly(s),false);
+ assert.equal(spokenOnly('אני אוהבת משפטים קצרים. ומה העסק שלך?'),true);
  assert.equal(validRoom({...room,directions:[room.directions[0],room.directions[0],room.directions[0]]}),false);
- assert.equal(validJudge({...judge,scores:{...judge.scores,surprise:5}},room),false);
- assert.equal(validJudge({...judge,first_turn:'לא מתוך התסריט'},room),false);
- assert.equal(validJudge({...judge,script:'אתם מכירים את הרגע?\n'+script},room),false);
+ assert.equal(validJudge({...judge,scores:{...judge.scores,surprise:5}},candidates),false);
+ assert.equal(validJudge({...judge,first_turn:'לא מתוך התסריט'},candidates),false);
+ assert.equal(validJudge(judge,candidates,{offer:'תספורות'}),false);
  await assert.rejects(generateRevenueTurn(newState(),input,{inferFn:fake(true)}),/creative_quality_gate/);
 });

@@ -26,7 +26,7 @@
   if (noa) F.noaChannel = siteChannel;
   var campaign = (noa || orderPage) ? 'noa_' + siteChannel : campaigns.indexOf(tag) >= 0 ? tag : 'other';
   var ua = navigator.userAgent || '';
-  var context = /instagram/i.test(ua) ? 'instagram' : /fban|fbav/i.test(ua) ? 'facebook' : /mobi|iphone|android/i.test(ua) ? 'mobile' : 'desktop';
+  var context = /instagram/i.test(ua) ? 'instagram' : /fban|fbav|fb_iab|fb4a|fbios|fbss/i.test(ua) ? 'facebook' : /mobi|iphone|ipad|android/i.test(ua) ? 'mobile' : 'desktop';
   F.diagnostic = function (event) {
     if (behavioral.includes(event) && !noa && !orderPage) return;
     if (event === 'measured_visit' && F.consent?.().analytics !== 'granted') return;

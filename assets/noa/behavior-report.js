@@ -15,7 +15,7 @@ function render(){
  const visible=count('visible'),exits=count('exit_reported'),watch=count('video_play'),time=count('page_seconds');
  const avg=(a,b)=>a===null||!b?null:a/b;
  el('behavior-status').textContent=qaOnly?'בדיקות בלבד · אינן חלק מהקמפיין':!visible?'אין עדיין נתוני שימוש מהגרסה החדשה.':'נספרו הצגות דף (לא אנשים ייחודיים).';
- el('behavior-cards').replaceChildren(...[['עמודים שנראו',f(visible)],['זמן גלוי ממוצע שנמדד',seconds(avg(time,visible))],['עמודים עם ניגון וידאו גלוי',f(watch)],['זמן וידאו ממוצע שנמדד',seconds(avg(count('video_seconds'),watch))],['עזיבות דף שדווחו',f(exits)],['עזיבה ראשונה ללא לחיצה לפנייה',f(count('exit_without_cta'))]].map(([label,val])=>{const c=n('div',undefined,'metric');c.append(n('span',label,'small'),n('strong',val));return c;}));
+ el('behavior-cards').replaceChildren(...[['בקשות דף (שרת)',f(count('server_request'))],['טעינות מקדימות (לא קהל)',f(count('prefetch'))],['עמודים שנראו',f(visible)],['זמן גלוי ממוצע שנמדד',seconds(avg(time,visible))],['עמודים עם ניגון וידאו גלוי',f(watch)],['זמן וידאו ממוצע שנמדד',seconds(avg(count('video_seconds'),watch))],['עזיבות דף שדווחו',f(exits)],['עזיבה ראשונה ללא לחיצה לפנייה',f(count('exit_without_cta'))],['הוסתר אחרי לחיצה לפנייה',f(count('cta_backgrounded'))]].map(([label,val])=>{const c=n('div',undefined,'metric');c.append(n('span',label,'small'),n('strong',val));return c;}));
  drawProgress(el('b-scroll'),scrollLevels.map(x=>['גללו לפחות '+x+'%',count('scroll_'+x)]),visible);
  drawProgress(el('b-time'),timeLevels.map(x=>['לפחות '+x+' שניות',count('time_'+x)]),visible);
  drawProgress(el('b-video'),filmLevels.map(x=>['לפחות '+x+' שניות ניגון גלוי',count('video_time_'+x)]),watch);
@@ -25,7 +25,7 @@ function render(){
  const clickTable=el('b-actions');clickTable.replaceChildren();const c=n('table'),ch=n('tr');['פעולה','נראתה','עמודים עם פעולה','פער ללא פעולה*','שיעור פעולה מתוך חשיפה','סה״כ פעולות'].forEach(x=>ch.append(n('th',x)));c.append(ch);
  for(const key of actions){const seen=count('action_seen_'+key),clicked=count('action_'+key),tr=n('tr');[names[key],f(seen),f(clicked),f(seen===null||clicked===null||clicked>seen?null:seen-clicked),percent(clicked,seen),f(count('action_clicks_'+key))].forEach(x=>tr.append(n('td',x)));c.append(tr);}clickTable.append(c);
  drawProgress(el('b-examples'),examples.map(k=>[names[k],count('example_seen_'+k)]),visible);
- el('b-video-health').textContent='שגיאת וידאו: '+f(count('video_error'))+' · המתנה לניגון: '+f(count('video_wait'))+' · הסרטון היחיד בגרסה זו הוא לולאת הפתיח; דוגמאות העסקים הן תמונות.';
+ el('b-video-health').textContent='שגיאת וידאו: '+f(count('video_error'))+' · המתנה לניגון: '+f(count('video_wait'))+' · ניגון אוטומטי לא החל: '+f(count('video_autoplay_blocked'))+' · ניגון ידני: '+f(count('video_manual_play'))+' · הסרטון היחיד בגרסה זו הוא לולאת הפתיח; דוגמאות העסקים הן תמונות.';
  const latest=rows.length?Math.max(...rows.map(r=>new Date(r.updated_at).getTime())):null;
  el('b-freshness').textContent=latest?'דיווח אחרון: '+new Date(latest).toLocaleString('he-IL',{timeZone:'Asia/Jerusalem'}):'אין דיווח בטווח הנבחר.';
 }

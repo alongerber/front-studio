@@ -24,8 +24,9 @@ test('isolated DB: verified script approval, paywall, one order, immutable scrip
  await assert.rejects(issueRevenueCheckout(lead),/script_approval_required/);
  let calls=0;
  const finalScript=script.replace('יש אנשים שמקשיבים למנוע שלהם רק כשהוא מתחיל לדבר בחזרה.','יש אנשים שמקשיבים למנוע שלהם רק כשהוא מתחיל לדבר בחזרה.\n').replace('אני דווקא אוהבת לשמוע דברים בזמן.','אני דווקא אוהבת לשמוע דברים בזמן.\n');
- const directions=['מנגנון 1','מנגנון 2','מנגנון 3'].map((mechanism,i)=>({mechanism,hook:'פתיח '+i,literal_anchor:'בדיקות רכב',second_turn:'פאנץ '+i,visual_payoff:'מנוע'}));
- const inferFn=async(s,t,r,f,k,o)=>{calls++;return {response:o.schemaName==='noa_creative_directions'?{directions}:o.schemaName==='noa_creative_final'?{chosen_mechanism:directions[0].mechanism,script:finalScript,first_turn:'יש אנשים שמקשיבים למנוע שלהם רק כשהוא מתחיל לדבר בחזרה.',second_turn:'אני דווקא אוהבת לשמוע דברים בזמן.',literal_first:'מנוע',literal_second:'בדיקת רעש',scores:{specificity:8,surprise:8,clarity:9,voice:8,sell:9},ready:true}:data}};
+ const hooks=['יש אנשים שמקשיבים למנוע שלהם רק כשהוא מתחיל לדבר בחזרה.','אני מקשיבה למנוע לפני שהוא מרים את הקול.','מכונית לא צריכה לצעוק כדי שנקשיב.'];
+ const directions=['moment','confession','objection'].map((mechanism,i)=>({mechanism,hook:hooks[i],literal_anchor:'בדיקות רכב',second_turn:'אני דווקא אוהבת לשמוע דברים בזמן.',script:finalScript.replace(hooks[0],hooks[i])}));
+ const inferFn=async(s,t,r,f,k,o)=>{calls++;return {response:o.schemaName==='noa_creative_directions'?{directions}:o.schemaName==='noa_creative_final'?{chosen_index:1,heard_offer:'בדיקות רכב',heard_action:'שלחו הודעה',offer_line:'במוסך דוד מטפלים ברכב',action_line:'שלחו הודעה למוסך דוד',memorable_line:'אני דווקא אוהבת לשמוע דברים בזמן.',why_memorable:'בדיקת רעש בזמן',first_turn:hooks[0],second_turn:'אני דווקא אוהבת לשמוע דברים בזמן.',scores:{specificity:8,surprise:8,clarity:9,voice:8,sell:9},ready:true}:data}};
  const first=await revenueTurn({contact:c,route,channel,message:m,input:'בדיקות רכב',inferFn});
  assert.equal(first.kind,'script');assert.equal(calls,3);
  const premature=await revenueTurn({contact:c,route,channel,message:{id:'input2'},input:'מאשר',inferFn});

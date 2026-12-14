@@ -5,7 +5,7 @@ export const scrollLevels=[25,50,75,90,100];
 export const timeLevels=[5,10,20,30,60,120];
 export const filmLevels=[3,5,10,20,30,60];
 export const coverLevels=[25,50,75,95];
-const flags=['visible','exit_reported','exit_without_cta','exit_after_cta','video_seen','video_play','video_error','video_wait','name_entered','video_full_pass'];
+const flags=['visible','exit_reported','exit_without_cta','exit_after_cta','video_seen','video_play','video_error','video_wait','name_entered','video_full_pass','video_manual_play','video_autoplay_blocked','cta_backgrounded'];
 export const behaviorKeys=new Set([...flags,...scrollLevels.map(n=>'scroll_'+n),...timeLevels.map(n=>'time_'+n),...filmLevels.map(n=>'video_time_'+n),...coverLevels.map(n=>'video_cover_'+n),...sections.flatMap(k=>['seen_'+k,'seconds_'+k,'last_'+k,'last_no_cta_'+k]),...examples.map(k=>'example_seen_'+k),...actions.flatMap(k=>['action_seen_'+k,'action_'+k,'action_clicks_'+k]),'page_seconds','video_seconds']);
 export const isCounter=k=>k==='page_seconds'||k==='video_seconds'||k.startsWith('seconds_')||k.startsWith('action_clicks_');
 // A single in-memory page instance; nothing is persisted in storage or transmitted to identify it.

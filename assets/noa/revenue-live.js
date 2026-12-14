@@ -16,7 +16,10 @@
   try{
    const code=Array.from(crypto.getRandomValues(new Uint8Array(10)),b=>b.toString(16).padStart(2,'0')).join('');
    a.href=wa(prefix+' '+(inputs[0]?.value.trim()||'')+'\nקוד פנייה: '+code+(ad?' · מודעה: '+ad:''));
-   fetch('/api/noa/handoff',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',keepalive:true,headers:{'content-type':'application/json'},body:JSON.stringify({code,ad,channel,qa})}).catch(()=>{});
+   const payload=JSON.stringify({code,ad,channel,qa});
+   // A handoff is idempotent and the native link must never wait for it.
+   let queued=false;try{queued=typeof navigator.sendBeacon==='function'&&navigator.sendBeacon('/api/noa/handoff',new Blob([payload],{type:'application/json'}));}catch{}
+   if(!queued)fetch('/api/noa/handoff',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',keepalive:true,headers:{'content-type':'application/json'},body:payload}).catch(()=>{});
   }catch{}
  }));
  const v=document.querySelector('.js-loop');
