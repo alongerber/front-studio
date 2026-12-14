@@ -68,11 +68,11 @@ export async function POST(request) {
     throttle();if((s.usage?.calls||0)>=30)throw fail('lab_call_limit',429);
     let u=s.usage,final;
     try{
-      final=await generateRevenueTurn(s,input,{budgetMs:100000,initialTimeout:18000,qualityProfile:s.model===MODEL?'deep':'bounded',beforeCall:()=>{if((u?.calls||0)>=30)throw fail('lab_call_limit',429);},onUsage:usage=>{u=totalUsage(u,usage);}});
+      final=await generateRevenueTurn(s,input,{budgetMs:110000,initialTimeout:18000,qualityProfile:s.model===MODEL?'deep':'bounded',beforeCall:()=>{if((u?.calls||0)>=30)throw fail('lab_call_limit',429);},onUsage:usage=>{u=totalUsage(u,usage);}});
     }catch(e){
       if(['sol_requires_credits','model_unavailable','model_identity_unavailable','model_output_incomplete','model_output_invalid','lab_call_limit'].includes(e.message))throw e;
       // QA-only diagnostics: reason code, no draft or customer content in logs.
-      const detail=/^(?:creative_(?:timeout_\w+|deadline|room_invalid(?::(?:structure|format_\d+_length_\d+_guard_\d+))?|quality_gate:judge_\w+)|script_validation)$/.test(e.message)?e.message:'validation';
+      const detail=/^(?:creative_(?:timeout_\w+|deadline|room_invalid(?::(?:structure|fact_bank|format_\d+_length_\d+_guard_\d+))?|quality_gate:judge_\w+)|script_validation)$/.test(e.message)?e.message:'validation';
       console.info('[noa creative QA]',detail,'calls',u?.calls||0);
       return response({ok:false,error:'quality_retry_required',detail,usage:u},422);
     }
