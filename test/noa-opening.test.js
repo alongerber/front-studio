@@ -32,25 +32,25 @@ function modelReturns(...drafts) {
   return requests;
 }
 const user = content => ({role:'user', content});
-test('the migrated default and an existing GPT-5 override both use Sol', async () => {
+test('the available default and an existing GPT-5 override both use GPT-4.1', async () => {
   for (const previousModel of [undefined, 'openai/gpt-5']) {
     if (previousModel) process.env.NOA_MODEL = previousModel;
     else delete process.env.NOA_MODEL;
     const calls = modelReturns({kind:'chat',reply:'590 ₪ לסרטון.'});
     assert.equal((await generateNoaReply([user('מה המחיר?')])).reply,'590 ₪ לסרטון.');
-    assert.equal(calls[0].model,'openai/gpt-6.2-sol');
-    assert.equal(calls[0].reasoning_effort,'low');
+    assert.equal(calls[0].model,'openai/gpt-4.1');
+    assert.equal(calls[0].reasoning_effort,undefined);
   }
 });
-test('the workshop can fall back without calling the retired model', async () => {
-  process.env.NOA_MODEL = 'openai/gpt-4.1';
+test('an explicitly enabled Sol workshop can fall back to the available default', async () => {
+  process.env.NOA_MODEL = 'openai/gpt-6.2-sol';
   const answer = {reply:'נפתח במזוודה.',draft:'מכירת מזכרות; שוט עם מזוודה.'};
   const calls = modelReturns(null,answer);
   const actual = await writeWorkshopTurn({business_name:'חנות מזכרות'}, {draft:'',turns:[]}, 'תציעי כיוון לסרטון');
   assert.deepEqual(actual,answer);
-  assert.deepEqual(calls.map(call=>call.model),['openai/gpt-4.1','openai/gpt-6.2-sol']);
-  assert.equal(calls[0].reasoning_effort,undefined);
-  assert.equal(calls[1].reasoning_effort,'low');
+  assert.deepEqual(calls.map(call=>call.model),['openai/gpt-6.2-sol','openai/gpt-4.1']);
+  assert.equal(calls[0].reasoning_effort,'low');
+  assert.equal(calls[1].reasoning_effort,undefined);
 });
 test('a bare product gets the grounded version when the suggested teaser misses the product', async () => {
   const alternative = 'מה יש לך בתיק? גם חיתולים למבוגרים הם עניין פרטי.';
@@ -178,8 +178,8 @@ test('a second editor may select the strongest candidate after the first editor 
   const calls=modelReturns({kind:'opening',subject:'שענות',reply:first,alternative:other},null,
     {choice:'2',subject:'שענות',heard:'השעון של סבא',rewrite:''});
   assert.equal((await generateNoaReply([user(brief)])).reply,other);
-  assert.deepEqual(calls.slice(1).map(call=>call.model),['openai/gpt-6.2-sol','openai/gpt-4.1']);
-  assert.equal(calls[1].reasoning_effort, 'low');
+  assert.deepEqual(calls.slice(1).map(call=>call.model),['openai/gpt-4.1','openai/gpt-4.1-mini']);
+  assert.equal(calls[1].reasoning_effort, undefined);
   assert.equal(calls[2].reasoning_effort, undefined);
 });
 
@@ -280,6 +280,7 @@ test('Noa presents her fixed price without implying an entry price or rewriting 
 
 
 test('a sales discovery question survives the creative audience filter', async () => {
+  process.env.NOA_MODEL = 'openai/gpt-6.2-sol';
   const question = 'איזה קהל תרצו להביא לטיפול הזה?';
   const calls = modelReturns({situation:'discovery',kind:'clarify',reply:question});
   const start = Date.now();

@@ -23,7 +23,7 @@ export const GET = handle(async request => {
   if (process.env.VERCEL_ENV !== 'preview') return json({error:'not_found'},404);
   const key = new URL(request.url).searchParams.get('case');
   if (!Object.hasOwn(cases,key)) return json({error:'unknown_case'},400);
-  const claimed = await q("INSERT INTO rate_limits (bucket,win_start,hits) VALUES ($1,'2026-12-14 00:00:00+00',1) ON CONFLICT DO NOTHING RETURNING hits",['noa-sol-migration-qa-v1:'+key]);
+  const claimed = await q("INSERT INTO rate_limits (bucket,win_start,hits) VALUES ($1,'2026-12-14 00:00:00+00',1) ON CONFLICT DO NOTHING RETURNING hits",['noa-sol-migration-qa-v2:'+key]);
   if (!claimed.length) return json({error:'already_run'},409);
   const start=Date.now();
   const result=key==='workshop'
