@@ -64,6 +64,7 @@ test('grounded detail unlocks two distinct contexts, blind readback and fact aud
 test('source overlap, fabricated evidence, unsupported or invented CTA stop release',async()=>{
  const tests=[
   {opts:{writerFn:()=>({...writer,middle:[writer.middle[0],writer.middle[0]]})},failure:/research_middle_invalid/},
+  {opts:{writerFn:()=>({...writer,script:script.replace('אני אוהבת להוציא מהמטבח ארוחה מלאה.', 'אני מבקשת להבהיר שהשם מתייחס לשיטת ההכנה.')})},failure:/research_middle_invalid/},
   {reader:{...readFor(1),action_line:'קישור שלא הופיע בתסריט'},failure:/research_reader_declined/},
   {opts:{audit:{...goodAudit,action_matches:false}},failure:/research_fact_mismatch/},
   {opts:{audit:{...goodAudit,faithful:false}},failure:/research_fact_mismatch/}
