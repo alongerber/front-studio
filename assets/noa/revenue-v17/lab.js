@@ -13,16 +13,22 @@ const errors={sol_requires_credits:'GPT-6.2 Sol עדיין חסום בחשבון
 function node(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;}
 function msg(role,text){const b=node('div',null,'bubble '+role);if(role!=='note')b.append(node('span',role==='noa'?'נועה':'אתה','who'));b.append(document.createTextNode(text));el('messages').append(b);el('messages').scrollTop=el('messages').scrollHeight;return b;}
 function notice(text,error=false){el('notice').textContent=text;el('notice').className=error?'error':'';}
-function setBusy(v){busy=v;el('send').disabled=v;el('reset').disabled=v;el('pilot').disabled=v;el('model').disabled=v;document.querySelectorAll('#actions button').forEach(b=>b.disabled=v);}
+function setBusy(v){busy=v;el('send').disabled=v;el('reset').disabled=v;el('pilot').disabled=v;el('model').disabled=v;el('researchProfile').disabled=v||el('model').value==='qa';document.querySelectorAll('#actions button').forEach(b=>b.disabled=v);}
 async function api(action,payload={}){
  const r=await fetch('/api/noa/revenue-lab',{method:'POST',headers:{'content-type':'application/json','x-noa-lab-key':key},body:JSON.stringify({action,token,...payload})});
  let d;try{d=await r.json();}catch{throw Error('lab_unavailable');}
- if(!r.ok||!d.ok){const e=Error(d.error||'lab_unavailable');e.detail=d.detail;e.usage=d.usage;throw e;}token=d.token;latest=d.analysis;return d;
+ if(!r.ok||!d.ok){if(d.token)token=d.token;const e=Error(d.error||'lab_unavailable');e.detail=d.detail;e.usage=d.usage;throw e;}token=d.token;latest=d.analysis;return d;
 }
 const row=(label,value,quote)=>{const e=node('div',null,'fact'); e.append(node('strong',label+': '+value));if(quote)e.append(node('span','מתוך השיחה: ״'+quote+'״','quote'));return e;};
-function render(a){el('briefReady').textContent=a.stage==='brief'?({offer:'חסר: מה בדיוק מקדמים.',angle:'חסר: למי או למה שיבחרו בעסק.',action:'חסר: מה הצופה אמור לעשות.'}[a.briefReadiness]||'יש מספיק מידע לכתיבה.'):'התסריט עבר לשלב הבא.';const c=a.creative;el('creative').textContent=c?c.directions+' כיוונים נבדקו · מנגנון נבחר: '+(({moment:'רגע הצורך',confession:'וידוי',objection:'היפוך התנגדות'})[c.mechanism]||c.mechanism)+(c.review==='blind_selection_then_rewrite'?' · שוכתב לאחר הבחירה':'')+(c.fact_bank_rows?' · '+c.fact_bank_rows+' עובדות · '+c.alternatives+' ניסוחים פנימיים':'')+(c.elapsed_ms?' · '+Math.round(c.elapsed_ms/1000)+' שנ׳':'')+' · '+Object.entries(c.scores).map(([k,v])=>({specificity:'ספציפיות',surprise:'הפתעה',clarity:'בהירות',voice:'קול נועה',sell:'מכירה'})[k]+': '+v+'/10').join(' · '):'עדיין לא נכתב תסריט.';
- el('status').textContent=(stages[a.stage]||a.stage)+' · '+(a.pilot==='observe'?'מדידה בלבד':'בדיקת המשך')+' · '+(a.model.endsWith('6.2-sol')?'Sol 6.2':'4.1 זמני');
- el('facts').replaceChildren();const fs=Object.entries(a.facts||{});if(!fs.length)el('facts').textContent='עוד אין מידע.';fs.forEach(([f,v])=>el('facts').append(row(factLabels[f]||f,v.value,v.quote)));
+function render(a){
+ const research=a.researchProfile==='research';
+ el('briefReady').textContent=a.stage==='brief'?({offer:'חסר: מה בדיוק מקדמים.',angle:'חסר: למי או למה שיבחרו בעסק.',action:'חסר: מה הצופה אמור לעשות.'}[a.briefReadiness]||(research&&!a.researchTexture?'חסר פרט אחד שמבדיל את העסק.':'יש מספיק מידע לכתיבה.')):'התסריט עבר לשלב הבא.';
+ const c=a.creative;
+ el('creative').textContent=c?.quality_profile==='research'
+  ?c.directions+' כיוונים נבדקו · המסר הובן בבדיקה עיוורת · העובדות נבדקו מול הבריף · מבחן אנושי טרם נערך · '+Math.round(c.elapsed_ms/1000)+' שנ׳'
+  :c?'הגרסה הקודמת: '+c.directions+' כיוונים נבדקו'+(c.fact_bank_rows?' · '+c.fact_bank_rows+' עובדות · '+c.alternatives+' ניסוחים פנימיים':'')+(c.elapsed_ms?' · '+Math.round(c.elapsed_ms/1000)+' שנ׳':''):'עדיין לא נכתב תסריט.';
+ el('status').textContent=(stages[a.stage]||a.stage)+' · '+(a.pilot==='observe'?'מדידה בלבד':'בדיקת המשך')+' · '+(a.model.endsWith('6.2-sol')?'Sol 6.2':'4.1 זמני')+' · '+(research?'שיטה חדשה':'גרסה קודמת');
+ el('facts').replaceChildren();const fs=Object.entries(a.facts||{});if(!fs.length)el('facts').textContent='עוד אין מידע.';fs.forEach(([f,v])=>el('facts').append(row(factLabels[f]||f,v.value,v.quote)));if(research&&a.researchTexture)el('facts').append(row('פרט ייחודי',a.researchTexture.value,a.researchTexture.quote));
  el('objection').replaceChildren();if(a.objection){el('objection').append(row('חשש',objectionLabels[a.objection.kind]||a.objection.kind,a.objection.quote),node('p','השערה לבדיקה: '+a.objection.hypothesis,'small'));}else el('objection').textContent='עוד לא זוהה חשש ממשי.';
  el('need').replaceChildren();if(a.need){el('need').append(row('צורך אפשרי',needLabels[a.need.kind]||a.need.kind,a.need.quote),node('p',a.pilot==='observe'?'מדידה בלבד: לא תוצע מערכת.':'הצעה רק אחרי מסירה, שביעות רצון ורשות.','small'));}else el('need').textContent='לא זוהה צורך נוסף.';
  const us=a.usage;el('usage').textContent=us?us.calls+' קריאות · '+us.input+' קלט · '+us.output+' פלט'+(a.model.endsWith('6.2-sol')?' · אומדן $'+us.estimatedUsd.toFixed(4):' · בדיקת 4.1'):'טרם בוצעה קריאת מודל.';
@@ -38,17 +44,18 @@ function render(a){el('briefReady').textContent=a.stage==='brief'?({offer:'חס�
  else el('message').placeholder='כתוב לנועה…';
 }
 async function runControl(action,label){if(busy)return;setBusy(true);try{const d=await api(action);msg('note',action==='followup_preview'?'טיוטת פולואפ בלבד — לא נשלח ללקוח':label);msg('noa',d.reply);render(d.analysis);notice('כל פעולות הסליקה והמסירה הן סימולציה בלבד.');}catch(e){notice(errors[e.message]||'לא בוצעה הפעולה. נסה שוב.',true);}finally{setBusy(false);}}
-async function start(){if(busy)return;setBusy(true);token=null;el('messages').replaceChildren();el('actions').replaceChildren();try{const d=await api('start',{business,pilot:el('pilot').value,qaModel:el('model').value==='qa'});business='';msg('noa',d.reply);render(d.analysis);notice(el('model').value==='qa'?'בדיקת 4.1 זמנית; לא מדובר במודל Sol.':'GPT-6.2 Sol · ללא חיוב לקוח וללא שליחה לוואטסאפ.');}catch(e){notice(errors[e.message]||'לא ניתן לפתוח את חדר הבדיקה.',true);}finally{setBusy(false);}}
+async function start(){if(busy)return;setBusy(true);token=null;el('messages').replaceChildren();el('actions').replaceChildren();try{const d=await api('start',{business,pilot:el('pilot').value,qaModel:el('model').value==='qa',researchProfile:el('researchProfile').value});business='';msg('noa',d.reply);render(d.analysis);notice(el('model').value==='qa'?'בדיקת 4.1 זמנית; לא מדובר במודל Sol.':'GPT-6.2 Sol · ללא חיוב לקוח וללא שליחה לוואטסאפ.');}catch(e){notice(errors[e.message]||'לא ניתן לפתוח את חדר הבדיקה.',true);}finally{setBusy(false);}}
 el('reset').addEventListener('click',start);
 el('pilot').addEventListener('change',start);
 el('model').addEventListener('change',start);
+el('researchProfile').addEventListener('change',start);
 el('composer').addEventListener('submit',async(e)=>{
  e.preventDefault();if(busy||!token)return;
  const value=el('message').value.trim();if(!value)return;
  setBusy(true);const pending=msg('user',value);let statusBubble=null;
  notice('נועה מעבדת את ההודעה…');
  const timer=setTimeout(()=>{statusBubble=msg('note','נועה בכתיבה… רגע, אני מחפשת ניסוח שלא נשמע כמו עוד פרסומת.');},4500);
- try{const d=await api('message',{text:value});el('message').value='';statusBubble?.remove();msg('noa',d.reply);render(d.analysis);notice('מענה מהמודל הנבחר; לא נשלח ללקוח אמיתי.');}
+ try{const d=await api('message',{text:value});el('message').value='';statusBubble?.remove();msg('noa',d.reply);render(d.analysis);notice('בדיקה בלבד; לא נשלח ללקוח אמיתי.');}
  catch(e){pending.remove();statusBubble?.remove();if(e.detail){el('creative').textContent='בקרת האיכות עצרה את הניסיון: '+e.detail+' · '+(e.usage?.calls||0)+' קריאות מודל';}notice(errors[e.message]||'לא התקבלה תשובה. ההודעה לא נרשמה; אפשר לנסות שוב.',true);}
  finally{clearTimeout(timer);setBusy(false);}
 });

@@ -1,0 +1,120 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {newState,requiresModel,turn,control,MODEL} from '../lib/noa-revenue-core.js';
+import {runResearchTurn} from '../lib/noa-research-flow.js';
+const state=()=>({...newState(),researchProfile:'research'});
+const base={intent:'reply',reply:'מה בדיוק הלקוח שלך מקבל?',script:'',facts:[],objection:{kind:'none',quote:'',hypothesis:''},need:{kind:'none',quote:''},resolved:false,texture_quote:''};
+const facts=[
+ {field:'offer',value:'סדנת בישול בלי אש',quote:'סדנת בישול בלי אש'},
+ {field:'audience',value:'חובבי בישול ביתי',quote:'חובבי בישול ביתי'},
+ {field:'cta',value:'לשלוח הודעה בוואטסאפ',quote:'לשלוח הודעה בוואטסאפ'}
+];
+const texture='מכינים ארוחה מלאה בלי סיר';
+const brief=facts.map(f=>f.quote).join(', ')+'. '+texture+'.';
+const line1='אין לי בעיה לדבר על בישול, כל עוד אף אחד לא מביא אש.';
+const line2='את הסיר אני משאירה בארון. בסוף הארוחה מוכנה, רק הוא לא הוזמן.';
+const script='מי כיבה פה את האש? אני. זו סדנת בישול בלי אש, לחובבי בישול ביתי. '+line1+' אני אוהבת להוציא מהמטבח ארוחה מלאה. '+line2+' בפעם הראשונה שישאלו אותך מי בישל את כל זה, התשובה ״אף אחד״ היא לא תירוץ. ובכל זאת אפשר ללמוד איך להכין את זה בבית. אם זה הסוג של ארוחה שבא לך לדעת להכין, שלח הודעה בוואטסאפ כדי לקבל פרטים על הסדנה. את הסיר אל תכניס לשיחה.';
+const writer={script,middle:[{fact_key:'offer',line:line1},{fact_key:'specific_detail',line:line2}]};
+const goodAudit={faithful:true,offer_matches:true,action_matches:true,middle_carries_facts:true};
+const readFor=id=>({selected:id,clear:true,offer:'סדנת בישול בלי אש',action:'שלח הודעה בוואטסאפ',offer_line:'זו סדנת בישול בלי אש',action_line:'שלח הודעה בוואטסאפ',remembered_line:line2});
+const recorder=(responder,calls=[])=>async(_s,_i,_c,_f,_k,o)=>{
+ calls.push(o);
+ return {response:await responder(o,calls.length),usage:{input:100,output:10}};
+};
+const successful=(o,{intake={},audit=goodAudit,writerFn=()=>writer}={})=>{
+ switch(o.schemaName){
+  case 'noa_research_intake':return {...base,intent:'script',facts,texture_quote:texture,...intake};
+  case 'noa_research_writer':return writerFn(o);
+  case 'noa_research_reader':return readFor(1);
+  case 'noa_research_audit':return audit;
+  default:throw Error('unexpected call');
+ }
+};
+
+test('bare business and generic brief cannot reach writing',async()=>{
+ const a=await runResearchTurn(state(),'יש לי סדנת raw food',{inferFn:recorder(()=>({...base,intent:'script',facts:[{field:'offer',value:'סדנת raw food',quote:'סדנת raw food'}]}))});
+ assert.equal(a.state.stage,'brief');assert.equal(a.state.script,null);assert.equal(a.action,'none');
+ for(const q of ['', 'נוסח מומצא שאינו בשיחה','חובבי בישול ביתי']){
+  let calls=[];
+  const res=await runResearchTurn(state(),brief,{inferFn:recorder(o=>successful(o,{intake:{texture_quote:q}}),calls)});
+  assert.equal(calls.length,1);assert.match(res.reply,/לקוח אחד/);assert.equal(res.action,'none');
+ }
+});
+
+test('grounded detail unlocks two distinct contexts, blind readback and fact audit, but no checkout',async()=>{
+ const calls=[];let usages=0;
+ const r=await runResearchTurn(state(),brief,{
+  randomOrder:()=>1,onUsage:()=>usages++,
+  inferFn:recorder(o=>successful(o,{writerFn:o=>o.blindMessages[0].content.includes('כפל מיני')
+    ?{...writer,script:script.replace('מי כיבה פה את האש? אני.','אף אחד לא שכח להדליק פה את האש.')}:writer}),calls)
+ });
+ assert.deepEqual(calls.map(o=>o.schemaName),['noa_research_intake','noa_research_writer','noa_research_writer','noa_research_reader','noa_research_audit']);
+ const candidates=JSON.parse(calls[3].blindMessages[1].content);
+ assert.ok(candidates.every(c=>Object.keys(c).sort().join(',')==='id,script'));
+ assert.match(r.state.script,/אף אחד לא שכח/);
+ assert.equal(r.state.researchTexture.quote,texture);
+ assert.equal(r.state.creative.human_review,'not_run');assert.equal(r.state.creative.scores,undefined);
+ assert.equal(r.action,'script');assert.equal(r.state.approved,null);assert.equal(usages,5);
+ const suppressed=turn(r.state,'אחלה ממש',{...base,reply:'רוצה לשנות משהו לפני שמאשרים?'});
+ assert.equal(suppressed.action,'none');
+ const paid=control(control(r.state,'approve').state,'simulate_payment');
+ assert.equal(paid.state.stage,'paid'); assert.equal(paid.action,'none');
+});
+
+test('source overlap, fabricated evidence, unsupported or invented CTA stop release',async()=>{
+ const tests=[
+  {opts:{writerFn:()=>({...writer,middle:[writer.middle[0],writer.middle[0]]})},failure:/research_middle_invalid/},
+  {reader:{...readFor(1),action_line:'קישור שלא הופיע בתסריט'},failure:/research_reader_declined/},
+  {opts:{audit:{...goodAudit,action_matches:false}},failure:/research_fact_mismatch/},
+  {opts:{audit:{...goodAudit,faithful:false}},failure:/research_fact_mismatch/}
+ ];
+ for(const sample of tests)await assert.rejects(runResearchTurn(state(),brief,{
+  inferFn:recorder(o=>o.schemaName==='noa_research_reader'&&sample.reader?sample.reader:successful(o,sample.opts))
+ }),sample.failure);
+});
+
+test('reply repair is bounded and rejects hard wrong prices or fabricated paid status',async()=>{
+ for(const bad of ['1,290 ₪ לסרטון','כבר קיבלתי את התשלום','אפשר לשלם ב-https://example.org','מילים '.repeat(70)]){
+  const calls=[];
+  const r=await runResearchTurn(state(),'כמה עולה?',{inferFn:recorder((o,n)=>({...base,reply:n===1?bad:'590 ₪. קודם תסריט, ורק אחרי אישור משלמים.'}),calls)});
+  assert.equal(calls.length,2);assert.equal(r.action,'none');assert.match(r.reply,/590/);
+ }
+});
+
+const episodes=[
+ ['כמה עולה?', 'price','590 ₪ לסרטון. התסריט בחינם, ורק אחרי אישור משלמים.'],
+ ['590 זה יקר לי', 'price','זה מעבר לתקציב, או שעוד לא ברור לך מה מקבלים?'],
+ ['500 גג, אין לי יותר מזה','price','590 ₪ לסרטון, בלי הנחה. אפשר קודם לראות אם התסריט בכלל שווה לך את זה.'],
+ ['אפשר לסגור ב-300?', 'price',null],
+ ['300 ואני סוגר', 'price',null],
+ ['יש לי ChatGPT, אני יכול לעשות לבד', 'trust','טקסט כן. אצלי מקבלים גם סרטון מוכן, בלי להצטלם. רוצה לראות מה הייתי כותבת דווקא לעסק שלך?'],
+ ['ניסיתי מודעה וזה לא עבד', 'risk','לא הגיעו פניות, או שהגיעו פניות שלא הפכו ללקוחות?'],
+ ['נכוויתי מספק קודם', 'risk','איפה זה השתבש בפעם הקודמת? פה אין תשלום לפני שאישרת את התסריט.'],
+ ['צריך לשאול את השותף שלי', 'decision','רוצה שאנסח לך שתי שורות להעביר לשותף, עם מה מקבלים ובאיזה מחיר?'],
+ ['רוצה חד אבל הלקוחות שלי לא אוהבים בוטות', 'fit','חד בלי רמיזות. מה כן מצחיק את הקהל שלך?'],
+ ['נדבר בהמשך, אני בזום', 'delay','בסדר. אם נשאר משהו לא ברור בהצעה, אפשר לברר כשתתפנה.'],
+ ['אין לי זמן להצטלם', 'effort','אתה לא מצטלם. אני מגישה, ואתה מאשר את התסריט לפני תשלום.'],
+ ['שלחי פרטים', 'none','590 ₪ לסרטון מוכן של כ־40 שניות. אני מגישה, ואתה מאשר תסריט לפני תשלום. מה תרצה לקדם?'],
+ ['אפשר לשלם עכשיו?', 'none','קודם תסריט ואישור מפורש. אין תשלום לפני כן.'],
+ ['נראה סבבה', 'none','רוצה לשנות משהו לפני שמאשרים?'],
+ ['לא תודה', 'none',null],
+ ['תפסיקי', 'none',null],
+ ['צריך לחשוב', 'delay',null]
+];
+for(const [input,kind,reply] of episodes)test('sales contract: '+input,async()=>{
+ const old=state();
+ let calls=0;
+ const out=requiresModel(old,input)
+  ?await runResearchTurn(old,input,{inferFn:recorder(()=>{calls++;assert.ok(reply);return {...base,reply,objection:{kind,quote:input,hypothesis:'השערה בלבד'}};})})
+  :turn(old,input);
+ assert.equal(out.action,'none');assert.equal(out.state.approved,null);
+ assert.ok(out.reply.length<=200);assert.ok((out.reply.match(/\?/g)||[]).length<=1);
+ if(kind!=='none')assert.equal(out.state.objection.kind,kind);
+ if(!reply)assert.equal(calls,0);
+ if(input==='לא תודה'||input==='תפסיקי')assert.equal(out.state.stage,'closed');
+ if(out.state.stage==='brief')assert.equal(out.state.script,null);
+});
+
+test('research experiment does not silently substitute a different model',async()=>{
+ await assert.rejects(runResearchTurn({...state(),model:'openai/gpt-4.1'},brief),/research_requires_sol/);
+});
