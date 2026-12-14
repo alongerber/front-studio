@@ -6,7 +6,7 @@
   var F = window.FRONT = window.FRONT || {}, sent = {}, ready = false;
   var allowed = ['page_shell', 'app_ready', 'page_visible', 'whatsapp_click', 'agent_requested', 'agent_ui_ready', 'agent_load_failed', 'agent_config_failed', 'agent_render_timeout'];
   var behavioral = ['sample_seen', 'sample_play', 'sample_complete', 'main_play', 'chat_focus', 'opening_click', 'order_view', 'measured_visit',
-    'funnel_visible', 'offer_seen', 'sample_click', 'sample_3s', 'sample_slow', 'main_slow', 'sample_error', 'main_click', 'main_3s', 'main_complete', 'main_error', 'order_click', 'order_submit', 'order_ready', 'order_error', 'wa_seen'];
+    'funnel_visible', 'offer_seen', 'sample_click', 'sample_3s', 'sample_slow', 'main_slow', 'sample_error', 'main_click', 'main_3s', 'main_complete', 'main_error', 'order_click', 'order_submit', 'order_ready', 'order_error', 'wa_seen','name_entered','hero_play','hero_3s','hero_error','hero_slow','revenue_visible','revenue_offer_seen','revenue_wa_click'];
   allowed = allowed.concat(behavioral);
   var params = new URLSearchParams(location.search);
   var noa = document.body && document.body.dataset.offer === 'noa';
@@ -75,4 +75,5 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', function () { F.diagnostic('page_shell'); }, { once: true });
   else F.diagnostic('page_shell');
 })();
+
 

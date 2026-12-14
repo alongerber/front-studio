@@ -14,6 +14,9 @@ function resumeLocation(credentials) {
 }
 function showOrder(data,own) {
   if (data.product !== 'noa_590' || Number(data.amount) !== 590 || data.currency !== 'ILS') throw Error('wrong_offer');
+  form.elements.direction.readOnly=!!data.approved_script;
+  el('approved-script').hidden=!data.approved_script;
+  el('approved-script-text').textContent=data.approved_script?data.brief.liked_direction:'';
   const locked = data.paid || data.refunded || data.status === 'pending';
   el('after').hidden = !locked;
   el('pay').hidden = true;
@@ -21,15 +24,15 @@ function showOrder(data,own) {
   if (locked) {
     el('heading').textContent = data.refunded ? 'ההזמנה הוחזרה' : data.paid ? 'התשלום התקבל' : 'ממתינים לאישור PayPal';
     status.textContent = data.refunded ? 'ההחזר נרשם להזמנה שלך.' : data.paid ?
-      (data.brief_done ? 'הפרטים אצלי. אשלח לך את התסריט לאישור.' : 'התשלום התקבל. אפשר לפתח איתי רעיונות או לאשר את הכיוון שכבר בחרת.') :
+      (data.approved_script ? 'התסריט שאישרת עבר להפקה.' : data.brief_done ? 'הפרטים אצלי. אשלח לך את התסריט לאישור.' : 'התשלום התקבל. אפשר לפתח איתי רעיונות או לאשר את הכיוון שכבר בחרת.') :
       'אחרי שיגיע אישור התשלום אפשר יהיה להתקדם. אין צורך לשלם שוב.';
-    if (data.paid && !data.refunded) showWorkshop(own,data);
+    if (data.paid && !data.refunded && !data.approved_script) showWorkshop(own,data);
     el('order-ref').textContent = 'מספר ההזמנה שלך: ' + data.order_id;
     el('another').hidden = !data.paid && !data.refunded;
     return;
   }
   const c = data.contact || {}, b = data.brief || {};
-  for (const [k,v] of Object.entries({name:c.name, phone:c.phone, email:c.email, business:b.business_name, direction:b.promote})) {
+  for (const [k,v] of Object.entries({name:c.name, phone:c.phone, email:c.email, business:b.business_name, direction:b.promote?.slice(0,900)})) {
     if (v) form.elements[k].value = v;
   }
   status.textContent = detailsHint;
@@ -97,3 +100,4 @@ el('edit').onclick = () => { el('pay').hidden=true; form.hidden=false; status.te
 el('refresh').onclick = () => location.reload();
 el('another').onclick = () => { F.saveOrder(null); location.assign('/noa-order'); };
 load();
+

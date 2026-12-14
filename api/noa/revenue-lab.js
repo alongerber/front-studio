@@ -1,6 +1,6 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { newState, view, turn, control, requiresModel, MODEL, MAX_TURNS } from '../../lib/noa-revenue-core.js';
-import { infer, QA_MODEL } from '../../lib/noa-revenue-gateway.js';
+import { infer, QA_MODEL, EDITOR_RULE } from '../../lib/noa-revenue-gateway.js';
 
 export const config = { maxDuration: 60 };
 const response=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-robots-tag':'noindex, nofollow','referrer-policy':'no-referrer'}});
@@ -64,9 +64,17 @@ export async function POST(request) {
     for(let i=0;i<2;i++){
       const result=await infer(s,input,correction);
       u=totalUsage(u,result.usage);
-      try{final=turn(s,input,result.response);break;}catch(e){
+      try{
+        if(result.response.intent==='script'&&s.model===MODEL){
+          const edited=await infer(s,input,EDITOR_RULE,fetch,null,{candidate:result.response.script,timeoutMs:18000});
+          u=totalUsage(u,edited.usage);
+          if(edited.response.intent!=='script')throw Error('editor_invalid');
+          final=turn(s,input,{...result.response,script:edited.response.script});
+        }else final=turn(s,input,result.response);
+        break;
+      }catch(e){
         correction='הטיוטה הקודמת לא עברה את כללי השרת. תקני בלי לשנות עובדות: '+e.message+'. החזירי JSON מלא. אם תסריט, 70–100 מילים, אין מחיר אחר ואין קישור. אם שאלה, רק אחת.';
-        if(i===1)throw fail('quality_retry_required',422);
+        if(i===1||result.response.intent==='script')throw fail('quality_retry_required',422);
       }
     }
     final.state.usage=u;

@@ -1,5 +1,7 @@
 // POST: create an order before checkout (or when the brief needs a home).
 // GET:  read an order — only with its token (X-Order-Token header).
+import { revenueLive } from '../lib/noa-revenue-policy.js';
+import { serverEvent } from '../lib/store.js';
 import { siteChannel } from '../lib/noa-channel.js';
 import { cfg, catalogProduct } from '../lib/config.js';
 import { json, handle, readJson, clientIp, clip, isUuid, httpError } from '../lib/util.js';
@@ -19,6 +21,7 @@ export const POST = handle(async (request) => {
   const b = await readJson(request, 8 * 1024);
   const product = b.product === undefined ? cfg.product : catalogProduct(b.product);
   if (!product) throw httpError(400, 'unknown_product');
+  if (product.id===cfg.noa.id&&revenueLive())throw httpError(409,'script_approval_required');
   const consent = { analytics: b.consent && b.consent.analytics === 'granted' ? 'granted' : 'denied',
                     ads: b.consent && b.consent.ads === 'granted' ? 'granted' : 'denied' };
   const anonymousId = consent.analytics === 'granted' && isUuid(b.anonymous_id) ? b.anonymous_id : null;
@@ -36,5 +39,7 @@ export const POST = handle(async (request) => {
 export const GET = handle(async (request) => {
   const url = new URL(request.url);
   const o = await ownedOrder(url.searchParams.get('order_id'), request.headers.get('x-order-token'));
+  if(o.noa_revenue_lead_id)await serverEvent('noa_revenue_order_opened',{orderId:o.order_id});
   return json({ ok: true, order: publicOrder(o) });
 });
+
