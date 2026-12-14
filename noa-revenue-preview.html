@@ -51,8 +51,8 @@ input:focus{outline:none}
 </div>
 
 <header class="hero">
-<div class="hstage" data-noa-section="hero">
-<div class="hv">
+<div class="hstage">
+<div class="hv" data-noa-section="hero">
 <video class="js-loop" autoplay muted loop playsinline preload="metadata" poster="/assets/noa/revenue-v17/noa-full-poster.webp" aria-label="נועה הולכת מהסטודיו למוסך ולמשרד, וכותבת בשפתון: העסק שלך?" style="display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 12%"><source src="/assets/noa/revenue-v17/noa-full.mp4" type="video/mp4"></video>
 <div class="hs" aria-hidden="true"></div>
 <div class="c1" style="display: inline-flex; align-items: center; gap: 7px; background: #FFFFFF; color: #0A0A0B; font-weight: 800; font-size: 13px; padding: 6px 12px; border-radius: 999px; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45); white-space: nowrap"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: #FF3B30"></span><span>מצלמים</span></div>
@@ -62,7 +62,7 @@ input:focus{outline:none}
 <span style="background: var(--accent); color: #0A0A0B; font-weight: 900; font-size: clamp(24px, 2.6vw, 36px); line-height: 1.15; padding: 6px 16px; border-radius: 12px; max-width: 100%; box-sizing: border-box; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden"><span class="js-name">העסק שלך</span></span>
 </div>
 </div>
-<div class="ha">
+<div class="ha" data-noa-section="hero">
 <div class="hk" style="display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; padding: 7px 12px; border-radius: 999px; background: rgba(10, 10, 11, 0.72); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, 0.2); white-space: nowrap"><span aria-hidden="true" style="width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: 0 0 auto"></span><span>590 ₪ · רק לאחר אישור</span></div>
 <h1 style="margin: 0; font-weight: 800; font-size: clamp(15px, 4.3vw, 22px); text-shadow: 0 1px 14px rgba(0, 0, 0, 0.7); line-height: 1.25; letter-spacing: 0; text-wrap: balance"><span style="white-space: nowrap">פרסומת של <span style="color: var(--accent); white-space: nowrap">40 שניות</span> לעסק שלך.</span> <span style="white-space: nowrap">בלי שתצטלם.</span></h1>
 <p class="h1"><span class="hl"><span class="hw">הדבר הבא</span></span><span class="hl"><span class="hw">שנכנס לי</span> <span class="hw" style="background: var(--accent); color: #0A0A0B; padding: 0 0.14em; border-radius: 0.2em; text-shadow: none">לפה:</span></span></p>
@@ -214,7 +214,7 @@ input:focus{outline:none}
 <script>
 (function(){
  const incoming=new URLSearchParams(location.hash.slice(1)).get('k');
- if(incoming){sessionStorage.setItem('noa-revenue-key',incoming);history.replaceState(null,'',location.pathname);}
+ if(incoming){sessionStorage.setItem('noa-revenue-key',incoming);history.replaceState(null,'',location.pathname+location.search);}
  const inputs=[...document.querySelectorAll('[data-biz]')];
  function render(name){document.querySelectorAll('.js-name').forEach(e=>e.textContent=name||'העסק שלך');}
  inputs.forEach(inp=>inp.addEventListener('input',()=>{inputs.forEach(o=>{if(o!==inp)o.value=inp.value});render(inp.value.trim());}));

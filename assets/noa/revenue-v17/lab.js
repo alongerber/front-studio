@@ -17,7 +17,7 @@ function setBusy(v){busy=v;el('send').disabled=v;el('reset').disabled=v;el('pilo
 async function api(action,payload={}){
  const r=await fetch('/api/noa/revenue-lab',{method:'POST',headers:{'content-type':'application/json','x-noa-lab-key':key},body:JSON.stringify({action,token,...payload})});
  let d;try{d=await r.json();}catch{throw Error('lab_unavailable');}
- if(!r.ok||!d.ok)throw Error(d.error||'lab_unavailable');token=d.token;latest=d.analysis;return d;
+ if(!r.ok||!d.ok){const e=Error(d.error||'lab_unavailable');e.detail=d.detail;e.usage=d.usage;throw e;}token=d.token;latest=d.analysis;return d;
 }
 const row=(label,value,quote)=>{const e=node('div',null,'fact'); e.append(node('strong',label+': '+value));if(quote)e.append(node('span','מתוך השיחה: ״'+quote+'״','quote'));return e;};
 function render(a){const c=a.creative;el('creative').textContent=c?c.directions+' כיוונים נבדקו · מנגנון נבחר: '+c.mechanism+' · '+Object.entries(c.scores).map(([k,v])=>({specificity:'ספציפיות',surprise:'הפתעה',clarity:'בהירות',voice:'קול נועה',sell:'מכירה'})[k]+': '+v+'/10').join(' · '):'עדיין לא נכתב תסריט.';
@@ -42,5 +42,5 @@ async function start(){if(busy)return;setBusy(true);token=null;el('messages').re
 el('reset').addEventListener('click',start);
 el('pilot').addEventListener('change',start);
 el('model').addEventListener('change',start);
-el('composer').addEventListener('submit',async(e)=>{e.preventDefault();if(busy||!token)return;const value=el('message').value.trim();if(!value)return;setBusy(true);notice('נועה בוחנת את מה שכתבת. אם צריך תסריט, שלושה כיוונים ייבחנו לפני שתקבל את הטוב ביותר.');try{const d=await api('message',{text:value});msg('user',value);el('message').value='';msg('noa',d.reply);render(d.analysis);notice('מענה מהמודל הנבחר; לא נשלח ללקוח אמיתי.');}catch(e){notice(errors[e.message]||'לא התקבלה תשובה. ההודעה לא נרשמה; אפשר לנסות שוב.',true);}finally{setBusy(false);}});
+el('composer').addEventListener('submit',async(e)=>{e.preventDefault();if(busy||!token)return;const value=el('message').value.trim();if(!value)return;setBusy(true);notice('נועה בוחנת את מה שכתבת. אם צריך תסריט, שלושה כיוונים ייבחנו לפני שתקבל את הטוב ביותר.');try{const d=await api('message',{text:value});msg('user',value);el('message').value='';msg('noa',d.reply);render(d.analysis);notice('מענה מהמודל הנבחר; לא נשלח ללקוח אמיתי.');}catch(e){if(e.detail){el('creative').textContent='בקרת האיכות עצרה את הניסיון: '+e.detail+' · '+(e.usage?.calls||0)+' קריאות מודל';}notice(errors[e.message]||'לא התקבלה תשובה. ההודעה לא נרשמה; אפשר לנסות שוב.',true);}finally{setBusy(false);}});
 start();

@@ -48,5 +48,5 @@ if(tracking==='live'||tracking==='preview'){
  v?.addEventListener('waiting',()=>{if(document.visibilityState==='visible'&&significant(v)){b.flag('video_wait');flush();}});
  v?.addEventListener('seeking',()=>{prevTime=null;});
  document.addEventListener('visibilitychange',()=>{prevTime=null;if(document.visibilityState==='hidden')flush();else{lastTick=performance.now()-1000;sample(0);}});
- window.addEventListener('pagehide',e=>{if(!e.persisted){b.exit();finished=true;clearInterval(interval);}flush();});
+ window.addEventListener('pagehide',e=>{b.exit();if(!e.persisted){finished=true;clearInterval(interval);}flush();});
 }

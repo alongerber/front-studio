@@ -15,12 +15,12 @@ function render(){
  const visible=count('visible'),exits=count('exit_reported'),watch=count('video_play'),time=count('page_seconds');
  const avg=(a,b)=>a===null||!b?null:a/b;
  el('behavior-status').textContent=qaOnly?'בדיקות בלבד · אינן חלק מהקמפיין':!visible?'אין עדיין נתוני שימוש מהגרסה החדשה.':'נספרו הצגות דף (לא אנשים ייחודיים).';
- el('behavior-cards').replaceChildren(...[['עמודים שנראו',f(visible)],['זמן גלוי ממוצע שנמדד',seconds(avg(time,visible))],['עמודים עם ניגון וידאו גלוי',f(watch)],['זמן וידאו ממוצע שנמדד',seconds(avg(count('video_seconds'),watch))],['יציאות שדווחו',f(exits)],['יציאות ללא לחיצה לפנייה',f(count('exit_without_cta'))]].map(([label,val])=>{const c=n('div',undefined,'metric');c.append(n('span',label,'small'),n('strong',val));return c;}));
+ el('behavior-cards').replaceChildren(...[['עמודים שנראו',f(visible)],['זמן גלוי ממוצע שנמדד',seconds(avg(time,visible))],['עמודים עם ניגון וידאו גלוי',f(watch)],['זמן וידאו ממוצע שנמדד',seconds(avg(count('video_seconds'),watch))],['עזיבות דף שדווחו',f(exits)],['עזיבה ראשונה ללא לחיצה לפנייה',f(count('exit_without_cta'))]].map(([label,val])=>{const c=n('div',undefined,'metric');c.append(n('span',label,'small'),n('strong',val));return c;}));
  drawProgress(el('b-scroll'),scrollLevels.map(x=>['גללו לפחות '+x+'%',count('scroll_'+x)]),visible);
  drawProgress(el('b-time'),timeLevels.map(x=>['לפחות '+x+' שניות',count('time_'+x)]),visible);
  drawProgress(el('b-video'),filmLevels.map(x=>['לפחות '+x+' שניות ניגון גלוי',count('video_time_'+x)]),watch);
  drawProgress(el('b-coverage'),coverLevels.map(x=>['לפחות '+x+'% מקטעי הווידאו',count('video_cover_'+x)]),watch);
- const sectionTable=el('b-sections');sectionTable.replaceChildren();const t=n('table'),h=n('tr');['אזור','נראה בדף','מתוך ההצגות','זמן גלוי ממוצע*','יציאה אחרונה ללא פנייה'].forEach(x=>h.append(n('th',x)));t.append(h);
+ const sectionTable=el('b-sections');sectionTable.replaceChildren();const t=n('table'),h=n('tr');['אזור','נראה בדף','מתוך ההצגות','זמן גלוי ממוצע*','אזור אחרון בעזיבה ללא פנייה'].forEach(x=>h.append(n('th',x)));t.append(h);
  for(const key of sections){const seen=count('seen_'+key),tr=n('tr');[names[key],f(seen),percent(seen,visible),seconds(avg(count('seconds_'+key),seen)),f(count('last_no_cta_'+key))].forEach(x=>tr.append(n('td',x)));t.append(tr);}sectionTable.append(t);
  const clickTable=el('b-actions');clickTable.replaceChildren();const c=n('table'),ch=n('tr');['פעולה','נראתה','עמודים עם פעולה','פער ללא פעולה*','שיעור פעולה מתוך חשיפה','סה״כ פעולות'].forEach(x=>ch.append(n('th',x)));c.append(ch);
  for(const key of actions){const seen=count('action_seen_'+key),clicked=count('action_'+key),tr=n('tr');[names[key],f(seen),f(clicked),f(seen===null||clicked===null||clicked>seen?null:seen-clicked),percent(clicked,seen),f(count('action_clicks_'+key))].forEach(x=>tr.append(n('td',x)));c.append(tr);}clickTable.append(c);
