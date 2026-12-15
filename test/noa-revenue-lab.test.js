@@ -48,3 +48,36 @@ test('preview start pins A/B/C/D persona selection and model; 4.1 cannot select 
  const qa=await (await POST(req({action:'start',qaModel:true,researchProfile:'taste'}))).json();
  assert.equal(qa.analysis.researchProfile,'baseline');assert.equal(qa.analysis.model,'openai/gpt-4.1');
 });
+
+test('short-lived invite coexists with the old key, keeps state isolated and denies reports',async()=>{
+ const invite='qa-invite-example';
+ const iv={keyHash:createHash('sha256').update(invite).digest('hex'),expires:Date.now()+60000};
+ process.env.NOA_REVENUE_LAB_CONFIG=JSON.stringify(cfg);
+ process.env.NOA_REVENUE_LAB_INVITE=JSON.stringify(iv);
+ process.env.VERCEL_ENV='preview';
+ try{
+  const inviteStart=await POST(req({action:'start',researchProfile:'taste'},invite));
+  assert.equal(inviteStart.status,200);
+  const a=await inviteStart.json();
+  assert.equal(a.analysis.researchProfile,'taste');
+  assert.equal(a.analysis.model,'openai/gpt-6.2-sol');
+  assert.equal((await POST(req({action:'start'}))).status,200);
+  assert.equal((await POST(req({action:'start'},''))).status,401);
+  assert.equal((await POST(req({action:'behavior_report'},invite))).status,401);
+  assert.equal((await POST(req({action:'message',token:a.token,text:'לא תודה'}))).status,400);
+  assert.equal((await POST(req({action:'message',token:a.token,text:'לא תודה'},invite))).status,200);
+  process.env.NOA_REVENUE_LAB_INVITE=JSON.stringify({...iv,expires:1});
+  assert.equal((await POST(req({action:'start'},invite))).status,401);
+  assert.equal((await POST(req({action:'start'}))).status,200);
+  process.env.NOA_REVENUE_LAB_INVITE=JSON.stringify(iv);
+  process.env.NOA_REVENUE_LAB_CONFIG=JSON.stringify({...cfg,expires:1});
+  assert.equal((await POST(req({action:'start'},invite))).status,200);
+  assert.equal((await POST(req({action:'start'}))).status,401);
+  process.env.VERCEL_ENV='production';
+  assert.equal((await POST(req({action:'start'},invite))).status,404);
+ }finally {
+  delete process.env.NOA_REVENUE_LAB_INVITE;
+  process.env.NOA_REVENUE_LAB_CONFIG=JSON.stringify(cfg);
+  process.env.VERCEL_ENV='preview';
+ }
+});

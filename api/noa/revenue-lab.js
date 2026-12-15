@@ -10,13 +10,25 @@ const response=(data,status=200)=>new Response(JSON.stringify(data),{status,head
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const equal=(a,b)=>{if(typeof a!=='string'||typeof b!=='string')return false;const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y);};
 const fail=(error,status)=>Object.assign(new Error(error),{status});
-function configFromEnv() {
-  if(process.env.VERCEL_ENV!=='preview')throw fail('preview_only',404);
-  let c;try{c=JSON.parse(process.env.NOA_REVENUE_LAB_CONFIG||'{}');}catch{throw fail('lab_unavailable',503);}
-  if(!c.secret||c.secret.length<40||!c.keyHash||!Number.isFinite(c.expires)||Date.now()>c.expires)throw fail('lab_unavailable',503);
-  return c;
-}
 const mac=(body,secret)=>createHmac('sha256',secret).update(body).digest('base64url');
+const parseConfig=raw=>{try{return JSON.parse(raw||'null');}catch{return null;}};
+const active=(c,now)=>typeof c?.keyHash==='string'&&/^[a-f0-9]{64}$/.test(c.keyHash)
+  &&Number.isFinite(c.expires)&&c.expires>now;
+function configFromEnv(key) {
+  if(process.env.VERCEL_ENV!=='preview')throw fail('preview_only',404);
+  const primary=parseConfig(process.env.NOA_REVENUE_LAB_CONFIG);
+  if(typeof primary?.secret!=='string'||primary.secret.length<40)throw fail('lab_unavailable',503);
+  const invite=parseConfig(process.env.NOA_REVENUE_LAB_INVITE);
+  const now=Date.now(), primaryActive=active(primary,now), inviteActive=active(invite,now);
+  if(!primaryActive&&!inviteActive)throw fail('lab_unavailable',503);
+  if(!key||key.length>120)throw fail('access_required',401);
+  const digest=hash(key);
+  if(primaryActive&&equal(digest,primary.keyHash))return primary;
+  if(inviteActive&&equal(digest,invite.keyHash))return {
+    secret:mac('noa-lab-invite:'+digest,primary.secret),expires:invite.expires,inviteOnly:true
+  };
+  throw fail('access_required',401);
+}
 function sign(s,c) {
   const body=Buffer.from(JSON.stringify({expires:Math.min(c.expires,Date.now()+6*3600000),s})).toString('base64url');
   return body+'.'+mac(body,c.secret);
@@ -43,14 +55,13 @@ const publicReply=(result,c)=>({ok:true,reply:result.reply,action:result.action,
 },token:sign(result.state,c)});
 export async function POST(request) {
   try {
-    const c=configFromEnv();
+    const c=configFromEnv(request.headers.get('x-noa-lab-key')||'');
     const origin=request.headers.get('origin');
     if(origin&&origin!==new URL(request.url).origin)throw fail('origin',403);
-    const key=request.headers.get('x-noa-lab-key')||'';
-    if(key.length>120||!equal(hash(key),c.keyHash))throw fail('access_required',401);
     const raw=await request.text();if(raw.length>120000)throw fail('too_large',413);
     let b;try{b=JSON.parse(raw);}catch{throw fail('invalid_json',400);}
     if(b.action==='behavior_report'){
+      if(c.inviteOnly)throw fail('access_required',401);
       throttle();const behavior=await behaviorReport(Math.max(1,Math.min(30,Number(b.days)||7)),{qaOnly:true});
       return response({ok:true,environment:'preview',checked_at:new Date().toISOString(),behavior});
     }
