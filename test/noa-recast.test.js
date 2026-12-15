@@ -87,3 +87,17 @@ test('reported customer questions and invented sources are not booked as objecti
  }))});
  assert.deepEqual(r.state.facts,{});assert.equal(r.state.objection,null);
 });
+
+test('a source-grounded business category cannot be lost merely because the model called it a name',async()=>{
+ const input='אני מנהל מוסך. ההקלטה רק עוזרת לדעת מאיפה להתחיל לבדוק.';
+ const r=await runRecastChat(init(),input,{inferFn:async()=>answer(chat({facts:[
+   {field:'business',value:'מוסך',quote:'אני מנהל מוסך.'},
+   {field:'differentiator',value:'ההקלטה רק עוזרת לדעת מאיפה להתחיל לבדוק',quote:'ההקלטה רק עוזרת לדעת מאיפה להתחיל לבדוק'}
+ ]}))});
+ assert.equal(r.state.facts.offer.value,'מוסך');
+ assert.equal(recastReadiness(r.state).ready,true);
+ const label=await runRecastChat(init(),'אני מנהל עסק בשם אדום',{inferFn:async()=>answer(chat({
+  facts:[{field:'business',value:'אדום',quote:'אדום'}]
+ }))});
+ assert.equal(label.state.facts.offer,undefined);
+});
