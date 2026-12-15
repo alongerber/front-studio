@@ -316,3 +316,22 @@ test('Noa D does not turn a known offer and "I don’t know" into another briefi
  assert.match(r.reply,/תכתבי לפי מה שיש/u);
  assert.equal(r.action,'none');
 });
+
+test('Noa D makes one bounded fresh draft after review rejection, then verifies it independently',async()=>{
+ let reads=0,rewrites=0;
+ const calls=[];
+ const r=await runResearchTurn(tasteState(),brief,{randomOrder:()=>0,inferFn:recorder(o=>{
+  if(o.schemaName==='noa_research_reader'&&++reads===1)return {...readFor(0)};
+  if(o.schemaName==='noa_research_writer'&&o.blindMessages[0].content.includes('כתבי מחדש, לא שינוי קוסמטי')){
+   rewrites++;
+   return {...writer,script:script.replace('מי כיבה פה את האש? אני.', 'סוף סוף אוכל בלי מישהו שיצעק לכבות את הגז.')};
+  }
+  return successful(o);
+ },calls)});
+ assert.equal(r.action,'script');
+ assert.equal(r.state.creative.mechanism,'direct_rewrite');
+ assert.equal(r.state.approved,null);
+ assert.equal(rewrites,1);
+ assert.equal(reads,2);
+ assert.equal(calls.at(-1).schemaName,'noa_research_audit');
+});
