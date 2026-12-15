@@ -119,3 +119,29 @@ for(const [input,kind,reply] of episodes)test('sales contract: '+input,async()=>
 test('research experiment does not silently substitute a different model',async()=>{
  await assert.rejects(runResearchTurn({...state(),model:'openai/gpt-4.1'},brief),/research_requires_sol/);
 });
+
+test('two answers of לא יודע ask an easier question, then offer a direction without a third question',async()=>{
+ const askAgain=recorder(o=>successful(o,{intake:{texture_quote:''}}));
+ const noModel=async()=>assert.fail('the decline to elaborate should not call the model');
+ const first=await runResearchTurn(state(),brief,{inferFn:askAgain});
+ const a=await runResearchTurn(first.state,'לא יודע',{inferFn:noModel});
+ assert.match(a.reply,/בהודעה הראשונה/);
+ assert.notEqual(a.reply,first.reply);
+ const b=await runResearchTurn(a.state,'אין לי מושג.',{inferFn:noModel});
+ assert.match(b.reply,/סדנת בישול בלי אש/);
+ assert.doesNotMatch(b.reply,/\?/);assert.equal(b.action,'none');
+ assert.deepEqual(b.state.facts,first.state.facts);
+ assert.equal(b.state.researchTexture,null);
+ assert.equal(b.state.approved,null);
+ const c=await runResearchTurn(b.state,'לא יודע',{inferFn:noModel});
+ assert.doesNotMatch(c.reply,/\?/);assert.equal(c.action,'none');
+});
+
+test('an unchanged discovery question from the model is never sent twice',async()=>{
+ const first=await runResearchTurn(state(),brief,{inferFn:recorder(o=>successful(o,{intake:{texture_quote:''}}))});
+ const repeat=await runResearchTurn(first.state,'רגע, לא הבנתי',{inferFn:recorder(o=>successful(o,{intake:{facts:[],texture_quote:''}}))});
+ assert.notEqual(repeat.reply,first.reply);
+ assert.match(repeat.reply,/בהודעה הראשונה/);
+ const mixed=await runResearchTurn(first.state,'לא יודע אם זה שווה 590 שקל',{inferFn:recorder(()=>({...base,reply:'אין צורך לשלם לפני שאתה רואה את התסריט.'}))});
+ assert.match(mixed.reply,/אין צורך לשלם/);assert.equal(mixed.action,'none');
+});
