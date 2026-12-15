@@ -4,6 +4,7 @@ import { behaviorReport } from '../../lib/noa-behavior.js';
 import { QA_MODEL } from '../../lib/noa-revenue-gateway.js';
 import { generateRevenueTurn } from '../../lib/noa-creative-room.js';
 import { isResearchProfile, runResearchTurn } from '../../lib/noa-research-flow.js';
+import { RECAST_PROFILE, recastReadiness, runRecastChat, runRecastDraft } from '../../lib/noa-recast.js';
 
 export const config = { maxDuration: 120 };
 const response=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-robots-tag':'noindex, nofollow','referrer-policy':'no-referrer'}});
@@ -51,6 +52,9 @@ const totalUsage=(old,u)=>{const prev=old||{calls:0,input:0,output:0,unknown:0,e
   return {calls:prev.calls+1,input:prev.input+(u?.input||0),output:prev.output+(u?.output||0),unknown:prev.unknown+(u?0:1),estimatedUsd:prev.estimatedUsd+(u?.estimatedUsd||0)};};
 const publicReply=(result,c)=>({ok:true,reply:result.reply,action:result.action,analysis:{
   ...result.analysis,researchProfile:result.state.researchProfile||'baseline',
+  ...(result.state.researchProfile===RECAST_PROFILE?{recast:{...result.state.recast,
+    readiness:recastReadiness(result.state),mayWrite:result.state.stage==='brief'&&recastReadiness(result.state).ready,
+    autoWrite:result.state.stage==='brief'&&result.state.recast?.autoWrite===true}}:{}),
   researchTexture:result.state.researchTexture||null,mayRetryDraft:result.state.researchProfile==='taste'&&result.state.tasteRetry===true,usage:result.state.usage||null
 },token:sign(result.state,c)});
 export async function POST(request) {
@@ -69,24 +73,30 @@ export async function POST(request) {
       throttle();
       const model=b.qaModel===true?QA_MODEL:MODEL;
       const s=newState({business:b.business,pilot:b.pilot,model});
-      s.researchProfile=model===MODEL&&isResearchProfile(b.researchProfile)?b.researchProfile:'baseline';
+      s.researchProfile=model===MODEL&&(isResearchProfile(b.researchProfile)||b.researchProfile===RECAST_PROFILE)?b.researchProfile:'baseline';
       return response(publicReply({state:s,reply:s.history[0].content,action:'none',analysis:view(s)},c));
     }
     const s=unseal(b.token,c);
-    if(b.action!=='message'){
+    const isRecast=s.researchProfile===RECAST_PROFILE;
+    const recastDraft=isRecast&&b.action==='recast_write';
+    if(b.action!=='message'&&!recastDraft){
+      if(isRecast)throw fail('invalid_transition',409);
       let result;try{result=control(s,b.action);}catch{throw fail('invalid_transition',409);}
       return response(publicReply(result,c));
     }
     const input=typeof b.text==='string'?b.text.trim():'';
-    if(!input||input.length>1000)throw fail('invalid_message',400);
-    if(s.turns>=MAX_TURNS)throw fail('turn_limit',429);
-    if(!requiresModel(s,input))return response(publicReply(turn(s,input),c));
+    if(!recastDraft&&(!input||input.length>1000))throw fail('invalid_message',400);
+    if(!recastDraft&&s.turns>=MAX_TURNS)throw fail('turn_limit',429);
+    if(!recastDraft&&!requiresModel(s,input))return response(publicReply(turn(s,input),c));
+    if(recastDraft&&(s.stage!=='brief'||!recastReadiness(s).ready))throw fail('invalid_transition',409);
     throttle();if((s.usage?.calls||0)>=30)throw fail('lab_call_limit',429);
     let u=s.usage,final,reserved=s.usage?.calls||0;
     const beforeCall=()=>{if(reserved>=30)throw fail('lab_call_limit',429);reserved++;};
     const onUsage=usage=>{u=totalUsage(u,usage);};
     try{
-      final=isResearchProfile(s.researchProfile)
+      final=isRecast
+        ?await (recastDraft?runRecastDraft(s,{beforeCall,onUsage}):runRecastChat(s,input,{beforeCall,onUsage}))
+        :isResearchProfile(s.researchProfile)
         ?await runResearchTurn(s,input,{beforeCall,onUsage})
         :await generateRevenueTurn(s,input,{budgetMs:110000,initialTimeout:18000,qualityProfile:s.model===MODEL?'deep':'bounded',beforeCall,onUsage});
     }catch(e){

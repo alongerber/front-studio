@@ -81,3 +81,20 @@ test('short-lived invite coexists with the old key, keeps state isolated and den
   process.env.VERCEL_ENV='preview';
  }
 });
+
+test('E preview profile keeps writing and approval separate and never opens checkout',async()=>{
+ process.env.VERCEL_ENV='preview';process.env.NOA_REVENUE_LAB_CONFIG=JSON.stringify(cfg);
+ const initial=await (await POST(req({action:'start',researchProfile:'recast'}))).json();
+ assert.equal(initial.analysis.researchProfile,'recast');
+ assert.equal(initial.analysis.recast.mayWrite,false);
+ assert.equal((await POST(req({action:'recast_write',token:initial.token}))).status,409);
+ assert.equal((await POST(req({action:'approve',token:initial.token}))).status,409);
+ assert.equal((await POST(req({action:'simulate_payment',token:initial.token}))).status,409);
+ const m=await (await POST(req({action:'message',token:initial.token,text:'יש לי ChatGPT אבל אין לי זמן להצטלם'}))).json();
+ assert.equal(m.action,'none');
+ assert.match(m.reply,/לא צריך.*מגישה ועורכת/);
+ assert.equal(m.analysis.mayPay,false);
+ assert.equal(m.analysis.usage,null);
+ const qa=await (await POST(req({action:'start',researchProfile:'recast',qaModel:true}))).json();
+ assert.equal(qa.analysis.researchProfile,'baseline');
+});
