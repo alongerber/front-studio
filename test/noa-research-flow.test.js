@@ -185,3 +185,21 @@ test('example selection avoids sector overlap and does not use examples without 
  assert.equal(copiesPersonaExample('קטע פתיחה. '+examples[0].line+' להזמנה.',examples),true);
  assert.equal(copiesPersonaExample('שורה אחרת לגמרי עם פרט שונה ללקוח.',examples),false);
 });
+
+test('the exact suggested continuation starts constrained writing without another intake question',async()=>{
+ const old={...state(),researchProfile:'persona_examples'};
+ const first=await runResearchTurn(old,brief,{inferFn:recorder(o=>successful(o,{intake:{texture_quote:''}}))});
+ const unknown=await runResearchTurn(first.state,'לא יודע');
+ const invited=await runResearchTurn(unknown.state,'לא יודע');
+ assert.match(invited.reply,/תכתבי לפי מה שיש/);
+ const calls=[];
+ const draft=await runResearchTurn(invited.state,'תכתבי לפי מה שיש.',{
+  inferFn:recorder(o=>successful(o,{writerFn:()=>({...writer,middle:[writer.middle[0]]})}),calls),
+  randomOrder:()=>0
+ });
+ assert.equal(calls.length,4);
+ assert.equal(calls.some(o=>o.schemaName==='noa_research_intake'),false);
+ assert.equal(draft.state.creative.example_ids.length,0);
+ assert.equal(draft.action,'script');assert.equal(draft.state.approved,null);
+ assert.deepEqual(draft.state.facts,first.state.facts);
+});
