@@ -1,4 +1,5 @@
 // Capture after the buyer approved in PayPal. Approval is not payment: only a COMPLETED capture is.
+import { validApprovedOrder } from '../../lib/noa-revenue-policy.js';
 import { json, handle, readJson, httpError } from '../../lib/util.js';
 import { ownedOrder, serverEvent } from '../../lib/store.js';
 import { capturePaypalOrder, getPaypalOrder, capturesOf } from '../../lib/paypal.js';
@@ -9,6 +10,7 @@ export const config = { maxDuration: 20 };
 export const POST = handle(async (request) => {
   const b = await readJson(request, 2 * 1024);
   const o = await ownedOrder(b.order_id, b.token);
+  if(o.noa_revenue_lead_id&&!validApprovedOrder(o))throw httpError(409,'approval_mismatch');
   if (!o.paypal_order_id || b.paypal_order_id !== o.paypal_order_id) throw httpError(409, 'paypal_order_mismatch');
   await serverEvent('payment_approved', { eventId: `payment_approved:${o.paypal_order_id}`, orderId: o.order_id, sessionId: o.session_id, channel: 'paypal', props: { via: 'onApprove' } });
 
@@ -24,3 +26,4 @@ export const POST = handle(async (request) => {
   for (const c of caps) result = await applyCapture(o.order_id, c, 'capture_endpoint');
   return json({ ok: true, paid: !!(result && result.paid), pending: !!(result && result.pending), reason: result && result.reason || null });
 });
+

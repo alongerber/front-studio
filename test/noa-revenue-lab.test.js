@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { POST } from '../api/noa/revenue-lab.js';
+const key='qa-test-key-not-secret';
+const cfg={secret:'f'.repeat(64),keyHash:createHash('sha256').update(key).digest('hex'),expires:Date.now()+3600000};
+const req=(body,k=key)=>new Request('https://preview.example/api/noa/revenue-lab',{method:'POST',headers:{'content-type':'application/json','x-noa-lab-key':k,origin:'https://preview.example'},body:JSON.stringify(body)});
+test('lab denies production, missing and forged key, expired config, and state forgery',async()=>{
+ process.env.NOA_REVENUE_LAB_CONFIG=JSON.stringify(cfg);process.env.VERCEL_ENV='production';
+ assert.equal((await POST(req({action:'start'}))).status,404);
+ process.env.VERCEL_ENV='preview';
+ assert.equal((await POST(req({action:'start'},'bad'))).status,401);
+ const start=await POST(req({action:'start',business:'מוסך הדגמה'}));assert.equal(start.status,200);const a=await start.json();
+ assert.equal(a.analysis.model,'openai/gpt-6.2-sol');assert.equal(a.analysis.facts.business.value,'מוסך הדגמה');
+ assert.equal((await POST(req({action:'simulate_payment',token:a.token}))).status,409);
+ assert.equal((await POST(req({action:'message',text:'היי',token:a.token+'bad'}))).status,400);
+ process.env.NOA_REVENUE_LAB_CONFIG=JSON.stringify({...cfg,expires:1});assert.equal((await POST(req({action:'start'}))).status,503);
+});
+test('requests use GPT-6.2 Sol only, gateway rejection remains explicit and 4.1 requires opt-in',async()=>{
+ process.env.VERCEL_ENV='preview';process.env.NOA_REVENUE_LAB_CONFIG=JSON.stringify(cfg);process.env.AI_GATEWAY_API_KEY='test-not-real';
+ const original=globalThis.fetch;
+ let calls=[];globalThis.fetch=async(url,options)=>{assert.equal(url,'https://ai-gateway.vercel.sh/v1/chat/completions');calls.push(JSON.parse(options.body));return new Response('{}',{status:403});};
+ try{
+  let s=await (await POST(req({action:'start'}))).json();const r=await POST(req({action:'message',token:s.token,text:'יש לי מוסך'}));
+  assert.equal(r.status,403);assert.equal((await r.json()).error,'sol_requires_credits');assert.equal(calls.length,1);assert.equal(calls[0].model,'openai/gpt-6.2-sol');
+  s=await (await POST(req({action:'start',qaModel:true}))).json();await POST(req({action:'message',token:s.token,text:'יש לי מוסך'}));assert.equal(calls.at(-1).model,'openai/gpt-4.1');
+ }finally{globalThis.fetch=original;delete process.env.AI_GATEWAY_API_KEY;}
+});
+test('gateway response records actual token counts, with no payment or Whatsapp action',async()=>{
+ process.env.VERCEL_ENV='preview';process.env.NOA_REVENUE_LAB_CONFIG=JSON.stringify(cfg);process.env.AI_GATEWAY_API_KEY='test-not-real';
+ const original=globalThis.fetch;
+ globalThis.fetch=async(u,o)=>{
+  assert.equal(u,'https://ai-gateway.vercel.sh/v1/chat/completions');
+  return new Response(JSON.stringify({model:'openai/gpt-6.2-sol',choices:[{finish_reason:'stop',message:{content:JSON.stringify({intent:'ask',reply:'מה תרצה לקדם במוסך?',script:'',facts:[{field:'business',value:'מוסך דוד',quote:'מוסך דוד'}],objection:{kind:'none',quote:'',hypothesis:''},need:{kind:'none',quote:''},resolved:false})}}],usage:{prompt_tokens:2100,completion_tokens:300}}),{status:200});
+ };
+ try{let s=await (await POST(req({action:'start'}))).json();const r=await POST(req({action:'message',token:s.token,text:'מוסך דוד'}));const a=await r.json();
+ assert.equal(r.status,200);assert.equal(a.analysis.facts.business.value,'מוסך דוד');assert.equal(a.analysis.usage.calls,1);assert.equal(a.analysis.usage.input,2100);assert.equal(a.analysis.usage.output,300);assert.equal(a.action,'none');
+ }finally{globalThis.fetch=original;delete process.env.AI_GATEWAY_API_KEY;}
+});

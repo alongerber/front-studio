@@ -1,4 +1,5 @@
 // Create the PayPal order for one of our orders. Amount and currency come from the server.
+import { validApprovedOrder } from '../../lib/noa-revenue-policy.js';
 import { q } from '../../lib/db.js';
 import { json, handle, readJson, httpError } from '../../lib/util.js';
 import { ownedOrder, serverEvent, rateLimit, briefMissing } from '../../lib/store.js';
@@ -13,6 +14,7 @@ export const POST = handle(async (request) => {
   if (!checkout.open) throw httpError(409, checkout.reason);
   const b = await readJson(request, 2 * 1024);
   const o = await ownedOrder(b.order_id, b.token);
+  if(o.noa_revenue_lead_id&&!validApprovedOrder(o))throw httpError(409,'approval_mismatch');
   const product = orderProduct(o);
   if (!product) throw httpError(409, 'order_product_mismatch');
   if (product.id === cfg.noa.id && (!o.contact?.name || !o.contact?.phone || briefMissing(o.brief).length)) throw httpError(409, 'brief_required');
@@ -25,3 +27,4 @@ export const POST = handle(async (request) => {
   await serverEvent('checkout_created', { eventId: `checkout_created:${pp.id}`, orderId: o.order_id, sessionId: o.session_id, anonymousId: o.anonymous_id, channel: 'paypal' });
   return json({ ok: true, id: pp.id, amount: pp.purchase_units[0].amount.value, currency: pp.purchase_units[0].amount.currency_code });
 });
+

@@ -1,3 +1,4 @@
+import { saveRevenueMeta } from '../../lib/noa-revenue-report.js';
 import { saveMetaDay } from '../../lib/noa-measure.js';
 // Owner actions on one order (admin only, every change audited): continuation link, production stage,
 // customer delays, delivery-target correction, linking stored webhook rows to the order. None of them sends a message or touches payment or brief.
@@ -14,6 +15,7 @@ export const POST = handle(async (request) => {
   await rateLimit('manage:' + admin, 60);
   const id = String(b.order_id || '');
   switch (b.action) {
+    case 'noa_revenue_meta_day': return json(await saveRevenueMeta(b));
     case 'noa_meta_day': return json(await saveMetaDay(b));
     case 'issue_link':   return json({ ok: true, ...(await issueLink(id, b.request_id, admin)) });
     case 'revoke_links': return json({ ok: true, ...(await revokeLinks(id, admin)) });
@@ -27,3 +29,4 @@ export const POST = handle(async (request) => {
     default: throw httpError(400, 'bad_action');
   }
 });
+
