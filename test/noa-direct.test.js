@@ -79,3 +79,12 @@ test('compound price and lost advertising spend never get the generic creative f
  assert.match(b.reply,/590.*נעצור כאן/);
  assert.equal(b.state.objection.kind,'price');
 });
+
+test('explicit trade survives business-vs-offer ambiguity and dual objection can recover a short answer',async()=>{
+ const intro='יש לי עסק לניקוי ספות. הלקוחות שולחים תמונה של הכתם לפני שמזמינים.';
+ const parsed=await runDirectTurn(newQA(),intro,{inferFn:simulate(result('chat','יש לנו רעיון לכיוון.',[{field:'business',value:'עסק לניקוי ספות',quote:'יש לי עסק לניקוי ספות.'}]))});
+ assert.equal(parsed.state.facts.offer.value,'ניקוי ספות');
+ const bad=await runDirectTurn(parsed.state,'תכלס יש לי ChatGPT, ואני גם לא מוצא שעה להצטלם',{inferFn:simulate(result('chat','מילה '.repeat(90)))});
+ assert.match(bad.reply,/ChatGPT.*שעת צילום.*מגישה ועורכת/);
+ assert.equal(bad.state.direct.reason,'commercial_guard_copy');
+});
