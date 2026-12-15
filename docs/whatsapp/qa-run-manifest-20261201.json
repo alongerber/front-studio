@@ -1,0 +1,426 @@
+{
+  "comparison_sonnet": [
+    {
+      "scenario": "skeptic",
+      "conversations": [
+        "conv_8901m8rkkc3zepcbfqkj819xsqfv"
+      ],
+      "completed": true,
+      "turns": 5,
+      "saved_fact_fields": [
+        "name",
+        "avoid",
+        "budget",
+        "concern",
+        "advantage",
+        "business_type",
+        "past_experience"
+      ],
+      "saved_stage": "not_now",
+      "saved_summary_present": true
+    },
+    {
+      "scenario": "kindergarten",
+      "conversations": [
+        "conv_1901m8rkkc3rfdebd3twp5mdptyw"
+      ],
+      "completed": true,
+      "turns": 5,
+      "saved_fact_fields": [
+        "goal",
+        "name",
+        "avoid",
+        "concern",
+        "audience",
+        "advantage",
+        "business_type",
+        "decision_maker",
+        "liked_direction"
+      ],
+      "saved_stage": "considering",
+      "saved_summary_present": true
+    },
+    {
+      "scenario": "price500",
+      "conversations": [
+        "conv_2301m8rkkc3qey38c11e48tejd9f"
+      ],
+      "completed": true,
+      "turns": 5,
+      "saved_fact_fields": [
+        "name",
+        "concern",
+        "business_type"
+      ],
+      "saved_stage": "ready",
+      "saved_summary_present": true
+    },
+    {
+      "scenario": "example",
+      "conversations": [
+        "conv_7501m8rknrseeg4s5zy47q13hnbt"
+      ],
+      "completed": true,
+      "turns": 5,
+      "saved_fact_fields": [
+        "business_type"
+      ],
+      "saved_stage": "human_requested",
+      "saved_summary_present": true
+    },
+    {
+      "scenario": "returning",
+      "conversations": [
+        "conv_0301m8rknrsnervbctqdqcg5jpde",
+        "conv_4901m8rkq20rf34bzryeczmebadg"
+      ],
+      "completed": true,
+      "turns": 5,
+      "saved_fact_fields": [
+        "goal",
+        "name",
+        "concern",
+        "promote",
+        "audience",
+        "advantage",
+        "business_type"
+      ],
+      "saved_stage": "considering",
+      "saved_summary_present": true
+    },
+    {
+      "scenario": "bot",
+      "conversations": [
+        "conv_9601m8rkgd7cfbj9fg3t4pnq27cz"
+      ],
+      "completed": true,
+      "turns": 5,
+      "saved_fact_fields": [
+        "avoid",
+        "audience",
+        "advantage",
+        "business_type"
+      ],
+      "saved_stage": "considering",
+      "saved_summary_present": true
+    }
+  ],
+  "comparison_opus": [
+    {
+      "scenario": "skeptic",
+      "conversations": [
+        "conv_7401m8rkt3fcfng96zr7a64978s2"
+      ],
+      "completed": true,
+      "turns": 5,
+      "saved_fact_fields": [
+        "name",
+        "avoid",
+        "timing",
+        "concern",
+        "advantage",
+        "business_type",
+        "past_experience"
+      ],
+      "saved_stage": "not_now",
+      "saved_summary_present": true
+    },
+    {
+      "scenario": "price500",
+      "conversations": [
+        "conv_3801m8rkt3g3f099q33x3hw3mk7z"
+      ],
+      "completed": true,
+      "turns": 5,
+      "saved_fact_fields": [
+        "goal",
+        "name",
+        "budget",
+        "audience",
+        "business_type"
+      ],
+      "saved_stage": "ready",
+      "saved_summary_present": true
+    },
+    {
+      "scenario": "kindergarten",
+      "conversations": [
+        "conv_8701m8rkt842fea8hw3sce90hx3y"
+      ],
+      "completed": true,
+      "turns": 5,
+      "saved_fact_fields": [
+        "goal",
+        "name",
+        "avoid",
+        "concern",
+        "promote",
+        "advantage",
+        "business_type",
+        "decision_maker",
+        "liked_direction"
+      ],
+      "saved_stage": "considering",
+      "saved_summary_present": true
+    },
+    {
+      "scenario": "example",
+      "conversations": [
+        "conv_0601m8rkzjc0edqt9pqkxgvw8yw9"
+      ],
+      "completed": true,
+      "turns": 5,
+      "saved_fact_fields": [
+        "goal",
+        "advantage",
+        "business_type"
+      ],
+      "saved_stage": "human_requested",
+      "saved_summary_present": true
+    },
+    {
+      "scenario": "bot",
+      "conversations": [
+        "conv_2801m8rkzjc2ev18nkmsp50ys8nw"
+      ],
+      "completed": true,
+      "turns": 5,
+      "saved_fact_fields": [
+        "avoid",
+        "audience",
+        "advantage",
+        "business_type"
+      ],
+      "saved_stage": "considering",
+      "saved_summary_present": true
+    },
+    {
+      "scenario": "returning",
+      "conversations": [
+        "conv_4901m8rkzjcnecb8f7dt78jmetep",
+        "conv_0801m8rm298tfx58tsb6j2y6xh0a"
+      ],
+      "completed": true,
+      "turns": 5,
+      "saved_fact_fields": [
+        "name",
+        "concern",
+        "promote",
+        "audience",
+        "advantage",
+        "business_type"
+      ],
+      "saved_stage": "considering",
+      "saved_summary_present": true
+    }
+  ],
+  "refined": [
+    {
+      "scenario": "price500",
+      "conversations": [
+        "conv_0301m8rmfaxbehnbswpzb8q395dh"
+      ],
+      "completed": true,
+      "turns": 5,
+      "saved_fact_fields": [
+        "name",
+        "concern",
+        "business_type"
+      ],
+      "saved_stage": "ready",
+      "saved_summary_present": true
+    },
+    {
+      "scenario": "kindergarten",
+      "conversations": [
+        "conv_3201m8rmfax9faar1a8mqt7b1ejp"
+      ],
+      "completed": true,
+      "turns": 5,
+      "saved_fact_fields": [
+        "goal",
+        "name",
+        "avoid",
+        "audience",
+        "advantage",
+        "business_type"
+      ],
+      "saved_stage": "considering",
+      "saved_summary_present": true
+    },
+    {
+      "scenario": "skeptic",
+      "conversations": [
+        "conv_9101m8rmfaxcenqb1dzra2b4kj0h"
+      ],
+      "completed": true,
+      "turns": 5,
+      "saved_fact_fields": [
+        "name",
+        "avoid",
+        "budget",
+        "concern",
+        "advantage",
+        "business_type",
+        "past_experience"
+      ],
+      "saved_stage": "not_now",
+      "saved_summary_present": true
+    },
+    {
+      "scenario": "example",
+      "conversations": [
+        "conv_8201m8rmjge3fb89er72km9gy3yy"
+      ],
+      "completed": true,
+      "turns": 5,
+      "saved_fact_fields": [
+        "business_type"
+      ],
+      "saved_stage": "human_requested",
+      "saved_summary_present": true
+    },
+    {
+      "scenario": "bot",
+      "conversations": [
+        "conv_1201m8rmjgdveq6v9w5axx9z7f8f"
+      ],
+      "completed": true,
+      "turns": 5,
+      "saved_fact_fields": [
+        "avoid",
+        "audience",
+        "advantage",
+        "business_type"
+      ],
+      "saved_stage": "considering",
+      "saved_summary_present": true
+    },
+    {
+      "scenario": "returning",
+      "conversations": [
+        "conv_0701m8rmjge2exnab0183f8y9mbw",
+        "conv_8901m8rmkghjekcv192g4kjm6g4w"
+      ],
+      "completed": true,
+      "turns": 5,
+      "saved_fact_fields": [
+        "name",
+        "concern",
+        "promote",
+        "audience",
+        "business_type"
+      ],
+      "saved_stage": "considering",
+      "saved_summary_present": true
+    }
+  ],
+  "edited": [
+    {
+      "scenario": "kindergarten",
+      "conversations": [
+        "conv_1201m8rmpmf0ecjt50v8ygbfaxpk"
+      ],
+      "completed": true,
+      "turns": 5,
+      "saved_fact_fields": [
+        "goal",
+        "name",
+        "avoid",
+        "audience",
+        "advantage",
+        "business_type",
+        "decision_maker",
+        "liked_direction"
+      ],
+      "saved_stage": "considering",
+      "saved_summary_present": true
+    },
+    {
+      "scenario": "price500",
+      "conversations": [
+        "conv_7801m8rmpmeretxt32kb24a5nhze"
+      ],
+      "completed": true,
+      "turns": 5,
+      "saved_fact_fields": [
+        "goal",
+        "name",
+        "concern",
+        "promote",
+        "audience",
+        "business_type"
+      ],
+      "saved_stage": "ready",
+      "saved_summary_present": true
+    },
+    {
+      "scenario": "skeptic",
+      "conversations": [
+        "conv_7101m8rmpmg6ecksjdf87yv24th5"
+      ],
+      "completed": true,
+      "turns": 5,
+      "saved_fact_fields": [
+        "name",
+        "avoid",
+        "budget",
+        "concern",
+        "advantage",
+        "business_type",
+        "past_experience"
+      ],
+      "saved_stage": "not_now",
+      "saved_summary_present": true
+    },
+    {
+      "scenario": "bot",
+      "conversations": [
+        "conv_5301m8rmrrs7e4n9kg75f390fk3f"
+      ],
+      "completed": true,
+      "turns": 5,
+      "saved_fact_fields": [
+        "avoid",
+        "audience",
+        "advantage",
+        "business_type"
+      ],
+      "saved_stage": "considering",
+      "saved_summary_present": true
+    },
+    {
+      "scenario": "example",
+      "conversations": [
+        "conv_0401m8rmrrs2fm2ahmzhc38ktrc4"
+      ],
+      "completed": true,
+      "turns": 5,
+      "saved_fact_fields": [
+        "business_type"
+      ],
+      "saved_stage": "human_requested",
+      "saved_summary_present": true
+    },
+    {
+      "scenario": "returning",
+      "conversations": [
+        "conv_7301m8rmrrs8et9th8fnxw9md53f",
+        "conv_0901m8rmsq9ae2vsgjzxp8bfwwk8"
+      ],
+      "completed": true,
+      "turns": 5,
+      "saved_fact_fields": [
+        "goal",
+        "name",
+        "concern",
+        "promote",
+        "audience",
+        "advantage",
+        "business_type"
+      ],
+      "saved_stage": "considering",
+      "saved_summary_present": true
+    }
+  ]
+}
