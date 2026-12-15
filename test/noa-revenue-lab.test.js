@@ -37,3 +37,14 @@ test('gateway response records actual token counts, with no payment or Whatsapp 
  assert.equal(r.status,200);assert.equal(a.analysis.facts.business.value,'מוסך דוד');assert.equal(a.analysis.usage.calls,1);assert.equal(a.analysis.usage.input,2100);assert.equal(a.analysis.usage.output,300);assert.equal(a.action,'none');
  }finally{globalThis.fetch=original;delete process.env.AI_GATEWAY_API_KEY;}
 });
+
+test('preview start pins A/B/C persona selection and model; 4.1 cannot select either persona variant',async()=>{
+ process.env.VERCEL_ENV='preview';process.env.NOA_REVENUE_LAB_CONFIG=JSON.stringify(cfg);
+ for(const researchProfile of ['research','persona','persona_examples']){
+  const a=await (await POST(req({action:'start',researchProfile}))).json();
+  assert.equal(a.analysis.researchProfile,researchProfile);
+  assert.equal(a.analysis.model,'openai/gpt-6.2-sol');
+ }
+ const qa=await (await POST(req({action:'start',qaModel:true,researchProfile:'persona_examples'}))).json();
+ assert.equal(qa.analysis.researchProfile,'baseline');assert.equal(qa.analysis.model,'openai/gpt-4.1');
+});

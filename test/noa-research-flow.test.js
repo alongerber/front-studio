@@ -145,3 +145,43 @@ test('an unchanged discovery question from the model is never sent twice',async(
  const mixed=await runResearchTurn(first.state,'לא יודע אם זה שווה 590 שקל',{inferFn:recorder(()=>({...base,reply:'אין צורך לשלם לפני שאתה רואה את התסריט.'}))});
  assert.match(mixed.reply,/אין צורך לשלם/);assert.equal(mixed.action,'none');
 });
+
+test('persona variants replace legacy intake, keep examples out of chat and out of the blind reader',async()=>{
+ for(const profile of ['persona','persona_examples']){
+  const calls=[];
+  const out=await runResearchTurn({...state(),researchProfile:profile},brief,{
+   inferFn:recorder(o=>successful(o,{writerFn:()=>({...writer,middle:[writer.middle[1]]})}),calls),
+   randomOrder:()=>0
+  });
+  const intake=calls.find(o=>o.schemaName==='noa_research_intake');
+  assert.match(intake.blindMessages[0].content,/דמות AI וקופירייטרית/);
+  assert.doesNotMatch(intake.blindMessages[0].content,/גוברות על הנחיית האפיון|דוגמאות בדיוניות/);
+  assert.equal(intake.blindMessages.length,2);
+  assert.equal(JSON.parse(intake.blindMessages[1].content).latest_user_message,brief);
+  const scriptCalls=calls.filter(o=>o.schemaName==='noa_research_writer');
+  assert.equal(scriptCalls.length,2);
+  for(const c of scriptCalls){
+   assert.match(c.blindMessages[0].content,/דמות AI וקופירייטרית/);
+   assert.equal(c.blindMessages[0].content.includes('דוגמאות בדיוניות להמחשת מנגנון'),profile==='persona_examples');
+  }
+  const blind=calls.find(o=>o.schemaName==='noa_research_reader');
+  assert.equal(JSON.parse(blind.blindMessages[1].content)[0].script,script);
+  assert.doesNotMatch(blind.blindMessages[0].content,/דוגמאות בדיוניות|סדנת בישול/);
+  assert.equal(out.state.creative.middle_beats.length,1);
+  assert.equal(out.state.creative.prompt_version,'noa-persona-v1');
+  assert.equal(out.state.creative.example_ids.length,profile==='persona_examples'?2:0);
+  assert.equal(out.action,'script');assert.equal(out.state.approved,null);
+ }
+});
+
+test('example selection avoids sector overlap and does not use examples without supporting detail',async()=>{
+ const {personaExamples,copiesPersonaExample}=await import('../lib/noa-prompts/script.js');
+ assert.deepEqual(personaExamples({offer:{value:'עובד בתחזוקה'}}),[]);
+ const ledger={offer:{value:'תיקון דלתות ומנעולים'},specific_detail:{value:'בודק את הדלת לפני החלפה'}};
+ const examples=personaExamples(ledger);
+ assert.equal(examples.length,2);
+ assert.ok(!examples.some(x=>x.id==='gear'));
+ assert.deepEqual(examples,personaExamples(ledger));
+ assert.equal(copiesPersonaExample('קטע פתיחה. '+examples[0].line+' להזמנה.',examples),true);
+ assert.equal(copiesPersonaExample('שורה אחרת לגמרי עם פרט שונה ללקוח.',examples),false);
+});

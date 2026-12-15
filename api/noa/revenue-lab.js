@@ -3,7 +3,7 @@ import { newState, view, turn, control, requiresModel, MODEL, MAX_TURNS } from '
 import { behaviorReport } from '../../lib/noa-behavior.js';
 import { QA_MODEL } from '../../lib/noa-revenue-gateway.js';
 import { generateRevenueTurn } from '../../lib/noa-creative-room.js';
-import { runResearchTurn } from '../../lib/noa-research-flow.js';
+import { isResearchProfile, runResearchTurn } from '../../lib/noa-research-flow.js';
 
 export const config = { maxDuration: 120 };
 const response=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-robots-tag':'noindex, nofollow','referrer-policy':'no-referrer'}});
@@ -58,7 +58,7 @@ export async function POST(request) {
       throttle();
       const model=b.qaModel===true?QA_MODEL:MODEL;
       const s=newState({business:b.business,pilot:b.pilot,model});
-      s.researchProfile=model===MODEL&&b.researchProfile==='research'?'research':'baseline';
+      s.researchProfile=model===MODEL&&isResearchProfile(b.researchProfile)?b.researchProfile:'baseline';
       return response(publicReply({state:s,reply:s.history[0].content,action:'none',analysis:view(s)},c));
     }
     const s=unseal(b.token,c);
@@ -75,7 +75,7 @@ export async function POST(request) {
     const beforeCall=()=>{if(reserved>=30)throw fail('lab_call_limit',429);reserved++;};
     const onUsage=usage=>{u=totalUsage(u,usage);};
     try{
-      final=s.researchProfile==='research'
+      final=isResearchProfile(s.researchProfile)
         ?await runResearchTurn(s,input,{beforeCall,onUsage})
         :await generateRevenueTurn(s,input,{budgetMs:110000,initialTimeout:18000,qualityProfile:s.model===MODEL?'deep':'bounded',beforeCall,onUsage});
     }catch(e){
