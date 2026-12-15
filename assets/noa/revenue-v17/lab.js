@@ -1,5 +1,6 @@
 'use strict';
 const el=id=>document.getElementById(id);
+const modelLabel=id=>({'openai/gpt-6.3-astra':'GPT-6.3 Astra','openai/gpt-6.2-sol':'GPT-6.2 Sol','openai/gpt-4.1':'GPT-4.1 · זמני'}[id]||id);
 const keyParam=new URLSearchParams(location.hash.slice(1)).get('k');
 if(keyParam){sessionStorage.setItem('noa-revenue-key',keyParam);history.replaceState(null,'',location.pathname);}
 const key=sessionStorage.getItem('noa-revenue-key')||'';
@@ -17,7 +18,7 @@ function setBusy(v){busy=v;el('composer').setAttribute('aria-busy',String(v));el
 async function api(action,payload={}){
  const abort=new AbortController();
  const profile=el('researchProfile').value;
- const timer=setTimeout(()=>abort.abort(),profile==='recast'?45000:profile==='taste'?75000:125000);
+ const timer=setTimeout(()=>abort.abort(),profile==='recast'||profile==='direct_front'?45000:profile==='taste'?75000:125000);
  let r,d;
  try{
   r=await fetch('/api/noa/revenue-lab',{method:'POST',signal:abort.signal,headers:{'content-type':'application/json','x-noa-lab-key':key},body:JSON.stringify({action,token,...payload})});
@@ -29,7 +30,7 @@ async function api(action,payload={}){
 const row=(label,value,quote)=>{const e=node('div',null,'fact'); e.append(node('strong',label+': '+value));if(quote)e.append(node('span','מתוך השיחה: ״'+quote+'״','quote'));return e;};
 function render(a){
  const research=['research','persona','persona_examples','taste'].includes(a.researchProfile);
- const profileLabel={recast:'E · אפיון של קלוד',taste:'D · לפי מבחן הטעם',research:'A · השיטה הקודמת במעבדה',persona:'B · בלי דוגמאות',persona_examples:'C · עם דוגמאות לתסריט'}[a.researchProfile]||'גרסה מקורית';
+ const profileLabel={direct_front:'F · שיחה ישירה',recast:'E · אפיון של קלוד',taste:'D · לפי מבחן הטעם',research:'A · השיטה הקודמת במעבדה',persona:'B · בלי דוגמאות',persona_examples:'C · עם דוגמאות לתסריט'}[a.researchProfile]||'גרסה מקורית';
  el('briefReady').textContent=a.stage==='brief'?({offer:'חסר: מה בדיוק מקדמים.',angle:'חסר: למי או למה שיבחרו בעסק.',action:'חסר: מה הצופה אמור לעשות.'}[a.briefReadiness]||(research&&a.researchProfile!=='taste'&&!a.researchTexture?'חסר פרט אחד שמבדיל את העסק.':'יש מספיק מידע לכתיבה.')):'התסריט עבר לשלב הבא.';
  const recast=a.recast;
  if(recast)el('briefReady').textContent=recast.mayWrite
@@ -42,11 +43,16 @@ function render(a){
  if(recast)el('creative').textContent=recast.candidate
   ?(recast.candidate.status==='review'?'טיוטה לבדיקה אנושית, לא מאושרת':'לא הוצגה טיוטה · '+(recast.candidate.reason==='facts'?'לא נאמנה לבריף':recast.candidate.reason==='format'?'פורמט לא מתאים':'הכתיבה לא הושלמה'))+' · '+(recast.candidate.elapsedMs/1000).toFixed(1)+' שנ׳'
   :'עדיין לא נוצרה טיוטה.';
- el('status').textContent=(stages[a.stage]||a.stage)+' · '+(a.pilot==='observe'?'מדידה בלבד':'בדיקת המשך')+' · '+(a.model.endsWith('6.2-sol')?'Sol 6.2':'4.1 זמני')+' · '+profileLabel;
+ if(a.researchProfile==='direct_front'){
+  el('briefReady').textContent=a.facts?.offer?'ההצעה נקלטה. אין צורך בכפתור כתיבה.':'עוד לא זוהה מה העסק מוכר.';
+  el('creative').textContent=a.direct?.reason?'לא הוצגה טיוטה בתור הזה: '+({unverified_creative_claim:'טענה לא אומתה',fact_check_unavailable:'בדיקת העובדות לא הושלמה',creative_format:'פורמט לא תקין'}[a.direct.reason]||'מענה לא עבר את בדיקת התור')
+   :a.direct?.kind==='script'?'טיוטה לבדיקה בלבד':a.direct?.kind==='idea'?'נוסח ראשוני, לא תסריט מאושר':'אפשר להתכתב כרגיל.';
+ }
+ el('status').textContent=(stages[a.stage]||a.stage)+' · '+(a.pilot==='observe'?'מדידה בלבד':'בדיקת המשך')+' · '+modelLabel(a.model)+' · '+profileLabel;
  el('facts').replaceChildren();const fs=Object.entries(a.facts||{});if(!fs.length)el('facts').textContent='עוד אין מידע.';fs.forEach(([f,v])=>el('facts').append(row(factLabels[f]||f,v.value,v.quote)));if(research&&a.researchTexture)el('facts').append(row('פרט ייחודי',a.researchTexture.value,a.researchTexture.quote));
  el('objection').replaceChildren();if(a.objection){el('objection').append(row('חשש',objectionLabels[a.objection.kind]||a.objection.kind,a.objection.quote),node('p','השערה לבדיקה: '+a.objection.hypothesis,'small'));}else el('objection').textContent='עוד לא זוהה חשש ממשי.';
  el('need').replaceChildren();if(a.need){el('need').append(row('צורך אפשרי',needLabels[a.need.kind]||a.need.kind,a.need.quote),node('p',a.pilot==='observe'?'מדידה בלבד: לא תוצע מערכת.':'הצעה רק אחרי מסירה, שביעות רצון ורשות.','small'));}else el('need').textContent='לא זוהה צורך נוסף.';
- const us=a.usage;el('usage').textContent=us?us.calls+' קריאות · '+us.input+' קלט · '+us.output+' פלט'+(a.model.endsWith('6.2-sol')?' · אומדן $'+us.estimatedUsd.toFixed(4):' · בדיקת 4.1'):'טרם בוצעה קריאת מודל.';
+ const us=a.usage;el('usage').textContent=us?us.calls+' קריאות · '+us.input+' קלט · '+us.output+' פלט'+(!a.model.endsWith('4.1')?' · אומדן $'+us.estimatedUsd.toFixed(4):' · בדיקת 4.1'):'טרם בוצעה קריאת מודל.';
  const milestones=[['started','תחילת שיחה'],['script_delivered','תסריט מלא בחינם'],['script_approved','אישור מפורש'],['payment_simulated','תשלום 590 ₪ (מדומה)'],['delivery_simulated','מסירה (מדומה)'],['satisfaction_confirmed','שביעות רצון'],['permission_requested','בקשת רשות להצעת המשך'],['demo_permission','הסכמה להדגמה']];
  el('progress').replaceChildren(...milestones.map(([ev,lab])=>node('li',lab,a.events.includes(ev)?'done':'')));
  el('actions').replaceChildren();const acts=[];
@@ -61,7 +67,7 @@ function render(a){
  else el('message').placeholder='כתוב לנועה…';
 }
 async function runControl(action,label){if(busy)return;setBusy(true);try{const d=await api(action);msg('note',action==='followup_preview'?'טיוטת פולואפ בלבד — לא נשלח ללקוח':label);msg('noa',d.reply);render(d.analysis);notice('כל פעולות הסליקה והמסירה הן סימולציה בלבד.');}catch(e){notice(errors[e.message]||'לא בוצעה הפעולה. נסה שוב.',true);}finally{setBusy(false);}}
-async function start(){if(busy)return;setBusy(true);token=null;el('messages').replaceChildren();el('actions').replaceChildren();try{const d=await api('start',{business,pilot:el('pilot').value,qaModel:el('model').value==='qa',researchProfile:el('researchProfile').value});business='';msg('noa',d.reply);render(d.analysis);notice(el('model').value==='qa'?'בדיקת 4.1 זמנית; לא מדובר במודל Sol.':'GPT-6.2 Sol · ללא חיוב לקוח וללא שליחה לוואטסאפ.');}catch(e){notice(errors[e.message]||'לא ניתן לפתוח את חדר הבדיקה.',true);}finally{setBusy(false);}}
+async function start(){if(busy)return;setBusy(true);token=null;el('messages').replaceChildren();el('actions').replaceChildren();try{const d=await api('start',{business,pilot:el('pilot').value,qaModel:el('model').value==='qa',researchProfile:el('researchProfile').value});business='';msg('noa',d.reply);render(d.analysis);notice(el('model').value==='qa'?'בדיקת 4.1 זמנית; לא מדובר במודל Sol.':modelLabel(d.analysis.model)+' · ללא חיוב לקוח וללא שליחה לוואטסאפ.');}catch(e){notice(errors[e.message]||'לא ניתן לפתוח את חדר הבדיקה.',true);}finally{setBusy(false);}}
 el('reset').addEventListener('click',start);
 el('pilot').addEventListener('change',start);
 el('model').addEventListener('change',start);
@@ -73,6 +79,8 @@ async function sendMessage(value,fromDraftRetry=false){
  try{
   const d=await api('message',{text:value});
   if(!fromDraftRetry&&el('message').value.trim()===value)el('message').value='';
+  if(d.analysis.researchProfile==='direct_front'&&d.action==='qa_candidate')
+   msg('note',d.analysis.direct.ctaDefault?'טיוטה לבדיקה · פנייה לפרטים כברירת מחדל':'טיוטה לבדיקה · לא מאושרת');
   msg('noa',d.reply);render(d.analysis);notice('');
   if(d.analysis.recast?.autoWrite)await writeCandidate(true);
  }catch(e){

@@ -6,6 +6,9 @@ import { generateRevenueTurn } from '../../lib/noa-creative-room.js';
 import { isResearchProfile, runResearchTurn } from '../../lib/noa-research-flow.js';
 import { RECAST_PROFILE, recastReadiness, runRecastChat, runRecastDraft } from '../../lib/noa-recast.js';
 
+import { DIRECT_PROFILE, DIRECT_MODEL } from '../../lib/noa-prompts/direct.js';
+import { runDirectTurn } from '../../lib/noa-direct.js';
+
 export const config = { maxDuration: 120 };
 const response=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-robots-tag':'noindex, nofollow','referrer-policy':'no-referrer'}});
 const hash=s=>createHash('sha256').update(s).digest('hex');
@@ -55,6 +58,7 @@ const publicReply=(result,c)=>({ok:true,reply:result.reply,action:result.action,
   ...(result.state.researchProfile===RECAST_PROFILE?{recast:{...result.state.recast,
     readiness:recastReadiness(result.state),mayWrite:result.state.stage==='brief'&&recastReadiness(result.state).ready,
     autoWrite:result.state.stage==='brief'&&result.state.recast?.autoWrite===true}}:{}),
+  ...(result.state.researchProfile===DIRECT_PROFILE?{direct:result.state.direct||{}}:{}),
   researchTexture:result.state.researchTexture||null,mayRetryDraft:result.state.researchProfile==='taste'&&result.state.tasteRetry===true,usage:result.state.usage||null
 },token:sign(result.state,c)});
 export async function POST(request) {
@@ -71,16 +75,18 @@ export async function POST(request) {
     }
     if(b.action==='start'){
       throttle();
-      const model=b.qaModel===true?QA_MODEL:MODEL;
+      const isDirect=b.qaModel!==true&&b.researchProfile===DIRECT_PROFILE;
+      const model=isDirect?DIRECT_MODEL:b.qaModel===true?QA_MODEL:MODEL;
       const s=newState({business:b.business,pilot:b.pilot,model});
-      s.researchProfile=model===MODEL&&(isResearchProfile(b.researchProfile)||b.researchProfile===RECAST_PROFILE)?b.researchProfile:'baseline';
+      s.researchProfile=isDirect?DIRECT_PROFILE:model===MODEL&&(isResearchProfile(b.researchProfile)||b.researchProfile===RECAST_PROFILE)?b.researchProfile:'baseline';
       return response(publicReply({state:s,reply:s.history[0].content,action:'none',analysis:view(s)},c));
     }
     const s=unseal(b.token,c);
     const isRecast=s.researchProfile===RECAST_PROFILE;
+    const isDirect=s.researchProfile===DIRECT_PROFILE;
     const recastDraft=isRecast&&b.action==='recast_write';
     if(b.action!=='message'&&!recastDraft){
-      if(isRecast)throw fail('invalid_transition',409);
+      if(isRecast||isDirect)throw fail('invalid_transition',409);
       let result;try{result=control(s,b.action);}catch{throw fail('invalid_transition',409);}
       return response(publicReply(result,c));
     }
@@ -94,7 +100,9 @@ export async function POST(request) {
     const beforeCall=()=>{if(reserved>=30)throw fail('lab_call_limit',429);reserved++;};
     const onUsage=usage=>{u=totalUsage(u,usage);};
     try{
-      final=isRecast
+      final=isDirect
+        ?await runDirectTurn(s,input,{beforeCall,onUsage})
+        :isRecast
         ?await (recastDraft?runRecastDraft(s,{beforeCall,onUsage}):runRecastChat(s,input,{beforeCall,onUsage}))
         :isResearchProfile(s.researchProfile)
         ?await runResearchTurn(s,input,{beforeCall,onUsage})

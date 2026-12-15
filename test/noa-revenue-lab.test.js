@@ -98,3 +98,11 @@ test('E preview profile keeps writing and approval separate and never opens chec
  const qa=await (await POST(req({action:'start',researchProfile:'recast',qaModel:true}))).json();
  assert.equal(qa.analysis.researchProfile,'baseline');
 });
+
+test('F lab starts with Astra only on explicit profile and blocks simulated payment',async()=>{
+ process.env.VERCEL_ENV='preview';process.env.NOA_REVENUE_LAB_CONFIG=JSON.stringify(cfg);
+ const f=await (await POST(req({action:'start',researchProfile:'direct_front'}))).json();
+ assert.equal(f.analysis.model,'openai/gpt-6.3-astra');
+ assert.equal(f.analysis.researchProfile,'direct_front');
+ assert.equal((await POST(req({action:'simulate_payment',token:f.token}))).status,409);
+});

@@ -1,0 +1,61 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {newState} from '../lib/noa-revenue-core.js';
+import {runDirectTurn} from '../lib/noa-direct.js';
+import {DIRECT_MODEL,DIRECT_PROFILE} from '../lib/noa-prompts/direct.js';
+import {infer} from '../lib/noa-revenue-gateway.js';
+
+const newQA=()=>({...newState({model:DIRECT_MODEL}),researchProfile:DIRECT_PROFILE});
+const neg={kind:'none',quote:'',hypothesis:''};
+const result=(kind,reply,facts=[],objection=neg)=>({kind,reply,facts,objection});
+const ok={faithful:true,family_safe:true};
+const simulate=(value,calls=[])=>async(_1,_2,_3,_4,_5,opts)=>{
+  calls.push(opts);
+  return {response:opts.schemaName==='noa_direct_facts'?ok:value,usage:null};
+};
+const intro='קטיף תותים למשפחות';
+const description='הם באים קוטפים תותים אוכלים וגם לוקחים הביתה';
+const offer={field:'offer',value:'קטיף תותים',quote:intro};
+const detail={field:'differentiator',value:description,quote:description};
+const copy='בסופר שואלים מי נגע בתותים. פה כל המשפחה מודה. באתם לקטיף, אז הילדים קוטפים, אתם טועמים, ובסוף מה שנשאר הולך הביתה. אין חשודים, יש רק מי שלא הספיק לנגב את הפה. פנו לפרטים.';
+test('same strawberry conversation receives a draft on the detail turn, with one bounded audit and no second action',async()=>{
+ const first=await runDirectTurn(newQA(),intro,{inferFn:simulate(result('question','אוכלים מה שקוטפים, או שומרים את הכול לדרך הביתה?',[offer]))});
+ const calls=[];
+ const x=await runDirectTurn(first.state,description,{inferFn:simulate(result('script',copy,[detail]),calls)});
+ assert.equal(x.action,'qa_candidate');assert.equal(x.reply,copy);
+ assert.equal(x.state.script,null);assert.equal(x.state.approved,null);
+ assert.equal(x.state.history.at(-1).content,copy);
+ assert.equal(x.state.direct.ctaDefault,true);
+ assert.deepEqual(calls.map(c=>c.schemaName),['noa_direct_turn','noa_direct_facts']);
+});
+test('request for creative detail sets zero questions and delivers a usable idea, not a brief recap',async()=>{
+ const x=await runDirectTurn({...newQA(),facts:{offer}},'רוצה שאת תתני לי פרטים',{inferFn:simulate(result('idea','בסופר שואלים מי נגע בתותים. פה התשובה היא הילדים שלך — הם גם אכלו את הראיות.'))});
+ assert.equal(x.action,'qa_idea');
+ assert.doesNotMatch(x.reply,/זה מספיק|יש לי מספיק/);
+ assert.equal(x.state.direct.questions,0);
+});
+test('a third discovery question and sales-to-script hijack cannot enter the chat',async()=>{
+ const s={...newQA(),facts:{offer},direct:{questions:2}};
+ const x=await runDirectTurn(s,'לא יודע',{inferFn:simulate(result('question','מה מייחד את העסק?'))});
+ assert.doesNotMatch(x.reply,/\?/);assert.equal(x.state.direct.questions,2);
+ const y=await runDirectTurn(s,'יקר לי, שרפתי כסף על פרסום',{inferFn:simulate(result('script',copy))});
+ assert.equal(y.action,'none');assert.equal(y.state.direct.reason,'creative_wrong_turn');
+});
+test('no unsupported facts for families, no payment link even after a candidate',async()=>{
+ const s={...newQA(),facts:{offer},direct:{delivered:true}};
+ const linked=await runDirectTurn(s,'תשלחי לי את הקישור לתשלום',{inferFn:()=>assert.fail('checkout is intercepted')});
+ assert.match(linked.reply,/לא נפתח כאן קישור/);
+ const unsafe=await runDirectTurn(s,'תכתבי תסריט',{inferFn:async(_1,_2,_3,_4,_5,o)=>({response:o.schemaName==='noa_direct_facts'?{faithful:true,family_safe:false}:result('script',copy)})});
+ assert.equal(unsafe.action,'none');assert.equal(unsafe.state.direct.reason,'unverified_creative_claim');
+});
+test('GPT-6.3 Astra is pinned to the direct audition, no silent fallback',async()=>{
+ const fixture=async(_url,opts)=>{
+  const d=JSON.parse(opts.body);
+  assert.equal(d.model,'openai/gpt-6.3-astra');
+  assert.equal(d.reasoning_effort,'low');
+  return Response.json({choices:[{finish_reason:'stop',message:{content:'{"reply":"בדיקה"}'}}],usage:{prompt_tokens:100,completion_tokens:20}});
+ };
+ await assert.rejects(()=>infer({...newQA(),researchProfile:'taste'},'', '',fixture,'test',{blindMessages:[]}),/invalid_model/);
+ const r=await infer(newQA(),'','',fixture,'test',{blindMessages:[]});
+ assert.equal(r.usage.estimatedUsd,.0016);
+});
