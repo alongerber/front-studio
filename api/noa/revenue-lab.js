@@ -6,7 +6,7 @@ import { generateRevenueTurn } from '../../lib/noa-creative-room.js';
 import { isResearchProfile, runResearchTurn } from '../../lib/noa-research-flow.js';
 import { RECAST_PROFILE, recastReadiness, runRecastChat, runRecastDraft } from '../../lib/noa-recast.js';
 
-import { DIRECT_PROFILE, DIRECT_MODEL } from '../../lib/noa-prompts/direct.js';
+import { DIRECT_PROFILE, DIRECT_MODEL, DIRECT_GREETING } from '../../lib/noa-prompts/direct.js';
 import { runDirectTurn } from '../../lib/noa-direct.js';
 
 export const config = { maxDuration: 120 };
@@ -78,6 +78,7 @@ export async function POST(request) {
       const isDirect=b.qaModel!==true&&b.researchProfile===DIRECT_PROFILE;
       const model=isDirect?DIRECT_MODEL:b.qaModel===true?QA_MODEL:MODEL;
       const s=newState({business:b.business,pilot:b.pilot,model});
+      if(isDirect)s.history[0].content=DIRECT_GREETING;
       s.researchProfile=isDirect?DIRECT_PROFILE:model===MODEL&&(isResearchProfile(b.researchProfile)||b.researchProfile===RECAST_PROFILE)?b.researchProfile:'baseline';
       return response(publicReply({state:s,reply:s.history[0].content,action:'none',analysis:view(s)},c));
     }

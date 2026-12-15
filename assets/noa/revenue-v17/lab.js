@@ -30,7 +30,7 @@ async function api(action,payload={}){
 const row=(label,value,quote)=>{const e=node('div',null,'fact'); e.append(node('strong',label+': '+value));if(quote)e.append(node('span','מתוך השיחה: ״'+quote+'״','quote'));return e;};
 function render(a){
  const research=['research','persona','persona_examples','taste'].includes(a.researchProfile);
- const profileLabel={direct_front:'F · שיחה ישירה',recast:'E · אפיון של קלוד',taste:'D · לפי מבחן הטעם',research:'A · השיטה הקודמת במעבדה',persona:'B · בלי דוגמאות',persona_examples:'C · עם דוגמאות לתסריט'}[a.researchProfile]||'גרסה מקורית';
+ const profileLabel={direct_front:'F5 · שיחה ומכירה',recast:'E · אפיון של קלוד',taste:'D · לפי מבחן הטעם',research:'A · השיטה הקודמת במעבדה',persona:'B · בלי דוגמאות',persona_examples:'C · עם דוגמאות לתסריט'}[a.researchProfile]||'גרסה מקורית';
  el('briefReady').textContent=a.stage==='brief'?({offer:'חסר: מה בדיוק מקדמים.',angle:'חסר: למי או למה שיבחרו בעסק.',action:'חסר: מה הצופה אמור לעשות.'}[a.briefReadiness]||(research&&a.researchProfile!=='taste'&&!a.researchTexture?'חסר פרט אחד שמבדיל את העסק.':'יש מספיק מידע לכתיבה.')):'התסריט עבר לשלב הבא.';
  const recast=a.recast;
  if(recast)el('briefReady').textContent=recast.mayWrite
@@ -79,8 +79,6 @@ async function sendMessage(value,fromDraftRetry=false){
  try{
   const d=await api('message',{text:value});
   if(!fromDraftRetry&&el('message').value.trim()===value)el('message').value='';
-  if(d.analysis.researchProfile==='direct_front'&&d.action==='qa_candidate')
-   msg('note',d.analysis.direct.ctaDefault?'טיוטה לבדיקה · פנייה לפרטים כברירת מחדל':'טיוטה לבדיקה · לא מאושרת');
   msg('noa',d.reply);render(d.analysis);notice('');
   if(d.analysis.recast?.autoWrite)await writeCandidate(true);
  }catch(e){

@@ -88,3 +88,36 @@ test('explicit trade survives business-vs-offer ambiguity and dual objection can
  assert.match(bad.reply,/ChatGPT.*שעת צילום.*מגישה ועורכת/);
  assert.equal(bad.state.direct.reason,'commercial_guard_copy');
 });
+
+test('a category echo never becomes a full ad, even if the structured model asks for one',async()=>{
+ const initial="הדברת ג'וקים";
+ const facts={offer:{field:'offer',value:initial,quote:initial}};
+ const calls=[];
+ const value=result('script','יש לכם ג׳וקים בבית? יש פתרון. במקום להיתקע עם כפכף כל הלילה, פנו עכשיו לפרטים על הדברת ג׳וקים אצלנו.',[]);
+ const x=await runDirectTurn({...newQA(),facts,direct:{questions:1}},"שיש ג'וקים",{inferFn:simulate(value,calls)});
+ assert.equal(x.action,'qa_idea');
+ assert.equal(x.state.direct.questions,1);
+ assert.equal(x.state.direct.delivered,false);
+ assert.match(x.reply,/להזמין אוכל/);
+ assert.deepEqual(calls.map(c=>c.schemaName),['noa_direct_turn','noa_direct_recover','noa_direct_facts']);
+});
+
+test('a category-only first response can be cheeky without starting a lengthy auto-draft',async()=>{
+ const initial="הדברת ג'וקים";
+ const calls=[];
+ const x=await runDirectTurn(newQA(),initial,{inferFn:simulate(result('question','אז הכפכף כבר בתפקיד. מטפלים בעיקר בדירות או גם בעסקים?',[{field:'offer',value:initial,quote:initial}]),calls)});
+ assert.equal(x.action,'none');assert.equal(x.state.direct.kind,'question');
+ assert.match(x.reply,/הכפכף/);assert.equal(calls.length,1);
+});
+
+test('no further questions or paid-model calls after a hard decline',async()=>{
+ const x=await runDirectTurn({...newQA(),facts:{offer}},'לא תודה',{inferFn:()=>assert.fail('decline must not call the model')});
+ assert.equal(x.action,'none');assert.match(x.reply,/לא אמשיך/);
+});
+
+test('a request for a funnier full draft may take the script route, but not tack on a feedback poll',async()=>{
+ const x=await runDirectTurn({...newQA(),facts:{offer},direct:{delivered:true}},'זה לא שנון',{inferFn:simulate(result('script',copy))});
+ assert.equal(x.action,'qa_candidate');
+ const y=await runDirectTurn(x.state,'לא מצחיק',{inferFn:simulate(result('script',copy+' עמד בציפיות?'))});
+ assert.equal(y.action,'none');assert.doesNotMatch(y.reply,/עמד בציפיות/);
+});
