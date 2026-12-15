@@ -8,7 +8,7 @@ import {infer} from '../lib/noa-revenue-gateway.js';
 const newQA=()=>({...newState({model:DIRECT_MODEL}),researchProfile:DIRECT_PROFILE});
 const neg={kind:'none',quote:'',hypothesis:''};
 const result=(kind,reply,facts=[],objection=neg)=>({kind,reply,facts,objection});
-const ok={faithful:true,family_safe:true};
+const ok={faithful:true,family_safe:true,cta_matches:true};
 const simulate=(value,calls=[])=>async(_1,_2,_3,_4,_5,opts)=>{
   calls.push(opts);
   return {response:opts.schemaName==='noa_direct_facts'?ok:value,usage:null};
@@ -39,13 +39,13 @@ test('a third discovery question and sales-to-script hijack cannot enter the cha
  const x=await runDirectTurn(s,'לא יודע',{inferFn:simulate(result('question','מה מייחד את העסק?'))});
  assert.doesNotMatch(x.reply,/\?/);assert.equal(x.state.direct.questions,2);
  const y=await runDirectTurn(s,'יקר לי, שרפתי כסף על פרסום',{inferFn:simulate(result('script',copy))});
- assert.equal(y.action,'none');assert.equal(y.state.direct.reason,'creative_wrong_turn');
+ assert.equal(y.action,'none');assert.equal(y.state.direct.reason,'commercial_guard_copy');
 });
 test('no unsupported facts for families, no payment link even after a candidate',async()=>{
  const s={...newQA(),facts:{offer},direct:{delivered:true}};
  const linked=await runDirectTurn(s,'תשלחי לי את הקישור לתשלום',{inferFn:()=>assert.fail('checkout is intercepted')});
  assert.match(linked.reply,/לא נפתח כאן קישור/);
- const unsafe=await runDirectTurn(s,'תכתבי תסריט',{inferFn:async(_1,_2,_3,_4,_5,o)=>({response:o.schemaName==='noa_direct_facts'?{faithful:true,family_safe:false}:result('script',copy)})});
+ const unsafe=await runDirectTurn(s,'תכתבי תסריט',{inferFn:async(_1,_2,_3,_4,_5,o)=>({response:o.schemaName==='noa_direct_facts'?{faithful:true,family_safe:false,cta_matches:true}:result('script',copy)})});
  assert.equal(unsafe.action,'none');assert.equal(unsafe.state.direct.reason,'unverified_creative_claim');
 });
 test('GPT-6.3 Astra is pinned to the direct audition, no silent fallback',async()=>{
@@ -67,4 +67,15 @@ test('an overlong first discovery response recovers one focused question, withou
  assert.equal(x.reply,'אוכלים גם בזמן הקטיף או רק לוקחים הביתה?');
  const y=await runDirectTurn({...newQA(),facts:{offer}},'כמה זה עולה',{inferFn:simulate(result('chat',long))});
  assert.equal(y.state.direct.reason,'chat_format');
+});
+
+test('compound price and lost advertising spend never get the generic creative failure reply',async()=>{
+ const s={...newQA(),facts:{offer},direct:{delivered:true}};
+ const a=await runDirectTurn(s,'זה יקר לי. בפעם הקודמת כבר שרפתי כסף על פרסום',{inferFn:simulate(result('chat','מילה '.repeat(90)))});
+ assert.match(a.reply,/590.*לא על עוד קמפיין/);
+ assert.equal(a.state.direct.reason,'commercial_guard_copy');
+ assert.equal(a.action,'none');
+ const b=await runDirectTurn(s,'מקסימום 400. יותר מזה אין לי כרגע.',{inferFn:()=>assert.fail('hard ceiling handled in code')});
+ assert.match(b.reply,/590.*נעצור כאן/);
+ assert.equal(b.state.objection.kind,'price');
 });
