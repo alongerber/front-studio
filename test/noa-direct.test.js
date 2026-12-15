@@ -59,3 +59,12 @@ test('GPT-6.3 Astra is pinned to the direct audition, no silent fallback',async(
  const r=await infer(newQA(),'','',fixture,'test',{blindMessages:[]});
  assert.equal(r.usage.estimatedUsd,.0016);
 });
+
+test('an overlong first discovery response recovers one focused question, without clipping an offer',async()=>{
+ const long='מילה '.repeat(100)+'. אוכלים גם בזמן הקטיף או רק לוקחים הביתה?';
+ const x=await runDirectTurn(newQA(),intro,{inferFn:simulate(result('chat',long,[offer]))});
+ assert.equal(x.state.direct.kind,'question');
+ assert.equal(x.reply,'אוכלים גם בזמן הקטיף או רק לוקחים הביתה?');
+ const y=await runDirectTurn({...newQA(),facts:{offer}},'כמה זה עולה',{inferFn:simulate(result('chat',long))});
+ assert.equal(y.state.direct.reason,'chat_format');
+});
