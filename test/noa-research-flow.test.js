@@ -203,3 +203,36 @@ test('the exact suggested continuation starts constrained writing without anothe
  assert.equal(draft.action,'script');assert.equal(draft.state.approved,null);
  assert.deepEqual(draft.state.facts,first.state.facts);
 });
+
+test('taste profile uses different rules for sales and script, with independent blind review',async()=>{
+ const calls=[];
+ const r=await runResearchTurn({...state(),researchProfile:'taste'},brief,{
+  inferFn:recorder(o=>successful(o),calls),randomOrder:()=>0
+ });
+ const [chat,...rest]=calls;
+ assert.match(chat.blindMessages[0].content,/אם הלקוח צריך רק טקסט/);
+ assert.match(chat.blindMessages[0].content,/העוקץ על המצב, לא על הליד/);
+ assert.doesNotMatch(chat.blindMessages[0].content,/חוצפה שמגלה פרט אמיתי/);
+ for(const c of rest.filter(o=>o.schemaName==='noa_research_writer')){
+  assert.match(c.blindMessages[0].content,/חוצפה שמגלה פרט אמיתי/);
+  assert.doesNotMatch(c.blindMessages[0].content,/אם הלקוח צריך רק טקסט|דוגמאות בדיוניות/);
+ }
+ const reader=rest.find(o=>o.schemaName==='noa_research_reader');
+ assert.match(reader.blindMessages[0].content,/לא לאשר בזכות ההוק/);
+ assert.deepEqual(JSON.parse(reader.blindMessages[1].content),[{id:1,script}]);
+ assert.equal(r.state.creative.prompt_version,'noa-taste-v1');
+ assert.equal(r.state.creative.human_review,'not_run');
+ assert.equal(r.state.approved,null);
+ assert.equal(r.action,'script');
+});
+
+test('taste profile rejects offer hidden in the end or a remembered hook in place of a middle beat',async()=>{
+ const config={randomOrder:()=>0,inferFn:recorder(o=>o.schemaName==='noa_research_reader'
+   ?{...readFor(1),remembered_line:'מי כיבה פה את האש?'}
+   :successful(o))};
+ await assert.rejects(runResearchTurn({...state(),researchProfile:'taste'},brief,config),/research_reader_declined/);
+ config.inferFn=recorder(o=>o.schemaName==='noa_research_reader'
+   ?{...readFor(1),offer_line:'פרטים על הסדנה'}
+   :successful(o));
+ await assert.rejects(runResearchTurn({...state(),researchProfile:'taste'},brief,config),/research_reader_declined/);
+});

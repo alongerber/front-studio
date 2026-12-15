@@ -38,13 +38,13 @@ test('gateway response records actual token counts, with no payment or Whatsapp 
  }finally{globalThis.fetch=original;delete process.env.AI_GATEWAY_API_KEY;}
 });
 
-test('preview start pins A/B/C persona selection and model; 4.1 cannot select either persona variant',async()=>{
+test('preview start pins A/B/C/D persona selection and model; 4.1 cannot select either persona variant',async()=>{
  process.env.VERCEL_ENV='preview';process.env.NOA_REVENUE_LAB_CONFIG=JSON.stringify(cfg);
- for(const researchProfile of ['research','persona','persona_examples']){
+ for(const researchProfile of ['research','persona','persona_examples','taste']){
   const a=await (await POST(req({action:'start',researchProfile}))).json();
   assert.equal(a.analysis.researchProfile,researchProfile);
   assert.equal(a.analysis.model,'openai/gpt-6.2-sol');
  }
- const qa=await (await POST(req({action:'start',qaModel:true,researchProfile:'persona_examples'}))).json();
+ const qa=await (await POST(req({action:'start',qaModel:true,researchProfile:'taste'}))).json();
  assert.equal(qa.analysis.researchProfile,'baseline');assert.equal(qa.analysis.model,'openai/gpt-4.1');
 });

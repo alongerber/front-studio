@@ -21,12 +21,12 @@ async function api(action,payload={}){
 }
 const row=(label,value,quote)=>{const e=node('div',null,'fact'); e.append(node('strong',label+': '+value));if(quote)e.append(node('span','מתוך השיחה: ״'+quote+'״','quote'));return e;};
 function render(a){
- const research=['research','persona','persona_examples'].includes(a.researchProfile);
- const profileLabel={research:'A · השיטה הקודמת במעבדה',persona:'B · בלי דוגמאות',persona_examples:'C · עם דוגמאות לתסריט'}[a.researchProfile]||'גרסה מקורית';
+ const research=['research','persona','persona_examples','taste'].includes(a.researchProfile);
+ const profileLabel={taste:'D · לפי מבחן הטעם',research:'A · השיטה הקודמת במעבדה',persona:'B · בלי דוגמאות',persona_examples:'C · עם דוגמאות לתסריט'}[a.researchProfile]||'גרסה מקורית';
  el('briefReady').textContent=a.stage==='brief'?({offer:'חסר: מה בדיוק מקדמים.',angle:'חסר: למי או למה שיבחרו בעסק.',action:'חסר: מה הצופה אמור לעשות.'}[a.briefReadiness]||(research&&!a.researchTexture?'חסר פרט אחד שמבדיל את העסק.':'יש מספיק מידע לכתיבה.')):'התסריט עבר לשלב הבא.';
  const c=a.creative;
  el('creative').textContent=c?.quality_profile==='research'
-  ?c.directions+' כיוונים נבדקו · המסר הובן בבדיקה עיוורת · העובדות נבדקו מול הבריף · מבחן אנושי טרם נערך · '+Math.round(c.elapsed_ms/1000)+' שנ׳'+(c.prompt_version?' · '+c.prompt_version+' · '+(c.example_ids?.length||0)+' דוגמאות לתסריט':'')
+  ?c.directions+' כיוונים נבדקו · המסר הובן בבדיקה עיוורת · העובדות נבדקו מול הבריף · מבחן אנושי טרם נערך · '+Math.round(c.elapsed_ms/1000)+' שנ׳'+(c.prompt_version?' · '+c.prompt_version+(c.example_ids?.length?' · '+c.example_ids.length+' דוגמאות לתסריט':''):'')
   :c?'הגרסה הקודמת: '+c.directions+' כיוונים נבדקו'+(c.fact_bank_rows?' · '+c.fact_bank_rows+' עובדות · '+c.alternatives+' ניסוחים פנימיים':'')+(c.elapsed_ms?' · '+Math.round(c.elapsed_ms/1000)+' שנ׳':''):'עדיין לא נכתב תסריט.';
  el('status').textContent=(stages[a.stage]||a.stage)+' · '+(a.pilot==='observe'?'מדידה בלבד':'בדיקת המשך')+' · '+(a.model.endsWith('6.2-sol')?'Sol 6.2':'4.1 זמני')+' · '+profileLabel;
  el('facts').replaceChildren();const fs=Object.entries(a.facts||{});if(!fs.length)el('facts').textContent='עוד אין מידע.';fs.forEach(([f,v])=>el('facts').append(row(factLabels[f]||f,v.value,v.quote)));if(research&&a.researchTexture)el('facts').append(row('פרט ייחודי',a.researchTexture.value,a.researchTexture.quote));
