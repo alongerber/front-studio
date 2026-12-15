@@ -9,13 +9,19 @@ const stages={brief:'אפיון',draft:'תסריט ממתין לאישור',appr
 const factLabels={business:'שם העסק',offer:'מה מקדמים',audience:'קהל היעד',goal:'יעד הסרטון',cta:'מה הצופה עושה',differentiator:'סיבה לבחור בעסק',tone:'סגנון'};
 const objectionLabels={price:'מחיר / ערך',trust:'אמון / הוכחה',effort:'מאמץ / זמן',fit:'התאמה / סגנון',delay:'דחייה',decision:'החלטה / שותף',risk:'חשש מתוצאה או סיכון'};
 const needLabels={missed_leads:'קליטת פניות',appointments:'תורים ותיאומים',quotes:'מעקב הצעות מחיר',repeated_questions:'מענה לשאלות חוזרות',empty_slots:'מילוי תורים פנויים'};
-const errors={sol_requires_credits:'GPT-6.2 Sol עדיין חסום בחשבון Vercel. לא הוחלף מודל. ניתן לטעון קרדיטים, או לבחור במפורש GPT-4.1 לבדיקה זמנית בלבד.',access_required:'זהו חדר בדיקה פרטי. פתח את הקישור האישי שנשלח לך.',lab_unavailable:'חדר הבדיקה אינו זמין או שתוקף הגישה הסתיים.',preview_only:'חדר הניסוי זמין רק בסביבת בדיקה.',quality_retry_required:'הטיוטה לא עמדה בכללי האיכות. שלח שוב או נסח את הבקשה אחרת.',session_expired:'תוקף השיחה פג. פתח שיחה חדשה.',model_unavailable:'המודל לא החזיר תשובה. אנא נסה שוב.',model_output_invalid:'המודל החזיר מענה לא תקין. נסה שוב.',turn_limit:'הגעת למגבלת השיחה. פתח שיחה חדשה.'};
+const errors={lab_model_timeout:'לא התקבלה תשובה בזמן. ההודעה עדיין בשדה; אפשר לנסות שוב.',sol_requires_credits:'GPT-6.2 Sol עדיין חסום בחשבון Vercel. לא הוחלף מודל. ניתן לטעון קרדיטים, או לבחור במפורש GPT-4.1 לבדיקה זמנית בלבד.',access_required:'זהו חדר בדיקה פרטי. פתח את הקישור האישי שנשלח לך.',lab_unavailable:'חדר הבדיקה אינו זמין או שתוקף הגישה הסתיים.',preview_only:'חדר הניסוי זמין רק בסביבת בדיקה.',quality_retry_required:'הטיוטה לא עמדה בכללי האיכות. שלח שוב או נסח את הבקשה אחרת.',session_expired:'תוקף השיחה פג. פתח שיחה חדשה.',model_unavailable:'המודל לא החזיר תשובה. אנא נסה שוב.',model_output_invalid:'המודל החזיר מענה לא תקין. נסה שוב.',turn_limit:'הגעת למגבלת השיחה. פתח שיחה חדשה.'};
 function node(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;}
 function msg(role,text){const b=node('div',null,'bubble '+role);if(role!=='note')b.append(node('span',role==='noa'?'נועה':'אתה','who'));b.append(document.createTextNode(text));el('messages').append(b);el('messages').scrollTop=el('messages').scrollHeight;return b;}
 function notice(text,error=false){el('notice').textContent=text;el('notice').className=error?'error':'';}
-function setBusy(v){busy=v;el('send').disabled=v;el('reset').disabled=v;el('pilot').disabled=v;el('model').disabled=v;el('researchProfile').disabled=v||el('model').value==='qa';document.querySelectorAll('#actions button').forEach(b=>b.disabled=v);}
+function setBusy(v){busy=v;el('composer').setAttribute('aria-busy',String(v));el('send').disabled=v||!token;el('send').textContent=v?'שולח…':'שלח';el('reset').disabled=v;el('pilot').disabled=v;el('model').disabled=v;el('researchProfile').disabled=v||el('model').value==='qa';document.querySelectorAll('#actions button').forEach(b=>b.disabled=v);}
 async function api(action,payload={}){
- const r=await fetch('/api/noa/revenue-lab',{method:'POST',headers:{'content-type':'application/json','x-noa-lab-key':key},body:JSON.stringify({action,token,...payload})});
+ const abort=new AbortController();
+ const timer=setTimeout(()=>abort.abort(),el('researchProfile').value==='taste'?75000:125000);
+ let r;
+ try{
+  r=await fetch('/api/noa/revenue-lab',{method:'POST',signal:abort.signal,headers:{'content-type':'application/json','x-noa-lab-key':key},body:JSON.stringify({action,token,...payload})});
+ }catch(e){if(abort.signal.aborted)throw Error('lab_model_timeout');throw e;}
+ finally{clearTimeout(timer);}
  let d;try{d=await r.json();}catch{throw Error('lab_unavailable');}
  if(!r.ok||!d.ok){if(d.token)token=d.token;const e=Error(d.error||'lab_unavailable');e.detail=d.detail;e.usage=d.usage;throw e;}token=d.token;latest=d.analysis;return d;
 }
@@ -23,7 +29,7 @@ const row=(label,value,quote)=>{const e=node('div',null,'fact'); e.append(node('
 function render(a){
  const research=['research','persona','persona_examples','taste'].includes(a.researchProfile);
  const profileLabel={taste:'D · לפי מבחן הטעם',research:'A · השיטה הקודמת במעבדה',persona:'B · בלי דוגמאות',persona_examples:'C · עם דוגמאות לתסריט'}[a.researchProfile]||'גרסה מקורית';
- el('briefReady').textContent=a.stage==='brief'?({offer:'חסר: מה בדיוק מקדמים.',angle:'חסר: למי או למה שיבחרו בעסק.',action:'חסר: מה הצופה אמור לעשות.'}[a.briefReadiness]||(research&&!a.researchTexture?'חסר פרט אחד שמבדיל את העסק.':'יש מספיק מידע לכתיבה.')):'התסריט עבר לשלב הבא.';
+ el('briefReady').textContent=a.stage==='brief'?({offer:'חסר: מה בדיוק מקדמים.',angle:'חסר: למי או למה שיבחרו בעסק.',action:'חסר: מה הצופה אמור לעשות.'}[a.briefReadiness]||(research&&a.researchProfile!=='taste'&&!a.researchTexture?'חסר פרט אחד שמבדיל את העסק.':'יש מספיק מידע לכתיבה.')):'התסריט עבר לשלב הבא.';
  const c=a.creative;
  el('creative').textContent=c?.quality_profile==='research'
   ?c.directions+' כיוונים נבדקו · המסר הובן בבדיקה עיוורת · העובדות נבדקו מול הבריף · מבחן אנושי טרם נערך · '+Math.round(c.elapsed_ms/1000)+' שנ׳'+(c.prompt_version?' · '+c.prompt_version+(c.example_ids?.length?' · '+c.example_ids.length+' דוגמאות לתסריט':''):'')
@@ -36,11 +42,12 @@ function render(a){
  const milestones=[['started','תחילת שיחה'],['script_delivered','תסריט מלא בחינם'],['script_approved','אישור מפורש'],['payment_simulated','תשלום 590 ₪ (מדומה)'],['delivery_simulated','מסירה (מדומה)'],['satisfaction_confirmed','שביעות רצון'],['permission_requested','בקשת רשות להצעת המשך'],['demo_permission','הסכמה להדגמה']];
  el('progress').replaceChildren(...milestones.map(([ev,lab])=>node('li',lab,a.events.includes(ev)?'done':'')));
  el('actions').replaceChildren();const acts=[];
+ if(a.mayRetryDraft)acts.push(['retry_draft','נסי שוב',true]);
  if(a.mayApprove)acts.push(['approve','מאשר את התסריט',true]);if(a.mayPay)acts.push(['simulate_payment','השלם תשלום מדומה של 590 ₪',true]);
  if(a.mayDeliver)acts.push(['simulate_delivery','דמה מסירת סרטון',true]);if(a.maySatisfy)acts.push(['satisfied','אני מרוצה מהסרטון',true]);
  if(a.mayDemo){acts.push(['demo_yes','כן, ארצה לראות הדגמה',true],['demo_no','לא תודה',false]);}
  if(a.mayFollowup)acts.push(['followup_preview','תצוגת פולואפ בלבד',false]);
- for(const [action,label,primary] of acts){const b=node('button',label,primary?'primary':'');b.type='button';b.addEventListener('click',()=>runControl(action,label));el('actions').append(b);}
+ for(const [action,label,primary] of acts){const b=node('button',label,primary?'primary':'');b.type='button';b.addEventListener('click',()=>action==='retry_draft'?sendMessage('נסי שוב, תכתבי לפי מה שיש',true):runControl(action,label));el('actions').append(b);}
  if(['completed','closed'].includes(a.stage))el('message').placeholder='השיחה הסתיימה. אפשר להתחיל שיחה חדשה.';
  else el('message').placeholder='כתוב לנועה…';
 }
@@ -50,14 +57,22 @@ el('reset').addEventListener('click',start);
 el('pilot').addEventListener('change',start);
 el('model').addEventListener('change',start);
 el('researchProfile').addEventListener('change',start);
-el('composer').addEventListener('submit',async(e)=>{
- e.preventDefault();if(busy||!token)return;
- const value=el('message').value.trim();if(!value)return;
- setBusy(true);const pending=msg('user',value);let statusBubble=null;
- notice('נועה מעבדת את ההודעה…');
- const timer=setTimeout(()=>{statusBubble=msg('note','נועה בכתיבה… רגע, אני מחפשת ניסוח שלא נשמע כמו עוד פרסומת.');},4500);
- try{const d=await api('message',{text:value});el('message').value='';statusBubble?.remove();msg('noa',d.reply);render(d.analysis);notice('בדיקה בלבד; לא נשלח ללקוח אמיתי.');}
- catch(e){pending.remove();statusBubble?.remove();if(e.detail){el('creative').textContent='בקרת האיכות עצרה את הניסיון: '+e.detail+' · '+(e.usage?.calls||0)+' קריאות מודל';}notice(errors[e.message]||'לא התקבלה תשובה. ההודעה לא נרשמה; אפשר לנסות שוב.',true);}
- finally{clearTimeout(timer);setBusy(false);}
+async function sendMessage(value,fromDraftRetry=false){
+ if(busy||!token||!value)return;
+ setBusy(true);const pending=msg('user',fromDraftRetry?'נסי שוב':value);
+ notice('');
+ try{
+  const d=await api('message',{text:value});
+  if(!fromDraftRetry&&el('message').value.trim()===value)el('message').value='';
+  msg('noa',d.reply);render(d.analysis);notice('');
+ }catch(e){
+  pending.remove();
+  if(e.detail)el('creative').textContent='בקרת האיכות עצרה את הניסיון: '+e.detail+' · '+(e.usage?.calls||0)+' קריאות מודל';
+  notice(errors[e.message]||'לא התקבלה תשובה. ההודעה לא נרשמה; אפשר לנסות שוב.',true);
+ }finally{setBusy(false);}
+}
+el('composer').addEventListener('submit',e=>{
+ e.preventDefault();
+ sendMessage(el('message').value.trim());
 });
 start();

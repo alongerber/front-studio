@@ -51,7 +51,7 @@ const totalUsage=(old,u)=>{const prev=old||{calls:0,input:0,output:0,unknown:0,e
   return {calls:prev.calls+1,input:prev.input+(u?.input||0),output:prev.output+(u?.output||0),unknown:prev.unknown+(u?0:1),estimatedUsd:prev.estimatedUsd+(u?.estimatedUsd||0)};};
 const publicReply=(result,c)=>({ok:true,reply:result.reply,action:result.action,analysis:{
   ...result.analysis,researchProfile:result.state.researchProfile||'baseline',
-  researchTexture:result.state.researchTexture||null,usage:result.state.usage||null
+  researchTexture:result.state.researchTexture||null,mayRetryDraft:result.state.researchProfile==='taste'&&result.state.tasteRetry===true,usage:result.state.usage||null
 },token:sign(result.state,c)});
 export async function POST(request) {
   try {
@@ -90,6 +90,9 @@ export async function POST(request) {
         ?await runResearchTurn(s,input,{beforeCall,onUsage})
         :await generateRevenueTurn(s,input,{budgetMs:110000,initialTimeout:18000,qualityProfile:s.model===MODEL?'deep':'bounded',beforeCall,onUsage});
     }catch(e){
+      if(['TimeoutError','AbortError'].includes(e?.name)||e?.message==='creative_deadline'){
+        return response({ok:false,error:'lab_model_timeout',token:sign({...s,usage:u},c)},504);
+      }
       if(['sol_requires_credits','model_unavailable','model_identity_unavailable','model_output_incomplete','model_output_invalid','lab_call_limit'].includes(e.message))throw e;
       // QA-only diagnostics: reason code, no draft or customer content in logs.
       const detail=/^(?:research_(?:reply_invalid|middle_invalid|reader_declined|fact_mismatch)|creative_(?:timeout_\w+|deadline|room_invalid(?::(?:structure|fact_bank|format_\d+_length_\d+_guard_\d+))?|quality_gate:judge_\w+)|script_validation)$/.test(e.message)?e.message:'validation';

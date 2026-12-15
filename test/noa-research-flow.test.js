@@ -220,7 +220,7 @@ test('taste profile uses different rules for sales and script, with independent 
  const reader=rest.find(o=>o.schemaName==='noa_research_reader');
  assert.match(reader.blindMessages[0].content,/לא לאשר בזכות ההוק/);
  assert.deepEqual(JSON.parse(reader.blindMessages[1].content),[{id:1,script}]);
- assert.equal(r.state.creative.prompt_version,'noa-taste-v1');
+ assert.equal(r.state.creative.prompt_version,'noa-taste-v2');
  assert.equal(r.state.creative.human_review,'not_run');
  assert.equal(r.state.approved,null);
  assert.equal(r.action,'script');
@@ -230,9 +230,89 @@ test('taste profile rejects offer hidden in the end or a remembered hook in plac
  const config={randomOrder:()=>0,inferFn:recorder(o=>o.schemaName==='noa_research_reader'
    ?{...readFor(1),remembered_line:'מי כיבה פה את האש?'}
    :successful(o))};
- await assert.rejects(runResearchTurn({...state(),researchProfile:'taste'},brief,config),/research_reader_declined/);
+ const hold=await runResearchTurn({...state(),researchProfile:'taste'},brief,config);
+ assert.equal(hold.state.script,null);assert.equal(hold.state.tasteRetry,true);assert.equal(hold.action,'none');
  config.inferFn=recorder(o=>o.schemaName==='noa_research_reader'
    ?{...readFor(1),offer_line:'פרטים על הסדנה'}
    :successful(o));
- await assert.rejects(runResearchTurn({...state(),researchProfile:'taste'},brief,config),/research_reader_declined/);
+ const late=await runResearchTurn({...state(),researchProfile:'taste'},brief,config);
+ assert.equal(late.state.script,null);assert.equal(late.state.tasteRetry,true);assert.equal(late.action,'none');
+});
+
+const tasteState=()=>({...state(),researchProfile:'taste'});
+test('Noa D: event brief from the screenshot reaches the writer without another question',async()=>{
+ const offer='הפעלה עם חידון ליום הולדת';
+ const audience='ימי הולדת לילדים';
+ const cta='יזמין אותי לאירוע';
+ const detail='בדרך כלל שואלים מה המחיר וכמה זמן אני נמצא באירוע';
+ const middle='הם שואלים כמה זמן אני נשאר. החידון מסתיים, לא בהכרח הוויכוח על מי ניצח.';
+ const eventScript='אם הילד בחר להיות שופט ביום ההולדת של עצמו, אין לי דרך טובה לערער. אני מגיעה עם הפעלה עם חידון ליום הולדת, לילדים שיש להם דעה על כל תשובה. '+middle+' וכשאתם שואלים מחיר, אל תתביישו לשאול גם על הזמן. אלה שני הדברים שכדאי לדעת לפני שמזמינים. אם זה מה שאתם רוצים ביום ההולדת, הזמינו אותי לאירוע ונדבר על הפרטים לפני שקובעים.';
+ const calls=[];
+ const a=await runResearchTurn(tasteState(),offer,{inferFn:recorder(()=>({...base,intent:'ask',facts:[{field:'offer',quote:offer,value:offer}]}))});
+ assert.match(a.reply,/בשביל מה פונים אליך/);
+ const b=await runResearchTurn(a.state,detail,{inferFn:async()=>assert.fail('reported FAQs are not a lead objection or a writing turn')});
+ assert.equal(b.state.objection,null);
+ assert.equal(b.state.researchTexture.quote,detail);
+ const c=await runResearchTurn(b.state,audience,{inferFn:async()=>assert.fail('short audience answer should be accepted')});
+ assert.match(c.reply,/שיפנו לפרטים/);
+ const out=await runResearchTurn(c.state,cta,{randomOrder:()=>0,inferFn:recorder(o=>{
+  if(o.schemaName==='noa_research_writer'){
+   const input=JSON.parse(o.blindMessages[1].content);
+   assert.equal(input.ledger.cta.quote,cta);
+   assert.equal(input.ledger.specific_detail.quote,detail);
+   return {script:eventScript,middle:[{fact_key:'specific_detail',line:middle}]};
+  }
+  if(o.schemaName==='noa_research_reader')return {selected:1,clear:true,offer,action:'להזמין לאירוע',offer_line:offer,action_line:'הזמינו אותי לאירוע',remembered_line:middle};
+  if(o.schemaName==='noa_research_audit')return goodAudit;
+  assert.fail('should not ask for more information');
+ },calls)});
+ assert.equal(out.action,'script');
+ assert.equal(out.state.facts.cta.quote,cta);
+ assert.equal(out.state.approved,null);
+ assert.equal(calls.length,4);
+});
+
+test('Noa D retains all facts on an editor timeout; a manual retry uses them without re-interviewing',async()=>{
+ const slow=recorder(o=>{
+  if(o.schemaName==='noa_research_reader')throw Object.assign(Error('timeout'),{name:'TimeoutError'});
+  return successful(o);
+ });
+ const hold=await runResearchTurn(tasteState(),brief,{inferFn:slow,randomOrder:()=>0});
+ assert.equal(hold.action,'none');
+ assert.equal(hold.state.tasteRetry,true);
+ assert.equal(hold.state.facts.offer.quote,facts[0].quote);
+ assert.equal(hold.state.history.at(-2).content,brief);
+ const calls=[];
+ const retry=await runResearchTurn(hold.state,'נסי שוב, תכתבי לפי מה שיש',{inferFn:recorder(o=>successful(o),calls),randomOrder:()=>0});
+ assert.equal(retry.action,'script');
+ assert.equal(retry.state.tasteRetry,false);
+ assert.equal(retry.state.approved,null);
+ assert.ok(!calls.some(x=>x.schemaName==='noa_research_intake'));
+});
+
+test('Noa D answers clear objections first without writing, over-diagnosing, or fake approval',async()=>{
+ for(const [input,kind,match] of [
+  ['יש לי ChatGPT, אני יכול לעשות לבד','fit',/סרטון מוכן/],
+  ['590 זה יקר לי','price',/חורג מהתקציב/],
+  ['יש לי 500 גג','price',/590 ₪/],
+  ['כבר עשיתי סרטון ולא יצא מזה כלום','risk',/לא הגיעו פניות/],
+  ['נדבר בהמשך, אני בזום','delay',/כשתתפנה/],
+  ['צריך לשאול את השותף שלי','decision',/תעביר לו ככה/]
+ ]){
+  const r=await runResearchTurn(tasteState(),input,{inferFn:async()=>assert.fail('clear signals should not wait on the model')});
+  assert.equal(r.state.objection.kind,kind);
+  assert.equal(r.state.objection.quote,input);
+  assert.equal(r.state.script,null);
+  assert.equal(r.state.approved,null);
+  assert.match(r.reply,match);
+ }
+});
+
+test('Noa D does not turn a known offer and "I don’t know" into another briefing question',async()=>{
+ const s=tasteState();
+ s.facts.offer={value:'סדנת בישול',quote:'סדנת בישול'};
+ const r=await runResearchTurn(s,'לא יודע',{inferFn:async()=>assert.fail('no extra reasoning needed')});
+ assert.doesNotMatch(r.reply,/\?/u);
+ assert.match(r.reply,/תכתבי לפי מה שיש/u);
+ assert.equal(r.action,'none');
 });
