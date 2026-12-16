@@ -27,12 +27,14 @@ def pairing(old,new):
         swap=hashlib.sha256(("Noa-blind-board-v1:"+"-".join(map(str,point))).encode()).digest()[0]&1
         pair_id=f"N{j:02}"
         vals=[a["reply"],b["reply"]]
+        before=[next((x['reply'] for x in reversed(c['steps'][:b['n']-1]) if x.get('reply')), '') for c in (ca,cb)]
         if swap:
             vals.reverse()
+            before.reverse()
         # Include the seller's actual brief without revealing version identifiers.
         lead=[x["input"] for x in cb["steps"][:b["n"]-1] if not x["input"].startswith(("direct_","simulate_"))][-3:]
         pairs.append({"id":pair_id,"type":b["taste"],"label":cb["label"],"user":b["input"],
-                      "lead":lead,"A":vals[0],"B":vals[1]})
+                      "lead":lead,"A":vals[0],"B":vals[1],"before_A":before[0],"before_B":before[1]})
         key[pair_id]={"candidate":"A" if swap else "B","scenario":point[0],"turn":point[1]}
     return {"pairs":pairs,"key":key}
 
@@ -87,7 +89,9 @@ def card(p):
     options="".join(f'<label class="pick"><input type="radio" name="{uid}" value="{val}">{label}</label>'
                     for val,label in (("A","א׳"),("B","ב׳"),("both","שתיהן"),("neither","אף אחת")))
     user={"direct_followup_preview":"נסחי תזכורת אחרי הסכמה, כטיוטה בלבד"}.get(p["user"],p["user"])
-    return f"""<article class="pair"><h3>{tag} · {h(p['label'])}</h3><p class="note">{context}</p><p><b>ההודעה:</b> {h(user)}</p>
+    extra=''.join(f'<p><b>{title}</b> {h(p[attr])}</p>' for title,attr in (('לפני א׳:','before_A'),('לפני ב׳:','before_B')) if p.get(attr))
+    context_details=f'<details><summary>מה נועה אמרה קודם?</summary>{extra}</details>' if extra else ''
+    return f"""<article class="pair"><h3>{tag} · {h(p['label'])}</h3><p class="note">{context}</p><p><b>ההודעה:</b> {h(user)}</p>{context_details}
     <div class="side"><div><b>א׳</b><span class="reply">{h(p['A'])}</span></div><div><b>ב׳</b><span class="reply">{h(p['B'])}</span></div></div>
     <fieldset><legend>מה ראוי לשלוח כמו שהוא?</legend>{options}</fieldset></article>"""
 

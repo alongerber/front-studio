@@ -299,7 +299,7 @@ test('requesting an unknown business script asks only what the business is',asyn
  const x=await runDirectTurn(qa(),'תרשמי לי תסריט שובב',{inferFn:runner([answer('question','מה העסק שלך מוכר?')],calls)});
  assert.equal(x.action,'none');assert.equal(x.state.direct.kind,'question');
  assert.equal(x.state.facts.tone.value,'שובב');
- assert.equal(calls[0].request.state_mode,'write_draft');
+ assert.equal(calls.length,0);assert.equal(x.reply,'מה העסק שלך מוכר?');
 });
 
 test('internal production cost is distinct from the customer price and never changes order state',async()=>{
@@ -551,4 +551,18 @@ test('a visitor greeting or thanks has no sales question, even if the model offe
   assert.equal(calls[0].name,'noa_visitor_reply');assert.doesNotMatch(x.reply,/\?/u);
   assert.deepEqual(x.state.facts,{});assert.equal(x.state.direct.draftId,null);
  }
+});
+
+test('an embedded demo request after an unknown brief does not turn its example into a lead',async()=>{
+ const start=await runDirectTurn(qa(),'תכתבי לי תסריט נועז',{inferFn:async()=>{throw new Error('must not ask the model for this control turn');}});
+ assert.equal(start.reply,'מה העסק שלך מוכר?');assert.equal(start.state.facts.tone.value,'נועז');
+ const pastry='הבצק תופח, אני תולה פתק שכתוב עליו לא לגעת ומתרחקת. חוזרת כעבור רגע. הפתק עוד שם. העוגה לא מחכה לתור גם כשעוד אין מי שישים אותה על צלחת.';
+ const x=await runDirectTurn(start.state,'לידיעתך זה רק לצורך דוגמה, תדגימי על עוגות שמרים',{inferFn:runner([{first:pastry,second:'',preferred:'first'}])});
+ assert.equal(x.action,'qa_sample');assert.equal(x.state.facts.offer,undefined);assert.equal(x.state.direct.draftId,null);
+});
+
+test('price at the end of a non-approval answers the price and keeps the same draft',async()=>{
+ const first=await draft();const calls=[];
+ const x=await runDirectTurn(first.state,'נראה טוב. עוד לא מאשר. מה המחיר?',{inferFn:runner([answer('chat','590 ₪ לסרטון הערוך. הטיוטה עדיין לא אושרה.')],calls)});
+ assert.equal(calls[0].request.answer_price,true);assert.equal(x.state.direct.approvalId,null);assert.equal(x.state.direct.draftId,first.state.direct.draftId);
 });
