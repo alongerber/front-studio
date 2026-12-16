@@ -10,7 +10,7 @@ const stages={brief:'אפיון',draft:'תסריט ממתין לאישור',appr
 const factLabels={business:'שם העסק',offer:'מה מקדמים',audience:'קהל היעד',goal:'יעד הסרטון',cta:'מה הצופה עושה',differentiator:'סיבה לבחור בעסק',tone:'סגנון'};
 const objectionLabels={price:'מחיר / ערך',trust:'אמון / הוכחה',effort:'מאמץ / זמן',fit:'התאמה / סגנון',delay:'דחייה',decision:'החלטה / שותף',risk:'חשש מתוצאה או סיכון'};
 const needLabels={missed_leads:'קליטת פניות',appointments:'תורים ותיאומים',quotes:'מעקב הצעות מחיר',repeated_questions:'מענה לשאלות חוזרות',empty_slots:'מילוי תורים פנויים'};
-const errors={lab_model_timeout:'לא התקבלה תשובה בזמן. ההודעה עדיין בשדה; אפשר לנסות שוב.',sol_requires_credits:'GPT-6.2 Sol עדיין חסום בחשבון Vercel. לא הוחלף מודל. ניתן לטעון קרדיטים, או לבחור במפורש GPT-4.1 לבדיקה זמנית בלבד.',access_required:'זהו חדר בדיקה פרטי. פתח את הקישור האישי שנשלח לך.',lab_unavailable:'חדר הבדיקה אינו זמין או שתוקף הגישה הסתיים.',preview_only:'חדר הניסוי זמין רק בסביבת בדיקה.',followup_draft_unavailable:'לא נוצר פולואפ מתאים. לא נשלחה הודעה.',quality_retry_required:'הטיוטה לא עמדה בכללי האיכות. שלח שוב או נסח את הבקשה אחרת.',session_expired:'תוקף השיחה פג. פתח שיחה חדשה.',model_unavailable:'המודל לא החזיר תשובה. אנא נסה שוב.',model_output_invalid:'המודל החזיר מענה לא תקין. נסה שוב.',turn_limit:'הגעת למגבלת השיחה. פתח שיחה חדשה.'};
+const errors={gateway_credits_required:'יתרת קרדיטי המודל ב־Vercel אזלה.',lab_model_timeout:'לא התקבלה תשובה בזמן. ההודעה עדיין בשדה; אפשר לנסות שוב.',sol_requires_credits:'GPT-6.2 Sol עדיין חסום בחשבון Vercel. לא הוחלף מודל. ניתן לטעון קרדיטים, או לבחור במפורש GPT-4.1 לבדיקה זמנית בלבד.',access_required:'זהו חדר בדיקה פרטי. פתח את הקישור האישי שנשלח לך.',lab_unavailable:'חדר הבדיקה אינו זמין או שתוקף הגישה הסתיים.',preview_only:'חדר הניסוי זמין רק בסביבת בדיקה.',followup_draft_unavailable:'לא נוצר פולואפ מתאים. לא נשלחה הודעה.',quality_retry_required:'הטיוטה לא עמדה בכללי האיכות. שלח שוב או נסח את הבקשה אחרת.',session_expired:'תוקף השיחה פג. פתח שיחה חדשה.',model_unavailable:'המודל לא החזיר תשובה. אנא נסה שוב.',model_output_invalid:'המודל החזיר מענה לא תקין. נסה שוב.',turn_limit:'הגעת למגבלת השיחה. פתח שיחה חדשה.'};
 function node(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;}
 function msg(role,text){const b=node('div',null,'bubble '+role);if(role!=='note')b.append(node('span',role==='noa'?'נועה':'אתה','who'));b.append(document.createTextNode(text));el('messages').append(b);el('messages').scrollTop=el('messages').scrollHeight;return b;}
 function notice(text,error=false){el('notice').textContent=text;el('notice').className=error?'error':'';}
@@ -92,6 +92,11 @@ async function sendMessage(value,fromDraftRetry=false){
   if(d.analysis.recast?.autoWrite)await writeCandidate(true);
  }catch(e){
   pending.remove();
+  if(e.message==='gateway_credits_required'){
+   notice('יתרת קרדיטי המודל ב־Vercel אזלה. פרטי השיחה וההודעה שכתבת נשמרו.',true);
+   el('creative').textContent='קריאת המודל נעצרה לפני קבלת תשובה. זו בעיית יתרה, לא בדיקת טיוטה.';
+   return;
+  }
   if(latest?.researchProfile==='direct_front'&&(e.detail==='direct_rules_rejected:price'||/^direct_rules_rejected:draft_[a-z_]+$/.test(e.detail||'')||e.message==='quality_retry_required')){
    el('creative').textContent='לא התקבלה תשובה בתור הזה. פרטי העסק נשמרו.'+(e.detail?' · '+e.detail:'')+(e.usage?.calls?' · '+e.usage.calls+' קריאות מודל':'');
    notice(latest.direct?.nextStep==='draft'?'לא התקבלה תשובה. אפשר ללחוץ על ״תכתבי לי תסריט מלא״ בלי לשנות את הפרטים.':'לא התקבלה תשובה. אפשר לשלוח שוב את אותה הודעה בלי לנסח אותה מחדש.',true);

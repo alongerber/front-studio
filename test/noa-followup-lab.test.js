@@ -32,3 +32,15 @@ test('F6 lab creates one proof-based reminder only with simulated consent, never
   assert.deepEqual(schemas,['noa_direct_turn','noa_direct_facts','noa_followup']);
  }finally{globalThis.fetch=original;delete process.env.AI_GATEWAY_API_KEY;}
 });
+
+test('F6 distinguishes missing gateway credit from quality rejection and preserves the lab session',async()=>{
+ process.env.VERCEL_ENV='preview';process.env.NOA_REVENUE_LAB_CONFIG=JSON.stringify(cfg);process.env.AI_GATEWAY_API_KEY='test-not-real';
+ const original=globalThis.fetch;let attempts=0;
+ globalThis.fetch=async()=>{attempts++;return new Response(JSON.stringify({error:{message:'private upstream billing info'}}),{status:402});};
+ try{
+  const initial=await (await POST(req({action:'start',researchProfile:'direct_front'}))).json();
+  const res=await POST(req({action:'message',text:'תראי לי סרטון דוגמה',token:initial.token}));
+  assert.equal(res.status,402);const body=await res.json();assert.equal(body.error,'gateway_credits_required');
+  assert.ok(body.token);assert.doesNotMatch(JSON.stringify(body),/private upstream/u);assert.equal(attempts,1);
+ }finally{globalThis.fetch=original;delete process.env.AI_GATEWAY_API_KEY;}
+});

@@ -100,7 +100,7 @@ export async function POST(request) {
       throttle();
       if((s.usage?.calls||0)>=30)throw fail('lab_call_limit',429);
       let body=null;
-      try{body=await generateNoaFollowup(s,plan,{standaloneTopic:true});}catch{}
+      try{body=await generateNoaFollowup(s,plan,{standaloneTopic:true});}catch(e){if(e?.message==='gateway_credits_required')throw e;}
       if(!body)return response({ok:false,error:'followup_draft_unavailable'},422);
       s.followupLab={used:true};
       s.usage=totalUsage(s.usage,null);
@@ -132,6 +132,7 @@ export async function POST(request) {
         ?await runResearchTurn(s,input,{beforeCall,onUsage})
         :await generateRevenueTurn(s,input,{budgetMs:110000,initialTimeout:18000,qualityProfile:s.model===MODEL?'deep':'bounded',beforeCall,onUsage});
     }catch(e){
+      if(e?.message==='gateway_credits_required')return response({ok:false,error:'gateway_credits_required',token:sign({...s,usage:u},c)},402);
       if(['TimeoutError','AbortError'].includes(e?.name)||e?.message==='creative_deadline'){
         return response({ok:false,error:'lab_model_timeout',token:sign({...s,usage:u},c)},504);
       }
@@ -144,7 +145,7 @@ export async function POST(request) {
     final.state.usage=u;
     return response(publicReply(final,c));
   }catch(e){
-    const allowed=['preview_only','lab_unavailable','origin','access_required','too_large','invalid_json','session_invalid','session_expired','lab_rate_limit','invalid_transition','invalid_message','turn_limit','lab_call_limit','sol_requires_credits','model_unavailable','model_identity_unavailable','model_output_incomplete','model_output_invalid','quality_retry_required'];
+    const allowed=['preview_only','lab_unavailable','origin','access_required','too_large','invalid_json','session_invalid','session_expired','lab_rate_limit','invalid_transition','invalid_message','turn_limit','lab_call_limit','sol_requires_credits','gateway_credits_required','model_unavailable','model_identity_unavailable','model_output_incomplete','model_output_invalid','quality_retry_required'];
     const error=allowed.includes(e?.message)?e.message:'lab_error';
     return response({ok:false,error},e?.status||500);
   }

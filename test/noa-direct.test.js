@@ -600,3 +600,21 @@ test('an invisible draft hint does not suppress a useful answer or make yes auth
  const x=await runDirectTurn(s,'יש לי ChatGPT, למה שלא אכתוב לבד?',{inferFn:runner([answer('chat','אם חסר רק טקסט, אפשר לבד. אני מגישה ואתה מקבל סרטון ערוך בלי להצטלם.',{next_step:'draft'})])});
  assert.match(x.reply,/בלי להצטלם/u);assert.equal(x.state.direct.nextStep,null);assert.equal(x.state.direct.draftId,null);assert.equal(x.state.direct.approvalId,null);
 });
+
+test('a temporary unavailable model gets one bounded retry without a duplicated transcript turn',async()=>{
+ const s={...qa(),facts:{offer}};
+ let attempts=0;let reserves=0;
+ const repaired=await runDirectTurn(s,'יש לי ChatGPT, למה שלא אכתוב לבד?',{beforeCall:()=>reserves++,inferFn:async()=>{
+  if(++attempts===1)throw Error('model_unavailable');
+  return {response:answer('chat','אם צריך רק טקסט אפשר לבד. אני מגישה, ואתה מקבל סרטון ערוך בלי להצטלם.'),usage:null};
+ }});
+ assert.equal(attempts,2);assert.equal(reserves,2);
+ assert.equal(repaired.state.history.filter(x=>x.role==='user').length,1);assert.match(repaired.reply,/מצטלמ|להצטלם/u);
+});
+
+test('offer correction commits safely even during a model outage',async()=>{
+ const old=await draft();
+ const x=await runDirectTurn(old.state,'תיקון, העסק שלי הוא תיקון שעונים',{inferFn:async()=>{throw Error('model_unavailable');}});
+ assert.equal(x.state.facts.offer.value,'תיקון שעונים');assert.equal(x.state.direct.draftId,null);assert.equal(x.state.direct.approvalId,null);
+ assert.match(x.reply,/תיקון שעונים/u);
+});
