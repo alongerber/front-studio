@@ -189,3 +189,11 @@ test('a first turn explicit price-only aside does not push another intake questi
  assert.match(x.reply,/590.*פתיח.*בחינם/);
  assert.equal(x.state.direct.nextStep,'opening');
 });
+
+test('an audience clarification outside the suggested options is retained after a live-style question',async()=>{
+ const input='דירות AIR B AND B בדרום תל אביב';
+ const start=await runDirectTurn(newQA(),input,{inferFn:simulate(result('question','מי בדרך כלל סוגר אצלך דירה בדרום תל אביב, זוגות שבאים לסופ״ש או חבר׳ה שבאים לבלות?'))});
+ const answer=await runDirectTurn(start.state,'ישראלים. מי את?',{inferFn:()=>assert.fail('no model needed')});
+ assert.equal(answer.state.facts.audience.value,'ישראלים');
+ assert.equal(answer.state.direct.nextStep,'opening');
+});
