@@ -86,6 +86,22 @@ test('genuine details are grounded and a full script is audited independently',a
  assert.equal(x.state.direct.nextStep,'approve_draft');assert.deepEqual(calls.map(c=>c.name),['noa_direct_turn','noa_direct_facts']);
 });
 
+test('a known offer and observable detail show work instead of repeating intake',async()=>{
+ const s={...qa(),facts:{offer},direct:{questions:1}};
+ const idea='לקטוף ולאכול בדרך לסל. סוף סוף משהו שכל המשפחה עושה בלי שמבקשים פעמיים.';
+ const calls=[];
+ const x=await runDirectTurn(s,detail,{inferFn:runner([answer('question','מי בעיקר מגיע לקטיף?'),answer('idea',idea),yes],calls)});
+ assert.equal(calls[0].request.show_work_now,true);
+ assert.equal(calls[0].request.questions_left,0);
+ assert.deepEqual(calls[0].request.allowed_kinds,['idea','script']);
+ assert.equal(calls[1].request.rejected_for,'mode');
+ assert.ok(calls[1].request.preview_repair);
+ assert.equal(x.reply,idea);
+ assert.equal(x.action,'qa_idea');
+ assert.equal(x.analysis.mayPay,false);
+ assert.equal(x.state.direct.questions,1);
+});
+
 test('a failed factual check is never replaced by business-specific stock copy; one fresh retry is allowed',async()=>{
  const s={...qa(),facts:{offer}};
  const x=await runDirectTurn(s,'תכתבי תסריט',{inferFn:runner([answer('script',copy),no,answer('script',second),yes])});
@@ -308,7 +324,7 @@ test('objection and clear stop have different voice beats but deterministic comm
  const a=[],b=[];
  const x=await runDirectTurn(state,'יקר',{inferFn:runner([answer('chat','יקר מול הצעה אחרת, או שעוד לא ברור מה הסרטון יעשה למאפייה?',{sales_move:'probe_value'})],a)});
  const y=await runDirectTurn(x.state,'לא תודה',{inferFn:runner([answer('chat','הכול טוב, בהצלחה עם המאפייה.')],b)});
- assert.match(a[0].request.voice_beat,/ניגוד קצר/);
+ assert.match(a[0].request.voice_beat,/פער בין טקסט לבין סרטון ערוך/);
  assert.match(b[0].request.voice_beat,/לא להצמיד בדיחה/);
  assert.notEqual(a[0].request.voice_beat,b[0].request.voice_beat);
  assert.equal(y.state.stage,'closed');
