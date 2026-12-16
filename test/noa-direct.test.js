@@ -426,3 +426,37 @@ test('an intervening informational question does not turn a bare yes into approv
  assert.equal(x.state.direct.approvalId,null);
  assert.equal(x.state.direct.draftOffer,null);
 });
+
+test('the villa transcript recovers from both a missing-response nudge and an explicit request without carrying over competitor prices',async()=>{
+ const offer={value:'וילה למסיבות רווקים',quote:'וילה למסיבות רווקים'};
+ const proof='שלחתם לקבוצה תמונה של הווילה למסיבת הרווקים, ופתאום לכולם מסתדר התאריך.';
+ const price='רגע, למה ככ יקר? מתחרים שלכם מציעים סרטון ערוך מלא ותסריט חינם ב 400 שקל';
+ const s={...qa(),facts:{offer,differentiator:{value:'נראית טוב',quote:'נראית טוב'}}};
+ const sale=await runDirectTurn(s,price,{inferFn:runner([
+  answer('chat','גם ב־400 שקל לא צריך להתפשר. רוצה תסריט מלא בחינם?',{sales_move:'show_proof',proof_line:proof}),
+  answer('chat','רוצה שאמשיך לתסריט מלא בחינם, כדי שיהיה לך מה להשוות?',{sales_move:'show_proof',proof_line:proof}),yes
+ ])});
+ assert.equal(sale.state.direct.nextStep,'draft');
+ const copy='שלחת תמונה אחת של הווילה ופתאום כולם חופשיים. אפילו ההוא שבשביל לקבוע איתו בירה צריך לשלוח זימון ליומן. את החתן תשאירו מחוץ לקבוצה. לפרטים על הווילה למסיבות רווקים, דברו איתנו.';
+ for(const request of ['לא ענית לי','תכתבי לי תסריט מלא']){
+  const calls=[];
+  const x=await runDirectTurn(sale.state,request,{inferFn:runner([answer('script',copy),yes],calls)});
+  assert.deepEqual(calls[0].request.allowed_kinds,['script']);
+  assert.equal(calls[0].request.opening_already_shown,proof);
+  assert.doesNotMatch(JSON.stringify(calls[0].request),/400/u);
+  assert.deepEqual(calls[1].request.source_user,['וילה למסיבות רווקים','נראית טוב']);
+  assert.equal(x.reply,copy);
+  assert.equal(x.action,'qa_candidate');
+  assert.equal(x.state.direct.approvalId,null);
+  assert.equal(x.analysis.mayPay,false);
+  assert.equal(x.state.direct.draftOffer,null);
+ }
+});
+
+test('a missing-response nudge never starts an unsolicited draft when nothing was pending',async()=>{
+ const s={...qa(),facts:{offer:chair},history:[{role:'assistant',content:'מי משתמש בכיסא בדרך כלל?'}]};
+ const calls=[];
+ const x=await runDirectTurn(s,'לא ענית לי',{inferFn:runner([answer('chat','פספסתי. מה נשאר פתוח?')],calls)});
+ assert.equal(x.action,'none');
+ assert.notEqual(calls[0].request.state_mode,'write_draft');
+});

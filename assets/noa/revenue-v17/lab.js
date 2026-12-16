@@ -89,6 +89,11 @@ async function sendMessage(value,fromDraftRetry=false){
   if(d.analysis.recast?.autoWrite)await writeCandidate(true);
  }catch(e){
   pending.remove();
+  if(latest?.researchProfile==='direct_front'&&(e.detail==='direct_rules_rejected:price'||/^direct_rules_rejected:draft_[a-z_]+$/.test(e.detail||'')||e.message==='quality_retry_required')){
+   el('creative').textContent='לא התקבלה תשובה בתור הזה. פרטי העסק נשמרו.'+(e.detail?' · '+e.detail:'')+(e.usage?.calls?' · '+e.usage.calls+' קריאות מודל':'');
+   notice(latest.direct?.nextStep==='draft'?'לא התקבלה תשובה. אפשר ללחוץ על ״תכתבי לי תסריט מלא״ בלי לשנות את הפרטים.':'לא התקבלה תשובה. אפשר לשלוח שוב את אותה הודעה בלי לנסח אותה מחדש.',true);
+   return;
+  }
   if(/^direct_rules_rejected:draft_[a-z_]+$/.test(e.detail||'')||
     /^direct_rules_rejected:(?:creative_facts|creative_format|unsupported_number|unearned_draft|mode|unsafe_or_empty)$/.test(e.detail||'')&&/תסריט|סקריפט|פרסומת מלאה|\bscript\b/i.test(value)){
    notice('נועה לא הצליחה לאמת את הטיוטה. הבקשה נשארה בשדה — אין צורך לנסח אותה מחדש.',true);
