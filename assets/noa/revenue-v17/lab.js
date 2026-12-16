@@ -44,9 +44,10 @@ function render(a){
   ?(recast.candidate.status==='review'?'טיוטה לבדיקה אנושית, לא מאושרת':'לא הוצגה טיוטה · '+(recast.candidate.reason==='facts'?'לא נאמנה לבריף':recast.candidate.reason==='format'?'פורמט לא מתאים':'הכתיבה לא הושלמה'))+' · '+(recast.candidate.elapsedMs/1000).toFixed(1)+' שנ׳'
   :'עדיין לא נוצרה טיוטה.';
  if(a.researchProfile==='direct_front'){
-  el('briefReady').textContent=a.facts?.offer?'ההצעה נקלטה. אין צורך בכפתור כתיבה.':'עוד לא זוהה מה העסק מוכר.';
+  const demo=a.direct?.demo;
+  el('briefReady').textContent=a.facts?.offer?'ההצעה נקלטה. אין צורך בכפתור כתיבה.':demo?'דוגמה בלבד — לא נפתח בריף לעסק.':'עוד לא זוהה מה העסק מוכר.';
   el('creative').textContent=a.direct?.reason?'לא הוצגה טיוטה בתור הזה: '+({unverified_creative_claim:'טענה לא אומתה',fact_check_unavailable:'בדיקת העובדות לא הושלמה',creative_format:'פורמט לא תקין'}[a.direct.reason]||'מענה לא עבר את בדיקת התור')
-   :a.direct?.kind==='script'?'טיוטה לבדיקה בלבד':a.direct?.kind==='idea'?'נוסח ראשוני, לא תסריט מאושר':'אפשר להתכתב כרגיל.';
+   :a.direct?.kind==='sample'?'דוגמת כתיבה בלבד · לא סרטון שצולם, ללא אישור או תשלום':a.direct?.kind==='script'?'טיוטה לבדיקה בלבד':a.direct?.kind==='idea'?'נוסח ראשוני, לא תסריט מאושר':'אפשר להתכתב כרגיל.';
  }
  el('status').textContent=(stages[a.stage]||a.stage)+' · '+(a.pilot==='observe'?'מדידה בלבד':'בדיקת המשך')+' · '+modelLabel(a.model)+' · '+profileLabel;
  el('facts').replaceChildren();const fs=Object.entries(a.facts||{});if(!fs.length)el('facts').textContent='עוד אין מידע.';fs.forEach(([f,v])=>el('facts').append(row(factLabels[f]||f,v.value,v.quote)));if(research&&a.researchTexture)el('facts').append(row('פרט ייחודי',a.researchTexture.value,a.researchTexture.quote));
@@ -85,6 +86,7 @@ async function sendMessage(value,fromDraftRetry=false){
  try{
   const d=await api('message',{text:value});
   if(!fromDraftRetry&&el('message').value.trim()===value)el('message').value='';
+  if(d.action==='qa_sample')msg('note','דוגמת כתיבה · לא סרטון שצולם');
   if(d.reply)msg('noa',d.reply);render(d.analysis);notice(!d.reply&&d.analysis.stage==='closed'?'השיחה הסתיימה.':'');
   if(d.analysis.recast?.autoWrite)await writeCandidate(true);
  }catch(e){

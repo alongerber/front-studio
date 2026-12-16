@@ -460,3 +460,37 @@ test('a missing-response nudge never starts an unsolicited draft when nothing wa
  assert.equal(x.action,'none');
  assert.notEqual(calls[0].request.state_mode,'write_draft');
 });
+
+test('a curious visitor gets a labelled sample without creating a lead or triggering approval',async()=>{
+ const calls=[];
+ const sample='הוא אמר שנכניס הביתה דג אחד. ״אחד״, מתברר, מתייחס לאקווריום. עד הערב כבר היה לנו אקווריום עם יותר דיירים מאשר בבניין. זה מה שקורה כשמתחילים להסתכל על דגי נוי.';
+ const steps=[{reply:'ביום טוב אני מצליחה לא להגיד ״בשמחה״. זה יום טוב.'},{reply:'את החיים האישיים אני משאירה מחוץ לפריים.'},
+  answer('chat','אני נועה מ־FRONT. כותבת ומגישה סרטונים שבעלי עסקים לא צריכים להגיש בעצמם.'),
+  {reply:'אין כאן סרטון להראות לך. רוצה שאכתוב דוגמה קצרה?'},{reply:'איזה תחום להדגים?'},{first:'רק כותרת',second:sample,preferred:'second'}];
+ let s=qa(),x;
+ for(const input of ['מה שלומך?','בסדר. רווקה?','רק רוצה לדעת מי את','תראי לי סרטון דוגמא','כן אחי','דגי נןי']){
+  x=await runDirectTurn(s,input,{inferFn:runner(steps,calls)});s=x.state;
+ }
+ assert.equal(steps.length,0);
+ assert.deepEqual(calls.map(c=>c.name),['noa_visitor_reply','noa_visitor_reply','noa_direct_turn','noa_visitor_reply','noa_visitor_reply','noa_sample_copy']);
+ assert.equal(calls[5].request.topic,'דגי נןי');
+ assert.equal(x.reply,sample);assert.equal(x.action,'qa_sample');
+ assert.deepEqual(s.facts,{});assert.equal(s.direct.nextStep,null);
+ assert.equal(s.direct.draftId,null);assert.equal(s.direct.approvalId,null);assert.equal(x.analysis.mayPay,false);
+});
+
+test('temporary sample failure keeps the topic and never starts a commercial draft',async()=>{
+ const s={...qa(),direct:{demo:{phase:'topic'}}};
+ const x=await runDirectTurn(s,'דגי נוי',{inferFn:runner([{first:'בקרו עכשיו באתר https://example.test',second:'',preferred:'first'}])});
+ assert.equal(x.action,'none');assert.match(x.reply,/התחום שמור/);
+ assert.equal(x.state.direct.demo.topic,'דגי נוי');assert.deepEqual(x.state.facts,{});
+ const sample='איש אחד עמד מול האקווריום וביקש את הדג הכי שקט בחנות. המוכרת הסתכלה עליו רגע. אלה דגי נוי, היא אמרה. אם אתה מחפש אחד שמקשיב, זאת כבר מחלקה אחרת.';
+ const y=await runDirectTurn(x.state,'נסי שוב',{inferFn:runner([{first:sample,second:'',preferred:'first'}])});
+ assert.equal(y.action,'qa_sample');assert.equal(y.state.direct.draftId,null);
+});
+
+test('a clear first-person offer during a demo moves to the seller track',async()=>{
+ const s={...qa(),direct:{demo:{phase:'topic'}}};const calls=[];
+ const x=await runDirectTurn(s,'אני מוכר דגי נוי',{inferFn:runner([answer('question','בא אליך מי שמקים אקווריום ראשון או גם מי שכבר מגדל דגים?')],calls)});
+ assert.equal(calls[0].name,'noa_direct_turn');assert.equal(x.state.facts.offer.value,'דגי נוי');assert.equal(x.state.direct.demo,undefined);
+});
