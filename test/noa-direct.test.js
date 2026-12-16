@@ -212,3 +212,12 @@ test('a declared inability to pay overrides the objection play and asks nothing'
  const x=await runDirectTurn(s,'זה יקר ואני לא יכול לשלם',{inferFn:runner([answer('chat','הסרטון עולה 590 ₪. אם זה לא בתקציב, נעצור כאן.')],calls)});
  assert.equal(calls[0].request.state_mode,'budget_limit');assert.equal(x.state.direct.nextStep,null);
 });
+
+test('the proof and closing may be separate fresh model fields, then sent together',async()=>{
+ const s={...qa(),facts:{offer:{value:'נזיקין',quote:'נזיקין'}},direct:{salesTrace:{priceTurns:1}}};
+ const proof='הטופס מבקש לתאר את התאונה בשורה אחת. הבעיה היא שכל מה שקרה אחריה לא נכנס לשורה.';
+ const closing='רוצה שנפתח את זה לתסריט בחינם?';
+ const x=await runDirectTurn(s,'יקר',{inferFn:runner([answer('chat',closing,{sales_move:'show_proof',proof_line:proof}),yes])});
+ assert.equal(x.reply,proof+'\n'+closing);
+ assert.equal(x.state.direct.nextStep,'draft');
+});
