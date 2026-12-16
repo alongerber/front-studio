@@ -121,7 +121,9 @@ test('a failed factual check is never replaced by business-specific stock copy; 
  const s={...qa(),facts:{offer}};
  const x=await runDirectTurn(s,'תכתבי תסריט',{inferFn:runner([answer('script',copy),no,answer('script',second),yes])});
  assert.equal(x.reply,second);
- await assert.rejects(()=>runDirectTurn(s,'תכתבי תסריט',{inferFn:runner([answer('script',copy),no,answer('script',second),{...yes,family_safe:false},answer('chat','אפשר לנסות שוב.')])}),/direct_rules_rejected/);
+ const failed=await runDirectTurn(s,'תכתבי תסריט',{inferFn:runner([answer('script',copy),no,answer('script',second),{...yes,family_safe:false},answer('chat','אפשר לנסות שוב.')])});
+ assert.equal(failed.action,'qa_retry_pending');assert.equal(failed.state.direct.draftId,null);assert.equal(failed.state.direct.retryDraft.request,'תכתבי תסריט');
+ assert.doesNotMatch(failed.reply,/תות/u);
 });
 
 test('price and price ceiling are rules, not dictated sentences; unsafe price and pressure are retried',async()=>{
@@ -493,4 +495,40 @@ test('a clear first-person offer during a demo moves to the seller track',async(
  const s={...qa(),direct:{demo:{phase:'topic'}}};const calls=[];
  const x=await runDirectTurn(s,'אני מוכר דגי נוי',{inferFn:runner([answer('question','בא אליך מי שמקים אקווריום ראשון או גם מי שכבר מגדל דגים?')],calls)});
  assert.equal(calls[0].name,'noa_direct_turn');assert.equal(x.state.facts.offer.value,'דגי נוי');assert.equal(x.state.direct.demo,undefined);
+});
+
+test('a second written angle can rescue the same model turn; the rejected angle is never shown',async()=>{
+ const calls=[];const invalid='150 ₪ לקערה, ויש עוד קערה במתנה. זאת עסקה שאין מה לחשוב עליה. תפסיקו לחשוב ובואו לקנות כבר עכשיו באינטרנט.';
+ const s={...qa(),facts:{offer}};
+ const x=await runDirectTurn(s,'תכתבי תסריט מלא',{inferFn:runner([{...answer('script',invalid),alternate:second},yes],calls)});
+ assert.equal(x.reply,second);assert.equal(x.action,'qa_candidate');assert.deepEqual(calls.map(x=>x.name),['noa_direct_turn','noa_direct_facts']);
+});
+
+test('a generation failure preserves the exact brief; checkout cannot bypass a pending rewrite',async()=>{
+ const x=await draft();
+ const approved=await runDirectTurn(x.state,'מאשר את התסריט',{inferFn:runner([answer('chat','הטיוטה אושרה לבדיקה. 590 ₪ לסרטון, ואין כאן חיוב.')])});
+ const failed=await runDirectTurn(approved.state,'תכתבי מחדש, יותר שובב',{inferFn:async()=>{throw new DOMException('time','TimeoutError');}});
+ assert.equal(failed.action,'qa_retry_pending');assert.equal(failed.state.direct.approvalId,null);
+ assert.equal(failed.state.direct.retryDraft.request,'תכתבי מחדש, יותר שובב');assert.equal(failed.state.direct.retryDraft.revision,true);
+ const checkout=await runDirectTurn(failed.state,'מאשר את התסריט',{inferFn:runner([answer('chat','עוד אין טיוטה חדשה לאשר. אפשר להמשיך כשאצליח לכתוב אותה.')])});
+ assert.equal(checkout.state.direct.approvalId,null);assert.ok(checkout.state.direct.retryDraft);
+ const calls=[];
+ const retry=await runDirectTurn(checkout.state,'נסי שוב',{inferFn:runner([answer('script',second),yes],calls)});
+ assert.equal(calls[0].request.state_mode,'rewrite_draft');assert.equal(calls[0].request.current_user_message,'תכתבי מחדש, יותר שובב');
+ assert.equal(retry.state.direct.retryDraft,undefined);assert.equal(retry.state.direct.approvalId,null);assert.equal(retry.action,'qa_candidate');
+});
+
+test('opt-out remains closed with a bad or unreachable model',async()=>{
+ const first=await draft();
+ for(const opt of ['תורידי אותי','אל תשלחי לי יותר הודעות','תסירי אותי מהרשימה','לא מעוניינת']){
+  const out=await runDirectTurn(first.state,opt,{inferFn:async()=>{throw new Error('model_unavailable');}});
+  assert.equal(out.state.stage,'closed');assert.equal(out.state.direct.blockedFollowup,true);assert.equal(out.state.direct.nextStep,null);
+ }
+});
+
+test('brief correction invalidates prior draft identifiers and isolates the new offer',async()=>{
+ const first=await draft();const calls=[];
+ const x=await runDirectTurn(first.state,'תיקון: העסק שלי הוא צביעת שערים',{inferFn:runner([answer('chat','קלטתי, עכשיו מדובר בצביעת שערים.')],calls)});
+ assert.equal(x.state.facts.offer.value,'צביעת שערים');assert.equal(x.state.direct.draftId,null);assert.equal(x.state.direct.approvalId,null);
+ assert.deepEqual(calls[0].request.history,[]);assert.equal(calls[0].request.state_mode,'brief_changed');
 });

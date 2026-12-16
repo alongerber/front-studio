@@ -55,7 +55,7 @@ function throttle(){
 const totalUsage=(old,u)=>{const prev=old||{calls:0,input:0,output:0,unknown:0,estimatedUsd:0};
   return {calls:prev.calls+1,input:prev.input+(u?.input||0),output:prev.output+(u?.output||0),unknown:prev.unknown+(u?0:1),estimatedUsd:prev.estimatedUsd+(u?.estimatedUsd||0)};};
 const labFollowupPlan=s=>{
- if(s.researchProfile!==DIRECT_PROFILE||s.followupLab?.used||s.direct?.approvalId||!['question','chat','idea','script'].includes(s.direct?.kind))return null;
+ if(s.researchProfile!==DIRECT_PROFILE||s.followupLab?.used||s.direct?.approvalId||s.direct?.blockedFollowup||s.direct?.retryDraft||!['question','chat','idea','script'].includes(s.direct?.kind))return null;
  const exchange={...followupExchange(s),kind:s.direct.kind};
  return followupPlan(s,{
   deliveredDraft:!!s.direct.draftId&&!s.direct.approvalId,
@@ -100,7 +100,7 @@ export async function POST(request) {
       throttle();
       if((s.usage?.calls||0)>=30)throw fail('lab_call_limit',429);
       let body=null;
-      try{body=await generateNoaFollowup(s,plan);}catch{}
+      try{body=await generateNoaFollowup(s,plan,{standaloneTopic:true});}catch{}
       if(!body)return response({ok:false,error:'followup_draft_unavailable'},422);
       s.followupLab={used:true};
       s.usage=totalUsage(s.usage,null);
@@ -149,3 +149,4 @@ export async function POST(request) {
     return response({ok:false,error},e?.status||500);
   }
 }
+

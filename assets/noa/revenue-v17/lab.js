@@ -46,7 +46,7 @@ function render(a){
  if(a.researchProfile==='direct_front'){
   const demo=a.direct?.demo;
   el('briefReady').textContent=a.facts?.offer?'ההצעה נקלטה. אין צורך בכפתור כתיבה.':demo?'דוגמה בלבד — לא נפתח בריף לעסק.':'עוד לא זוהה מה העסק מוכר.';
-  el('creative').textContent=a.direct?.reason?'לא הוצגה טיוטה בתור הזה: '+({unverified_creative_claim:'טענה לא אומתה',fact_check_unavailable:'בדיקת העובדות לא הושלמה',creative_format:'פורמט לא תקין'}[a.direct.reason]||'מענה לא עבר את בדיקת התור')
+  el('creative').textContent=a.direct?.reason?'לא הוצגה טיוטה בתור הזה: '+({unverified_creative_claim:'טענה לא אומתה',fact_check_unavailable:'בדיקת העובדות לא הושלמה',creative_format:'פורמט לא תקין',retryable_draft:'הפרטים נשמרו, אפשר לנסות שוב'}[a.direct.reason]||'מענה לא עבר את בדיקת התור')
    :a.direct?.kind==='sample'?'דוגמת כתיבה בלבד · לא סרטון שצולם, ללא אישור או תשלום':a.direct?.kind==='script'?'טיוטה לבדיקה בלבד':a.direct?.kind==='idea'?'נוסח ראשוני, לא תסריט מאושר':'אפשר להתכתב כרגיל.';
  }
  el('status').textContent=(stages[a.stage]||a.stage)+' · '+(a.pilot==='observe'?'מדידה בלבד':'בדיקת המשך')+' · '+modelLabel(a.model)+' · '+profileLabel;
@@ -60,9 +60,10 @@ function render(a){
  el('actions').replaceChildren();const acts=[];
  if(a.direct?.mayPreviewFollowup)acts.push(['direct_followup_preview','דמה תזכורת אחרי הסכמה',false]);
  const wasDeferred=a.events.at(-1)==='deferred';
- const directAction=a.researchProfile==='direct_front'&&a.stage==='brief'&&!wasDeferred
+ const directAction=a.researchProfile==='direct_front'&&a.stage==='brief'&&!wasDeferred&&!a.direct?.retryDraft
    ?{opening:['direct_opening','תראי לי פתיח בחינם',true],draft:['direct_draft','תכתבי לי תסריט מלא',true],approve_draft:['direct_approve','מאשר את התסריט',true]}[a.direct?.nextStep]:null;
  if(directAction)acts.push(directAction);
+ if(a.researchProfile==='direct_front'&&a.direct?.retryDraft)acts.push(['direct_retry','נסי שוב',true]);
  if(recast?.mayWrite)acts.push(['recast_write',recast.candidate?'כתוב מועמד נוסף':'כתוב טיוטה לבדיקה',true]);
  if(a.mayRetryDraft)acts.push(['retry_draft','נסי שוב',true]);
  if(a.mayApprove)acts.push(['approve','מאשר את התסריט',true]);if(a.mayPay)acts.push(['simulate_payment','השלם תשלום מדומה של 590 ₪',true]);

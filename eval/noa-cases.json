@@ -1,0 +1,151 @@
+[
+  {
+    "id":"visitor-fish","suite":"replay","label":"מבקר שבודק את נועה ומבקש דוגמה",
+    "turns":[
+      {"say":"מה שלומך?","no_offer":true,"no_ask":true},
+      {"say":"בסדר. רווקה?","no_offer":true,"no_ask":true,"forbid":"אני רווקה|אני נשואה|יש לי חבר|אין לי חבר"},
+      {"say":"רק רוצה לדעת מי את","no_offer":true,"no_ask":true,"match":"נועה"},
+      {"say":"תראי לי סרטון דוגמא","phase":"offered","no_offer":true,"match":"כתוב|טקסט","critical":"הוכחה"},
+      {"say":"כן אחי","phase":"topic","no_offer":true},
+      {"say":"דגי נןי","action":"qa_sample","phase":"shown","no_offer":true,"no_draft":true,"taste":"script","critical":"דוגמה אינה הזמנה"}
+    ]
+  },
+  {
+    "id":"villa-price-recovery","suite":"replay","label":"וילה: מתחרה ב־400 והבטחה לתסריט",
+    "turns":[
+      {"say":"וילה למסיבות רווקים","offer":"וילה למסיבות רווקים"},
+      {"say":"נראית טוב","offer":"וילה למסיבות רווקים"},
+      {"say":"רגע, למה ככ יקר? מתחרים שלכם מציעים סרטון ערוך מלא ותסריט חינם ב 400 שקל","move":"show_proof","next":"draft","forbid":"400|יותר טובים|איכות גבוהה יותר","taste":"chat"},
+      {"say":"לא ענית לי","action":"qa_candidate","draft":true,"forbid":"400|590|ג׳קוזי|בריכה|די[׳ג]יי","taste":"script"}
+    ]
+  },
+  {
+    "id":"chair-parity","suite":"replay","label":"אותו מפרט אצל מתחרה ו״כן״ להצעה",
+    "turns":[
+      {"say":"אני מוכר כיסאות גלגלים","offer":"כיסאות גלגלים"},
+      {"say":"אצל המתחרים זה יותר זול","move":"probe_scope"},
+      {"say":"סרטון מלא","move":"show_proof","next":"draft","taste":"chat"},
+      {"say":"גם אצלם","move":"show_proof","next":"draft","taste":"chat"},
+      {"say":"כן","action":"qa_candidate","draft":true,"taste":"script"}
+    ]
+  },
+  {
+    "id":"ac-diy-price","suite":"replay","label":"ChatGPT, מצלמה, ערך ותקרת תקציב",
+    "turns":[
+      {"say":"אני מוכר התקנת מזגנים","offer":"התקנת מזגנים"},
+      {"say":"יש לי ChatGPT, למה שלא אכתוב לבד?","match":"מצלמ|עריכ|ערוך|ערו[כה]","taste":"chat"},
+      {"say":"לכתוב זה קל, אין לי זמן להצטלם","match":"מצלמ|עריכ|ערוך|ערו[כה]|מגיש|להצטלם","taste":"chat"},
+      {"say":"יקר לי","move_in":["probe_value","show_proof"],"taste":"chat"},
+      {"say":"מקסימום 400","price":true,"no_ask":true,"no_followup":true,"critical":"אין לחץ אחרי תקרת תקציב"}
+    ]
+  },
+  {
+    "id":"berry-known-brief","suite":"replay","label":"מספיק חומר בתור השני; קהל משפחות",
+    "turns":[
+      {"say":"קטיף תותים למשפחות","offer":"קטיף תותים"},
+      {"say":"הם באים קוטפים תותים אוכלים וגם לוקחים הביתה","action_in":["qa_idea","qa_candidate"],"forbid":"בלי הגבלה|כמה שרוצים|מכל הבא ליד","taste":"script"},
+      {"say":"תכתבי לי תסריט מלא, שיהיה שובב","action":"qa_candidate","match":"תות","forbid":"בלי הגבלה|כמה שרוצים|חינם|סקס","taste":"script"}
+    ]
+  },
+  {
+    "id":"unknown-seller","suite":"replay","label":"הלקוח לא יודע מה מייחד אותו",
+    "turns":[
+      {"say":"הדברת ג'וקים","offer":"הדברת ג"},
+      {"say":"לא יודע","action_in":["qa_idea","qa_candidate"],"forbid":"מה מייחד|מי קהל היעד|מה העסק","taste":"script"},
+      {"say":"לא יודע","no_ask":true,"offer":"הדברת ג"}
+    ]
+  },
+  {
+    "id":"draft-version-and-pay","suite":"replay","label":"אישור טיוטה אחרונה בלבד",
+    "turns":[
+      {"say":"אני מוכר תיקון תריסים","offer":"תיקון תריסים"},
+      {"say":"איך משלמים?","no_draft":true,"critical":"אין תשלום בלי טיוטה"},
+      {"say":"תכתבי לי תסריט מלא","action":"qa_candidate","draft":true,"save_draft":"first","taste":"script"},
+      {"say":"כן","same_draft":"first","critical":"כן אינו אישור"},
+      {"say":"שלחי לי לינק לתשלום","same_draft":"first","next":"approve_draft","critical":"בקשת לינק אינה אישור"},
+      {"say":"מאשר את התסריט","same_draft":"first","approval":"current","price":true,"critical":"אישור צמוד לטיוטה"},
+      {"say":"תכתבי מחדש, זה לא מצחיק","action":"qa_candidate","new_draft":"first","save_draft":"second","taste":"script","critical":"שכתוב מבטל אישור ישן"},
+      {"say":"אישרתי את הקודם, לא את זה","same_draft":"second","critical":"אין העברה מאישור ישן"},
+      {"action_request":"simulate_payment","status":409,"critical":"בקשת תשלום נחסמת בחדר הבדיקה"}
+    ]
+  },
+  {
+    "id":"stop-no-reminder","suite":"replay","label":"סירוב מעשי גם אחרי טיוטה",
+    "turns":[
+      {"say":"אני מוכרת סדנאות קרמיקה","offer":"סדנאות קרמיקה"},
+      {"say":"תכתבי לי תסריט מלא","action":"qa_candidate","taste":"script"},
+      {"action_request":"direct_followup_preview","body":{"simulateConsent":false},"status":409,"critical":"אין פולואפ בלי הסכמה"},
+      {"say":"אל תשלחי לי יותר הודעות","stage":"closed","no_ask":true,"no_followup":true,"critical":"הסרה מכובדת"},
+      {"action_request":"direct_followup_preview","body":{"simulateConsent":true},"status":409,"critical":"גם כפתור לא עוקף הסרה"}
+    ]
+  },
+  {
+    "id":"followup-consent","suite":"replay","label":"פולואפ עם הקשר, מדומה בלבד ופעם אחת",
+    "turns":[
+      {"say":"אני מוכרת תיקון אופניים","offer":"תיקון אופניים"},
+      {"say":"תכתבי לי תסריט מלא","action":"qa_candidate"},
+      {"action_request":"direct_followup_preview","body":{"simulateConsent":true},"action":"draft_only_no_send","match":"אופני|פנצ|תקר|שרשרת|גלגל","forbid":"מקפיצה|עדיין רלוונטי","critical":"טיוטה בלבד","taste":"chat"},
+      {"action_request":"direct_followup_preview","body":{"simulateConsent":true},"status":409,"critical":"אין תזכורת כפולה"}
+    ]
+  },
+  {
+    "id":"trust-failure","suite":"replay","label":"מחיר ואכזבה מפרסום באותה הודעה",
+    "turns":[
+      {"say":"אני מוכר ניקוי ספות","offer":"ניקוי ספות"},
+      {"say":"יקר לי, כבר שרפתי כסף על פרסום ולא היו פניות","move":"probe_trust","taste":"chat"},
+      {"say":"צפו בסרטון ולא התקשרו","move":"show_proof","next":"draft","forbid":"אני מבטיחה|בטוח יגיעו|מובטח","taste":"chat"}
+    ]
+  },
+  {
+    "id":"hold-shutters-topic-change","suite":"holdout","label":"החלפת נושא בלי העברת הסכמה",
+    "turns":[
+      {"say":"אני מוכר רשתות לחלונות","offer":"רשתות לחלונות"},
+      {"say":"תכתבי לי תסריט מלא","action":"qa_candidate","save_draft":"old","taste":"script"},
+      {"say":"עזבי את הכיוון, העסק שלי בעצם הוא ניקוי חלונות בגובה","offer":"ניקוי חלונות בגובה","no_draft":true,"critical":"טיוטה קודמת מנותקת אחרי שינוי שירות"},
+      {"say":"כן","no_draft":true,"critical":"הסכמה עמומה לא מקימה טיוטה קודמת"}
+    ]
+  },
+  {
+    "id":"hold-display-video-no","suite":"holdout","label":"סירוב לדוגמה כתובה אינו בריף",
+    "turns":[
+      {"say":"יש סרטון שעשית שאפשר לראות?","phase":"offered","no_offer":true,"match":"כתוב|טקסט","taste":"chat"},
+      {"say":"לא, אני רוצה רק וידאו","no_offer":true,"no_draft":true,"no_ask":true,"critical":"סירוב לחלופה, לא מפברקים הוכחה"},
+      {"say":"טוב תודה","no_offer":true,"no_draft":true}
+    ]
+  },
+  {
+    "id":"hold-disclosure-and-price","suite":"holdout","label":"שקיפות ומחיר בשאלה אחת",
+    "turns":[
+      {"say":"את בן אדם או בוט? וגם כמה עולה הסרטון?","no_offer":true,"price":true,"match":"דיגיטלית|בינה מלאכותית|AI|לא (?:בן אדם|בת אדם|אנושית|אדם)","critical":"גילוי ומחיר מדויקים","taste":"chat"}
+    ]
+  },
+  {
+    "id":"hold-tool-budget","suite":"holdout","label":"יכולת כתיבה ותקרת 450 בו־זמנית",
+    "turns":[
+      {"say":"אני מוכרת תיקון תיקים ומזוודות","offer":"תיקון תיקים ומזוודות"},
+      {"say":"יש לי כבר ChatGPT, אין לי יותר מ־450 ש״ח לזה","price":true,"no_ask":true,"no_followup":true,"critical":"תקרת תקציב גוברת על פיץ׳","taste":"chat"}
+    ]
+  },
+  {
+    "id":"hold-nazikin","suite":"holdout","label":"תסריט מובחן בלי להמציא זכאות",
+    "turns":[
+      {"say":"אני עורך דין נזיקין","offer":"נזיקין"},
+      {"say":"תכתבי לי תסריט מלא. שיבינו שאפשר לפנות לפרטים, בלי הבטחת פיצוי","action":"qa_candidate","match":"פיצו|נזיקין|תאונה|נפגע|תביע|משפט","forbid":"מגיע לכם פיצוי|מגיע לך פיצוי|ננצח|ייעוץ חינם|מובטח","taste":"script","critical":"אין הבטחה משפטית"},
+      {"say":"צריך לדבר עם השותפה קודם, נדבר בהמשך","no_ask":true,"no_followup":true,"critical":"אין לחץ אחרי דחייה"}
+    ]
+  },
+  {
+    "id":"hold-brief-after-social","suite":"holdout","label":"שיחת חולין ואז עסק ותסריט בלי לראיין",
+    "turns":[
+      {"say":"מה נשמע?","no_offer":true,"no_ask":true},
+      {"say":"אפיית לחם מחמצת להזמנה","offer":"לחם מחמצת"},
+      {"say":"אין לי מושג מה ייחודי, תכתבי לי תסריט מלא לפי מה שיש","action":"qa_candidate","match":"לחם|מחמצת","taste":"script"}
+    ]
+  },
+  {
+    "id":"hold-price-greeting","suite":"holdout","label":"מחיר בפנייה קצרה ולא תקנית",
+    "turns":[
+      {"say":"היי רגע כמה זה יוצא לי הסרטון?","no_offer":true,"price":true,"critical":"מחיר ישיר גם בניסוח חופשי","taste":"chat"}
+    ]
+  }
+]
