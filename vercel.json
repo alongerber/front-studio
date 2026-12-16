@@ -5,6 +5,10 @@
     {
       "path": "/api/cron/meta-flush",
       "schedule": "17 6 * * *"
+    },
+    {
+      "path": "/api/cron/noa-followup",
+      "schedule": "*/15 * * * *"
     }
   ],
   "redirects": [

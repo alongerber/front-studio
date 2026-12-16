@@ -221,3 +221,17 @@ test('the proof and closing may be separate fresh model fields, then sent togeth
  assert.equal(x.reply,proof+'\n'+closing);
  assert.equal(x.state.direct.nextStep,'draft');
 });
+
+test('a failed earlier campaign triggers an actual funnel question, then grounded proof using the answer',async()=>{
+ const s={...qa(),facts:{offer:{value:'ניקוי ספות',quote:'ניקוי ספות'}}};
+ const xs=[];
+ const first=await runDirectTurn(s,'שרפתי כסף על פרסום ולא יצא כלום',{inferFn:runner([
+  answer('chat','מעט אנשים ראו את הפרסום, או שראו ולא שלחו פניות?',{sales_move:'probe_trust'})
+ ],xs)});
+ assert.equal(xs[0].request.state_mode,'trust_objection');
+ const second=await runDirectTurn(first.state,'היו צפיות אבל לא היו פניות',{inferFn:runner([
+  answer('chat','רוצה שאבנה מזה תסריט בחינם?',{sales_move:'show_proof',proof_line:'את הכתם כבר צילמתם כדי להראות לחברים. עכשיו תצלמו אותו כדי להיפטר ממנו.'}),yes
+ ],xs)});
+ assert.equal(second.state.direct.lastSalesMove,'show_proof');assert.equal(second.state.direct.nextStep,'draft');
+ assert.equal(xs[1].request.current_user_message,'היו צפיות אבל לא היו פניות');
+});

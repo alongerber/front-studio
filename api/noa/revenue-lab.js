@@ -1,3 +1,4 @@
+import {followupPlan,generateNoaFollowup} from '../../lib/noa-followup-rules.js';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { newState, view, turn, control, requiresModel, MODEL, MAX_TURNS } from '../../lib/noa-revenue-core.js';
 import { behaviorReport } from '../../lib/noa-behavior.js';
@@ -53,12 +54,15 @@ function throttle(){
 }
 const totalUsage=(old,u)=>{const prev=old||{calls:0,input:0,output:0,unknown:0,estimatedUsd:0};
   return {calls:prev.calls+1,input:prev.input+(u?.input||0),output:prev.output+(u?.output||0),unknown:prev.unknown+(u?0:1),estimatedUsd:prev.estimatedUsd+(u?.estimatedUsd||0)};};
+const labFollowupPlan=s=>s.researchProfile===DIRECT_PROFILE&&!s.followupLab?.used&&
+ ['idea','script'].includes(s.direct?.kind)
+ ?followupPlan(s,{deliveredDraft:s.direct.kind==='script'&&!!s.direct.draftId&&!s.direct.approvalId,offeredPreview:s.direct.kind==='idea'}):null;
 const publicReply=(result,c)=>({ok:true,reply:result.reply,action:result.action,analysis:{
   ...result.analysis,researchProfile:result.state.researchProfile||'baseline',
   ...(result.state.researchProfile===RECAST_PROFILE?{recast:{...result.state.recast,
     readiness:recastReadiness(result.state),mayWrite:result.state.stage==='brief'&&recastReadiness(result.state).ready,
     autoWrite:result.state.stage==='brief'&&result.state.recast?.autoWrite===true}}:{}),
-  ...(result.state.researchProfile===DIRECT_PROFILE?{direct:result.state.direct||{}}:{}),
+  ...(result.state.researchProfile===DIRECT_PROFILE?{direct:{...result.state.direct,mayPreviewFollowup:!!labFollowupPlan(result.state)}}:{}),
   researchTexture:result.state.researchTexture||null,mayRetryDraft:result.state.researchProfile==='taste'&&result.state.tasteRetry===true,usage:result.state.usage||null
 },token:sign(result.state,c)});
 export async function POST(request) {
@@ -85,6 +89,19 @@ export async function POST(request) {
     const s=unseal(b.token,c);
     const isRecast=s.researchProfile===RECAST_PROFILE;
     const isDirect=s.researchProfile===DIRECT_PROFILE;
+    if(isDirect&&b.action==='direct_followup_preview'){
+      const plan=labFollowupPlan(s);
+      if(!plan||b.simulateConsent!==true)throw fail('invalid_transition',409);
+      throttle();
+      if((s.usage?.calls||0)>=30)throw fail('lab_call_limit',429);
+      let body=null;
+      try{body=await generateNoaFollowup(s,plan);}catch{}
+      if(!body)return response({ok:false,error:'followup_draft_unavailable'},422);
+      s.followupLab={used:true};
+      s.usage=totalUsage(s.usage,null);
+      s.history=[...s.history,{role:'assistant',content:body}].slice(-32);
+      return response(publicReply({state:s,reply:body,action:'draft_only_no_send',analysis:view(s)},c));
+    }
     const recastDraft=isRecast&&b.action==='recast_write';
     if(b.action!=='message'&&!recastDraft){
       if(isRecast||isDirect)throw fail('invalid_transition',409);
