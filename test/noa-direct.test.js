@@ -7,7 +7,7 @@ import {infer} from '../lib/noa-revenue-gateway.js';
 
 const qa=()=>({...newState({model:DIRECT_MODEL}),history:[],researchProfile:DIRECT_PROFILE});
 const none={kind:'none',quote:'',hypothesis:''};
-const answer=(kind,reply,{facts=[],next_step='none',objection=none}={})=>({kind,reply,facts,next_step,objection});
+const answer=(kind,reply,{facts=[],next_step='none',objection=none,sales_move='none',proof_line=''}={})=>({kind,reply,facts,next_step,objection,sales_move,proof_line});
 const yes={faithful:true,family_safe:true,cta_matches:true};
 const no={...yes,faithful:false};
 const runner=(steps,calls=[])=>async(_state,_msg,_offer,_fetch,_key,opts)=>{
@@ -159,4 +159,56 @@ test('a bare multilingual business stays verbatim even if the model skips fact e
  const y=await runDirectTurn(x.state,'ישראלים. מי את?',{inferFn:runner([answer('chat','נועה מ־FRONT. אכתוב ואגיש את הסרטון. בא לך לראות פתיח בחינם?',{facts:[{field:'audience',value:'ישראלים',quote:'ישראלים'}]})])});
  assert.equal(y.state.direct.nextStep,'opening');
  assert.equal(y.state.facts.audience.value,'ישראלים');
+});
+
+test('same sustained price objection changes the move instead of conceding or repeating',async()=>{
+ const s={...qa(),facts:{offer:{value:'עורך דין נזיקין',quote:'עורך דין נזיקין'}}};
+ const calls=[];
+ const first=await runDirectTurn(s,'יקר',{inferFn:runner([answer('chat','יקר לך ביחס להצעה אחרת, או שעוד לא ברור מה הסרטון ייתן למשרד?',{sales_move:'probe_value'})],calls)});
+ assert.equal(first.state.direct.lastSalesMove,'probe_value');
+ const proof='את הקבלה מהמיון שמרתם. את מה שקרה לפני, אף אחד עוד לא שאל.';
+ const second=await runDirectTurn(first.state,'יקר',{inferFn:runner([
+  answer('chat','הבנתי אותך, לא אלחץ.',{sales_move:'show_proof'}),
+  answer('chat',proof+' רוצה שאכתוב תסריט בכיוון הזה, בחינם?',{sales_move:'show_proof',proof_line:proof}),yes
+ ],calls)});
+ assert.equal(second.state.direct.salesTrace.priceTurns,2);
+ assert.equal(second.state.direct.lastSalesMove,'show_proof');
+ assert.equal(second.state.direct.nextStep,'draft');
+ assert.ok(second.reply.includes(proof));
+ assert.equal(calls.at(-1).request.regulated,true);
+});
+
+test('cheaper competitor calls for scope evidence, not concession; stated scope is not asked for again',async()=>{
+ const s={...qa(),facts:{offer:{value:'דירות נופש',quote:'דירות נופש'}}};
+ const q='בהצעה הזולה יש גם פרזנטורית ועריכה, או רק תסריט?';
+ const first=await runDirectTurn(s,'כדאי? המתחרים יותר זלים',{inferFn:runner([
+  answer('chat','אם זה אותו דבר בפחות, הגיוני לבחור בהם.',{sales_move:'probe_scope'}),
+  answer('chat',q,{sales_move:'probe_scope'})
+ ])});
+ assert.equal(first.reply,q);assert.equal(first.state.direct.lastSalesMove,'probe_scope');
+ const proof='קבעתם לשבת עד מאוחר, אז למה הדרך הביתה עדיין קובעת מתי הולכים?';
+ const calls=[];
+ const second=await runDirectTurn(first.state,'הם נותנים רק תסריט, בלי הגשה ובלי עריכה',{inferFn:runner([
+  answer('chat',proof+' אפשר לראות תסריט שלם בחינם.',{sales_move:'show_proof',proof_line:proof}),yes
+ ],calls)});
+ assert.equal(calls[0].request.alternative_scope_already_stated,true);
+ assert.equal(second.state.direct.lastSalesMove,'show_proof');
+ assert.equal(second.state.direct.nextStep,'draft');
+});
+
+test('a combined identity and do-it-yourself objection addresses both and extracts one useful fact',async()=>{
+ const s={...qa(),facts:{offer}};
+ const good='אני נועה מ־FRONT. לבד אפשר בהחלט. מה אתה מעדיף להשאיר אצלך: את הכתיבה, או גם את ההגשה והעריכה?';
+ const calls=[];
+ const x=await runDirectTurn(s,'מי את ולמה שלא אעשה לבד?',{inferFn:runner([answer('chat',good,{sales_move:'probe_diy'})],calls)});
+ assert.equal(x.reply,good);assert.equal(calls[0].request.identity_is_asked,true);
+ assert.equal(calls[0].request.state_mode,'self_production');
+ assert.equal(x.state.direct.lastSalesMove,'probe_diy');
+});
+
+test('a declared inability to pay overrides the objection play and asks nothing',async()=>{
+ const s={...qa(),facts:{offer}};
+ const calls=[];
+ const x=await runDirectTurn(s,'זה יקר ואני לא יכול לשלם',{inferFn:runner([answer('chat','הסרטון עולה 590 ₪. אם זה לא בתקציב, נעצור כאן.')],calls)});
+ assert.equal(calls[0].request.state_mode,'budget_limit');assert.equal(x.state.direct.nextStep,null);
 });
