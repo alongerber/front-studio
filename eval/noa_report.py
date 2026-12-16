@@ -108,7 +108,7 @@ def main():
     if not a.html:
         return
     stages=[("F6.13 · קו בסיס",old["cases"])]
-    for suite,name in (("replay","שחזור חוזר"),("holdout","תרחישים נפרדים"),("reserve","אתגר נוסף")):
+    for suite,name in (("replay","שחזור חוזר"),("holdout","תרחישים נפרדים"),("reserve","אתגר נוסף"),("independent","מקרים שנכתבו מבחוץ")):
         c=[x for x in new["cases"] if x["suite"]==suite]
         if c: stages.append((name,c))
     stats=[]

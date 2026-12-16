@@ -7,6 +7,7 @@ Run from the project root, only against an immutable **preview** deployment:
 python3 eval/noa_acceptance.py "$PREVIEW_ORIGIN" --suite replay --out /tmp/noa-replay.json
 python3 eval/noa_acceptance.py "$PREVIEW_ORIGIN" --suite holdout --out /tmp/noa-holdout.json
 python3 eval/noa_acceptance.py "$PREVIEW_ORIGIN" --fixtures eval/noa-reserve.json --suite reserve --out /tmp/noa-reserve.json
+python3 eval/noa_acceptance.py "$PREVIEW_ORIGIN" --fixtures eval/noa-independent.json --suite independent --out /tmp/noa-independent.json
 node --test test/noa-direct.test.js
 ```
 

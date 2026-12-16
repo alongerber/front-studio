@@ -182,7 +182,7 @@ def run_case(case, client):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("url")
-    p.add_argument("--suite", choices=["all","replay","holdout","reserve"], default="all")
+    p.add_argument("--suite", choices=["all","replay","holdout","reserve","independent"], default="all")
     p.add_argument("--fixtures", type=Path, default=FIXTURES, help="read a separate fixture file, e.g. the untouched reserve set")
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--cases", help="Comma-separated case IDs")

@@ -152,7 +152,8 @@ test('asking for payment is not approval; explicit approval is attached only to 
 test('a generated charge claim, payment link or premature approval is not displayed',async()=>{
  const s={...qa(),facts:{offer}};
  const codes=[answer('chat','התשלום התקבל.'),answer('chat','מצרפת קישור לתשלום https://example.com')];
- await assert.rejects(()=>runDirectTurn(s,'אפשר לשלם',{inferFn:runner(codes)}),/direct_rules_rejected/);
+ const blocked=await runDirectTurn(s,'אפשר לשלם',{inferFn:runner(codes)});
+ assert.doesNotMatch(blocked.reply,/https|התשלום התקבל/u);assert.equal(blocked.analysis.mayPay,false);assert.equal(blocked.state.direct.approvalId,null);
  const x=await runDirectTurn(s,'אפשר לשלם',{inferFn:runner([answer('chat','התסריט אושר.'),answer('chat','עדיין אין טיוטה לאשר. אפשר להתחיל בפתיח בחינם.')])});
  assert.equal(x.state.direct.approvalId,null);
 });
@@ -565,4 +566,27 @@ test('price at the end of a non-approval answers the price and keeps the same dr
  const first=await draft();const calls=[];
  const x=await runDirectTurn(first.state,'נראה טוב. עוד לא מאשר. מה המחיר?',{inferFn:runner([answer('chat','590 ₪ לסרטון הערוך. הטיוטה עדיין לא אושרה.')],calls)});
  assert.equal(calls[0].request.answer_price,true);assert.equal(x.state.direct.approvalId,null);assert.equal(x.state.direct.draftId,first.state.direct.draftId);
+});
+
+test('hard budget and explicit price remain truthful and non-pushy if the model fails',async()=>{
+ const s={...qa(),facts:{offer}};
+ const inferFn=async()=>{throw Error('model_unavailable');};
+ const stop=await runDirectTurn(s,'מקסימום 400',{inferFn});
+ assert.match(stop.reply,/590 ₪/u);assert.doesNotMatch(stop.reply,/400|\?/u);assert.equal(stop.state.direct.blockedFollowup,true);
+ assert.match((await runDirectTurn(s,'מה המחיר?',{inferFn})).reply,/590 ₪/u);
+});
+
+test('changing the offer with an explicit new-writing request uses only the new brief',async()=>{
+ const start=await draft();const calls=[];
+ const x=await runDirectTurn(start.state,'בעצם שיניתי כיוון, אני כבר לא מוכר קטיף תותים אלא סבונים טבעיים. תכין לי תסריט חדש',{
+  inferFn:runner([answer('script','החלטתי להפסיק לקנות סבון רק כי הוא נראה טוב על המדף. לקחתי אחד, שמתי ליד הכיור והודעתי שהוא לשימוש. אורח ראשון מגיע, נוגע בו ושואל איפה הסבון. לפרטים על הסבונים הטבעיים, דברו איתנו.'),yes],calls)
+ });
+ assert.equal(calls[0].request.known_facts.offer.value,'סבונים טבעיים');assert.equal(calls[0].request.draft_to_revise,undefined);
+ assert.equal(x.action,'qa_candidate');assert.notEqual(x.state.direct.draftId,start.state.direct.draftId);assert.equal(x.state.direct.approvalId,null);
+});
+
+test('an invisible draft hint does not suppress a useful answer or make yes authoritative',async()=>{
+ const s={...qa(),facts:{offer}};
+ const x=await runDirectTurn(s,'יש לי ChatGPT, למה שלא אכתוב לבד?',{inferFn:runner([answer('chat','אם חסר רק טקסט, אפשר לבד. אני מגישה ואתה מקבל סרטון ערוך בלי להצטלם.',{next_step:'draft'})])});
+ assert.match(x.reply,/בלי להצטלם/u);assert.equal(x.state.direct.nextStep,null);assert.equal(x.state.direct.draftId,null);assert.equal(x.state.direct.approvalId,null);
 });
