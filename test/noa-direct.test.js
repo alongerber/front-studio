@@ -102,6 +102,21 @@ test('a known offer and observable detail show work instead of repeating intake'
  assert.equal(x.state.direct.questions,1);
 });
 
+test('an explicit DIY writing question accepts a direct answer without forcing a diagnostic question',async()=>{
+ const s={...qa(),facts:{offer}};const calls=[];
+ const x=await runDirectTurn(s,'יש לי ChatGPT, למה שלא אכתוב לבד?',{inferFn:runner([
+  answer('chat','אם חסרות לך רק מילים, תכתוב. אצלי העבודה מתחילה כשהטקסט צריך לצאת מהמסך: אני מגישה, אתה מקבל סרטון ערוך.')
+ ],calls)});
+ assert.equal(calls[0].request.state_mode,'diy_direct_answer');
+ assert.equal(calls[0].request.commercial_move,'none');
+ assert.doesNotMatch(x.reply,/\?/u);
+ const y=await runDirectTurn(x.state,'לכתוב זה קל, אין לי זמן להצטלם',{inferFn:runner([
+  answer('chat','אתה לא צריך לפנות זמן למצלמה. אני מול העדשה. רוצה שאכתוב תסריט בחינם?')
+ ])});
+ assert.equal(y.state.direct.nextStep,'draft');
+ assert.equal(y.analysis.mayPay,false);
+});
+
 test('a failed factual check is never replaced by business-specific stock copy; one fresh retry is allowed',async()=>{
  const s={...qa(),facts:{offer}};
  const x=await runDirectTurn(s,'תכתבי תסריט',{inferFn:runner([answer('script',copy),no,answer('script',second),yes])});
