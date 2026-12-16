@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {freshDb,pg} from './helpers.js';
 import {q,one,setDb} from '../lib/db.js';
-import {scheduleNoaFollowup,runNoaFollowups,cancelNoaFollowup,followupConsentCandidate} from '../lib/noa-followup-store.js';
-import {generateNoaFollowup,followupSignal,followupPlan,FOLLOWUP_CONSENT_TEXT} from '../lib/noa-followup-rules.js';
+import {scheduleNoaFollowup,runNoaFollowups,cancelNoaFollowup,followupConsentCandidate,reanchorNoaFollowup} from '../lib/noa-followup-store.js';
+import {generateNoaFollowup,followupSignal,followupPlan,FOLLOWUP_CONSENT_TEXT,FOLLOWUP_CONSENT_NOTICE} from '../lib/noa-followup-rules.js';
 import {GET} from '../api/cron/noa-followup.js';
 
 const ENV='test';
@@ -120,4 +120,54 @@ test('a draft needs delivery/read evidence before it can be the subject of a rem
  const r=await runNoaFollowups(ENV,{draft:async(s,mode)=>{calls.push(mode);return draft();},send});
  assert.deepEqual(r.counts,{cancelled:1,sent:1});
  assert.deepEqual(calls,['draft_review']);
+});
+
+async function newExchange(x,n,{user='יקר',reply='המחיר כולל תסריט והגשה, או שזה בעיקר מעבר לתקציב?',kind='reply',outStatus='accepted'}={}){
+ const id='customer-'+n,out='later-reply-'+n,lead='lead-'+x.route.slice('route-'.length);
+ await q("UPDATE wa_chats SET last_inbound_at=now() WHERE environment=$1 AND contact_id=$2",[ENV,x.c.contact_id]);
+ await q(`INSERT INTO wa_messages(environment,id,contact_id,direction,body,message_at,status,conversation_id)
+  SELECT $1,$2,$3,'in',$4,last_inbound_at,'replied',$5 FROM wa_chats WHERE environment=$1 AND contact_id=$3`,[ENV,id,x.c.contact_id,user,x.route]);
+ await q(`INSERT INTO wa_messages(environment,id,contact_id,direction,body,message_at,status,conversation_id)
+   VALUES($1,$2,$3,'out',$4,now(),$5,$6)`,[ENV,out,x.c.contact_id,reply,outStatus,x.route]);
+ await q('INSERT INTO wa_reply_claims(environment,user_message_id,reply_id) VALUES($1,$2,$3)',[ENV,id,out]);
+ await q('INSERT INTO noa_revenue_turns(environment,message_id,lead_id,kind,reply) VALUES($1,$2,$3,$4,$5)',[ENV,id,lead,kind,reply]);
+ return {id,body:user,kind};
+}
+test('latest unanswered price question, intake question and delivered draft lead to different next moves',()=>{
+ assert.equal(followupPlan(st,{offeredPreview:true,exchange:{user:'יקר',reply:'זה התקציב, או שעדיין חסר לך להבין מה כולל הסרטון?'}}),'objection_recovery');
+ assert.equal(followupPlan(st,{offeredPreview:true,exchange:{user:'בעיקר חנויות',reply:'חנויות שכבר מוכרות אונליין או רק פיזיות?'}}),'intake_resume');
+ assert.equal(followupPlan({...st,stage:'draft',script:'טיוטה'},{deliveredDraft:true,exchange:{user:'תכתבי תסריט',reply:'הנה הטיוטה שלך'}}),'draft_review');
+ assert.equal(followupPlan(st,{offeredPreview:true,exchange:{user:'אין לי תקציב',reply:'הבנתי. המחיר ידוע ואפשר לעצור.'}}),null);
+ assert.equal(followupPlan(st,{offeredPreview:true,exchange:{user:'תודה',reply:'בשמחה'}}),null);
+});
+test('a newer delivered reply moves an unused timer only with informed consent; the reminder uses the new exchange',async()=>{
+ await dbAtBusinessHour();
+ const a=await seed('informed');
+ await q("UPDATE wa_messages SET body=$1 WHERE id='earlier-informed'",['פתיח לדוגמה\n'+FOLLOWUP_CONSENT_NOTICE]);
+ assert.ok(await schedule(a));
+ const b=await seed('old-consent');assert.ok(await schedule(b));
+ const x=await newExchange(a,'newer');
+ const y=await newExchange(b,'old');
+ const requested=await reanchorNoaFollowup(ENV,a.c,a.route,x,x.kind);assert.equal(requested.route_id,a.route);
+ assert.equal(await reanchorNoaFollowup(ENV,b.c,b.route,y,y.kind),null);
+ assert.equal(await reanchorNoaFollowup(ENV,a.c,a.route,x,x.kind),null);
+ const anchor=await one('SELECT consent_message_id,context_message_id FROM noa_followups WHERE route_id=$1',[a.route]);
+ assert.deepEqual(anchor,{consent_message_id:a.m.id,context_message_id:x.id});
+ await makeDue(a);await makeDue(b);
+ const reminder=await runNoaFollowups(ENV,{draft:async(_,plan,{exchange})=>{
+  assert.equal(plan,'objection_recovery');assert.equal(exchange.user,'יקר');
+  assert.equal(exchange.reply,'המחיר כולל תסריט והגשה, או שזה בעיקר מעבר לתקציב?');
+  return draft();
+ },send});
+ assert.deepEqual(reminder.counts,{sent:1,cancelled:1});
+ const after=await newExchange(a,'after-send');
+ assert.equal(await reanchorNoaFollowup(ENV,a.c,a.route,after,after.kind),null);
+});
+test('a failed send, human-response route or a missing context cannot be promoted into a new reminder',async()=>{
+ await dbAtBusinessHour();
+ const x=await seed('delivery-rejected');
+ await q("UPDATE wa_messages SET body=$1 WHERE id='earlier-delivery-rejected'",[FOLLOWUP_CONSENT_NOTICE]);
+ await schedule(x);
+ const m=await newExchange(x,'failed-out',{outStatus:'failed'});
+ assert.equal(await reanchorNoaFollowup(ENV,x.c,x.route,m,m.kind),null);
 });

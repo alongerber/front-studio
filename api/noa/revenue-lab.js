@@ -1,4 +1,4 @@
-import {followupPlan,generateNoaFollowup} from '../../lib/noa-followup-rules.js';
+import {followupExchange,followupPlan,generateNoaFollowup} from '../../lib/noa-followup-rules.js';
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { newState, view, turn, control, requiresModel, MODEL, MAX_TURNS } from '../../lib/noa-revenue-core.js';
 import { behaviorReport } from '../../lib/noa-behavior.js';
@@ -54,9 +54,14 @@ function throttle(){
 }
 const totalUsage=(old,u)=>{const prev=old||{calls:0,input:0,output:0,unknown:0,estimatedUsd:0};
   return {calls:prev.calls+1,input:prev.input+(u?.input||0),output:prev.output+(u?.output||0),unknown:prev.unknown+(u?0:1),estimatedUsd:prev.estimatedUsd+(u?.estimatedUsd||0)};};
-const labFollowupPlan=s=>s.researchProfile===DIRECT_PROFILE&&!s.followupLab?.used&&
- ['idea','script'].includes(s.direct?.kind)
- ?followupPlan(s,{deliveredDraft:s.direct.kind==='script'&&!!s.direct.draftId&&!s.direct.approvalId,offeredPreview:s.direct.kind==='idea'}):null;
+const labFollowupPlan=s=>{
+ if(s.researchProfile!==DIRECT_PROFILE||s.followupLab?.used||s.direct?.approvalId||!['question','chat','idea','script'].includes(s.direct?.kind))return null;
+ const exchange={...followupExchange(s),kind:s.direct.kind};
+ return followupPlan(s,{
+  deliveredDraft:!!s.direct.draftId&&!s.direct.approvalId,
+  offeredPreview:s.direct.kind==='idea'||s.direct.nextStep==='opening',exchange
+ });
+};
 const publicReply=(result,c)=>({ok:true,reply:result.reply,action:result.action,analysis:{
   ...result.analysis,researchProfile:result.state.researchProfile||'baseline',
   ...(result.state.researchProfile===RECAST_PROFILE?{recast:{...result.state.recast,
