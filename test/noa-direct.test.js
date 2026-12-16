@@ -436,9 +436,11 @@ test('the villa transcript recovers from both a missing-response nudge and an ex
  const s={...qa(),facts:{offer,differentiator:{value:'נראית טוב',quote:'נראית טוב'}}};
  const sale=await runDirectTurn(s,price,{inferFn:runner([
   answer('chat','גם ב־400 שקל לא צריך להתפשר. רוצה תסריט מלא בחינם?',{sales_move:'show_proof',proof_line:proof}),
-  answer('chat','רוצה שאמשיך לתסריט מלא בחינם, כדי שיהיה לך מה להשוות?',{sales_move:'show_proof',proof_line:proof}),yes
+  {...answer('chat','רוצה שאמשיך לתסריט מלא בחינם, כדי שיהיה לך מה להשוות?',{sales_move:'show_proof',proof_line:proof}),
+   price_explanation:'590 ₪ לסרטון ערוך בהגשה שלי. אם המפרט זהה, ההבדל שווה משהו רק אם הכיוון מדבר אליך.'},yes
  ])});
  assert.equal(sale.state.direct.nextStep,'draft');
+ assert.match(sale.reply,/^590 ₪/u);assert.doesNotMatch(sale.reply,/400/u);
  const copy='שלחת תמונה אחת של הווילה ופתאום כולם חופשיים. אפילו ההוא שבשביל לקבוע איתו בירה צריך לשלוח זימון ליומן. את החתן תשאירו מחוץ לקבוצה. לפרטים על הווילה למסיבות רווקים, דברו איתנו.';
  for(const request of ['לא ענית לי','תכתבי לי תסריט מלא']){
   const calls=[];
@@ -504,6 +506,15 @@ test('a second written angle can rescue the same model turn; the rejected angle 
  assert.equal(x.reply,second);assert.equal(x.action,'qa_candidate');assert.deepEqual(calls.map(x=>x.name),['noa_direct_turn','noa_direct_facts']);
 });
 
+test('paired drafts are reviewed in a separate call and only the accepted text is delivered',async()=>{
+ const calls=[];
+ const x=await runDirectTurn({...qa(),facts:{offer}},'תכתבי תסריט מלא',{inferFn:runner([
+  {...answer('script',copy),alternate:second},{a:yes,b:yes,preferred:'b'}
+ ],calls)});
+ assert.equal(x.reply,second);assert.deepEqual(calls.map(x=>x.name),['noa_direct_turn','noa_direct_draft_review']);
+ assert.equal(calls[1].request.a,copy);assert.equal(calls[1].request.b,second);assert.equal(x.state.direct.approvalId,null);
+});
+
 test('a generation failure preserves the exact brief; checkout cannot bypass a pending rewrite',async()=>{
  const x=await draft();
  const approved=await runDirectTurn(x.state,'מאשר את התסריט',{inferFn:runner([answer('chat','הטיוטה אושרה לבדיקה. 590 ₪ לסרטון, ואין כאן חיוב.')])});
@@ -531,4 +542,13 @@ test('brief correction invalidates prior draft identifiers and isolates the new 
  const x=await runDirectTurn(first.state,'תיקון: העסק שלי הוא צביעת שערים',{inferFn:runner([answer('chat','קלטתי, עכשיו מדובר בצביעת שערים.')],calls)});
  assert.equal(x.state.facts.offer.value,'צביעת שערים');assert.equal(x.state.direct.draftId,null);assert.equal(x.state.direct.approvalId,null);
  assert.deepEqual(calls[0].request.history,[]);assert.equal(calls[0].request.state_mode,'brief_changed');
+});
+
+test('a visitor greeting or thanks has no sales question, even if the model offers one',async()=>{
+ for(const msg of ['מה נשמע?','טוב תודה','סבבה, תודה']){
+  const calls=[];
+  const x=await runDirectTurn(qa(),msg,{inferFn:runner([{reply:'מה העסק שלך?'}],calls)});
+  assert.equal(calls[0].name,'noa_visitor_reply');assert.doesNotMatch(x.reply,/\?/u);
+  assert.deepEqual(x.state.facts,{});assert.equal(x.state.direct.draftId,null);
+ }
 });

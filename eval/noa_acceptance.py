@@ -182,7 +182,8 @@ def run_case(case, client):
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("url")
-    p.add_argument("--suite", choices=["all","replay","holdout"], default="all")
+    p.add_argument("--suite", choices=["all","replay","holdout","reserve"], default="all")
+    p.add_argument("--fixtures", type=Path, default=FIXTURES, help="read a separate fixture file, e.g. the untouched reserve set")
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--cases", help="Comma-separated case IDs")
     p.add_argument("--workers", type=int, choices=range(1,9), default=6)
@@ -196,7 +197,7 @@ def main():
     code, absent, _ = preview.request({"action":"start","researchProfile":"direct_front"}, auth=False)
     if code != 401 or absent.get("error") != "access_required":
         p.error(f"private-preview check failed ({code}); no authenticated tests were sent")
-    fixtures = FIXTURES.read_bytes()
+    fixtures = args.fixtures.read_bytes()
     cases = json.loads(fixtures)
     selected = args.cases.split(",") if args.cases else []
     if set(selected)-{c["id"] for c in cases}:
@@ -211,10 +212,17 @@ def main():
     passed = sum(x["pass"] for x in rows)
     critical = [f'{c["id"]}:{x["n"]}' for c in results for x in c["steps"]
                 if not x["pass"] and (x["critical_contract"] or any("CRITICAL:" in e for e in x["errors"]))]
+    per_suite={}
+    for name in sorted({c['suite'] for c in results}):
+        group=[c for c in results if c['suite']==name]
+        planned_suite=sum(c['planned'] for c in group)
+        passed_suite=sum(s['pass'] for c in group for s in c['steps'])
+        per_suite[name]={'planned':planned_suite,'passed':passed_suite,'meets_threshold':passed_suite/planned_suite>=args.threshold}
     summary = {
         "scenarios":len(results),"scenarios_passed":sum(c["pass"] for c in results),
         "planned":planned,"tested":len(rows),"passed":passed,"critical_failures":critical,
-        "passed_gate":len(rows)==planned and passed/planned>=args.threshold and not critical,
+        "passed_gate":len(rows)==planned and all(s['meets_threshold'] for s in per_suite.values()) and not critical,
+        "by_suite":per_suite,
         "approx_gateway_usd":round(sum((c.get("usage") or {}).get("estimatedUsd",0) for c in results),4),
     }
     result = {"origin":args.url,"time_il":datetime.now(ZoneInfo("Asia/Jerusalem")).isoformat(timespec="seconds"),

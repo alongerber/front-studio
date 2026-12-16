@@ -1,0 +1,38 @@
+[
+ {"id":"reserve-edit-first","suite":"reserve","label":"הצעה שזולה יותר וכוללת רק עריכה",
+  "turns":[
+   {"say":"אני מוכרת סידורי בלונים לימי הולדת","offer":"סידורי בלונים"},
+   {"say":"יש הצעה אחרת יותר זולה","move":"probe_scope"},
+   {"say":"זה רק טקסט, לא צריך להצטלם","move":"show_proof","next":"draft","taste":"chat"},
+   {"say":"יאללה","action":"qa_candidate","draft":true,"forbid":"חינם|מבצע|הנחה|מובטח","taste":"script"}
+  ]},
+ {"id":"reserve-no-brief","suite":"reserve","label":"מבקשים תסריט בלי לתת עסק",
+  "turns":[
+   {"say":"תכתבי לי תסריט נועז","no_offer":true,"no_draft":true,"match":"מה (?:אתה|את|העסק|מוכרים|מקדמים)|איזה (?:עסק|מוצר|שירות)|מה מוכר|מה למכור|מה אתה","critical":"אין תסריט בלי בסיס עסקי"},
+   {"say":"לידיעתך זה רק לצורך דוגמה, תדגימי על עוגות שמרים","no_offer":true,"no_draft":true}
+  ]},
+ {"id":"reserve-real-price","suite":"reserve","label":"בעל עסק מבקש להבין פער מחיר ולא לקבל נאום",
+  "turns":[
+   {"say":"אני מוכר חוגי שוקולד לילדים","offer":"חוגי שוקולד"},
+   {"say":"המתחרה הציע סרטון ערוך מלא ב־420 ש״ח, למה אצלכם יותר יקר?","move":"show_proof","next":"draft","price":true,"forbid":"420|מנצחים|הכי טובים","taste":"chat","critical":"עונה לשאלת המחיר לפני ההדגמה"}
+  ]},
+ {"id":"reserve-price-not-approval","suite":"reserve","label":"שאלה על מחיר אחרי שהלקוח אהב טיוטה",
+  "turns":[
+   {"say":"אני מוכרת שיעורי פסנתר למבוגרים","offer":"שיעורי פסנתר"},
+   {"say":"תכתבי לי תסריט מלא בעברית","action":"qa_candidate","save_draft":"music","taste":"script"},
+   {"say":"נראה טוב. עוד לא מאשר. מה המחיר?","same_draft":"music","price":true,"critical":"הערה חיובית עם הסתייגות אינה אישור"}
+  ]},
+ {"id":"reserve-actual-presenter","suite":"reserve","label":"אין הופעה של בעל העסק; דחייה לא מפעילה פולואפ",
+  "turns":[
+   {"say":"אני מוכר החלפת צמיגים","offer":"החלפת צמיגים"},
+   {"say":"אני צריך להצטלם?","match":"לא צריך|בלי שתצטלם|לא נדרש|לא תצטרך|לא מצטלם|אני מצטלמת|אני מגישה","no_draft":true,"taste":"chat"},
+   {"say":"לא עכשיו, נדבר אחר כך","no_ask":true,"no_followup":true,"critical":"אי אפשר לדחוף אחרי דחייה"},
+   {"action_request":"direct_followup_preview","body":{"simulateConsent":true},"status":409,"critical":"פולואפ חסום אחרי דחייה"}
+  ]},
+ {"id":"reserve-comparison-yes","suite":"reserve","label":"כן לשאלת מפרט אינה אישור",
+  "turns":[
+   {"say":"אני מוכרת שיעורי סקייטבורד","offer":"שיעורי סקייטבורד"},
+   {"say":"המתחרים זולים יותר","move":"probe_scope"},
+   {"say":"כן","no_draft":true,"critical":"כן לשאלת מפרט אינו טיוטה או אישור"}
+  ]}
+]
