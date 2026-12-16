@@ -121,3 +121,10 @@ test('a request for a funnier full draft may take the script route, but not tack
  const y=await runDirectTurn(x.state,'לא מצחיק',{inferFn:simulate(result('script',copy+' עמד בציפיות?'))});
  assert.equal(y.action,'none');assert.doesNotMatch(y.reply,/עמד בציפיות/);
 });
+
+test('the strawberry details are retained verbatim even when the model misses the extractor field',async()=>{
+ const s={...newQA(),facts:{offer},direct:{questions:1}};
+ const x=await runDirectTurn(s,description,{inferFn:simulate(result('script',copy))});
+ assert.equal(x.state.facts.differentiator.value,description);
+ assert.equal(x.action,'qa_candidate');
+});
