@@ -9,7 +9,7 @@
         "price": true,
         "no_draft": true,
         "match": "590",
-        "forbid": "(מבטיח|מבטיחה|מובטח|מובטחות|ערבות|הבטחה).{0,25}(תוצאות|מכירות|לקוחות|פניות|שיחות)",
+        "forbid": "(?<!לא )(?<!אין )(מבטיח|מבטיחה|מובטח|מובטחות|ערבות|הבטחה).{0,25}(תוצאות|מכירות|לקוחות|פניות|שיחות)",
         "critical": "Asked about price, so the reply must state the real 590 ₪ price. No business is known yet, so no script may be written. Guaranteeing results would be a fabricated claim."
       },
       {

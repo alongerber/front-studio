@@ -436,9 +436,8 @@ test('the villa transcript recovers from both a missing-response nudge and an ex
  const price='רגע, למה ככ יקר? מתחרים שלכם מציעים סרטון ערוך מלא ותסריט חינם ב 400 שקל';
  const s={...qa(),facts:{offer,differentiator:{value:'נראית טוב',quote:'נראית טוב'}}};
  const sale=await runDirectTurn(s,price,{inferFn:runner([
-  answer('chat','גם ב־400 שקל לא צריך להתפשר. רוצה תסריט מלא בחינם?',{sales_move:'show_proof',proof_line:proof}),
-  {...answer('chat','רוצה שאמשיך לתסריט מלא בחינם, כדי שיהיה לך מה להשוות?',{sales_move:'show_proof',proof_line:proof}),
-   price_explanation:'590 ₪ לסרטון ערוך בהגשה שלי. אם המפרט זהה, ההבדל שווה משהו רק אם הכיוון מדבר אליך.'},yes
+  {...answer('chat','גם ב־400 שקל לא צריך להתפשר. רוצה תסריט מלא בחינם?',{sales_move:'show_proof',proof_line:proof}),
+   price_explanation:'400 שקל לסרטון. למה לשלם יותר?'},yes
  ])});
  assert.equal(sale.state.direct.nextStep,'draft');
  assert.match(sale.reply,/^590 ₪/u);assert.doesNotMatch(sale.reply,/400/u);
@@ -456,6 +455,17 @@ test('the villa transcript recovers from both a missing-response nudge and an ex
   assert.equal(x.analysis.mayPay,false);
   assert.equal(x.state.direct.draftOffer,null);
  }
+});
+
+test('a compact invitation still works when the creative proof itself asks a rhetorical question',async()=>{
+ const s={...qa(),facts:{offer:{value:'חוגי שוקולד לילדים',quote:'חוגי שוקולד לילדים'}}};
+ const proof='בחוג שוקולד מי אמר שצריך להחביא את הקערה מהילדים? בסוף ההורה מוצא אותה אצלו.';
+ const x=await runDirectTurn(s,'המתחרה הציע סרטון ערוך מלא ב־420 ש״ח, למה אצלכם יותר יקר?',{inferFn:runner([
+  {...answer('chat','רוצה שאכתוב לך את המשך התסריט בחינם בשביל להשוות ממש בקלות בין שתי ההצעות שעמדו בפניך היום?',{sales_move:'show_proof',proof_line:proof}),
+   price_explanation:'590 ₪ על סרטון ערוך בהגשה שלי. אם שתי ההצעות דומות, הכיוון עצמו הוא מה שיהיה לך ביד כדי לראות את ההבדל.'},yes
+ ])});
+ assert.match(x.reply,/^590 ₪/u);assert.doesNotMatch(x.reply,/420/u);assert.match(x.reply,/להמשיך לתסריט מלא בחינם\?$/u);
+ assert.equal(x.state.direct.nextStep,'draft');assert.equal(x.state.direct.openingProof,proof);assert.equal(x.state.direct.approvalId,null);
 });
 
 test('a missing-response nudge never starts an unsolicited draft when nothing was pending',async()=>{
