@@ -314,3 +314,84 @@ test('objection and clear stop have different voice beats but deterministic comm
  assert.equal(y.state.stage,'closed');
  assert.equal(y.state.direct.nextStep,null);
 });
+
+const chair={value:'כיסאות גלגלים',quote:'כיסאות גלגלים'};
+const chairDraft='יש מקומות שבהם אומרים שהכול נגיש, ואז צריך למצוא את מי שמחזיק את המפתח. זאת לא סצנה לסרט. זאת רק עוד יציאה מהבית. אם אתם בוחרים כיסא גלגלים, בואו נדבר על היום שלכם, לא על הסיסמה של המקום הבא. על מה שחשוב לכם לשאול לפני הבחירה. לפרטים על כיסאות הגלגלים, דברו איתנו.';
+
+test('the screenshot sequence preserves competitor parity and yes delivers the invited draft, not a charge',async()=>{
+ const s={...qa(),facts:{offer:chair},history:[
+  {role:'user',content:'אני מוכר כיסאות גלגלים'},
+  {role:'user',content:'אצל המתחרים פחות'},
+  {role:'assistant',content:'במחיר הזה מקבלים סרטון מלא או רק עריכה?'}
+ ],direct:{lastSalesMove:'probe_scope',salesTrace:{askedScope:true}}};
+ const a=[],b=[],c=[];
+ const show1='בסרטים תמיד יש מישהו דרמטי שאומר שהדרך פתוחה. במציאות קודם בודקים מי נעל את הדלת.';
+ const full=await runDirectTurn(s,'סרטון מלא',{inferFn:runner([
+  answer('chat','נמשיך לתסריט מלא בחינם?',{sales_move:'show_proof',proof_line:show1}),yes
+ ],a)});
+ assert.equal(a[0].request.state_mode,'comparison_parity');
+ assert.equal(a[1].request.accessibility,true);
+ const show2='כתוב על הדלת ״נגישה״. עכשיו רק צריך למצוא את האיש עם המפתח.';
+ const same=await runDirectTurn(full.state,'גם אצלם',{inferFn:runner([
+  answer('chat','רוצה שאכתוב לך תסריט מלא לכיסאות בחינם?',{sales_move:'show_proof',proof_line:show2}),yes
+ ],b)});
+ assert.equal(b[0].request.state_mode,'comparison_parity');
+ assert.match(same.reply,/המפתח/);
+ assert.equal(same.state.direct.nextStep,'draft');
+ const x=await runDirectTurn(same.state,'כן',{inferFn:runner([answer('script',chairDraft),yes],c)});
+ assert.equal(c[0].request.state_mode,'write_draft');
+ assert.equal(x.action,'qa_candidate');
+ assert.ok(x.state.direct.draftId);
+ assert.equal(x.state.direct.approvalId,null);
+ assert.equal(x.analysis.mayPay,false);
+});
+
+test('a visible previous invitation repairs stale state for an existing browser session',async()=>{
+ const s={...qa(),facts:{offer:chair},history:[
+  {role:'user',content:'גם אצלם'},
+  {role:'assistant',content:'אז יש לך דרך להשוות גם את הכתיבה, לא רק את המחיר. רוצה שאכתוב לך תסריט לכיסא הגלגלים ותראה מה יותר מדבר אליך?'}
+ ],direct:{nextStep:null,salesTrace:{askedScope:true}}};
+ const calls=[];
+ const x=await runDirectTurn(s,'כן',{inferFn:runner([answer('script',chairDraft),yes],calls)});
+ assert.equal(calls[0].request.state_mode,'write_draft');
+ assert.equal(x.action,'qa_candidate');
+ assert.equal(x.state.direct.approvalId,null);
+});
+
+test('metadata persists a visible full-script offer even when the model reports no next step',async()=>{
+ const s={...qa(),facts:{offer:chair}};
+ const x=await runDirectTurn(s,'מה ההבדל ביניכם?',{inferFn:runner([
+  answer('chat','אצלי אפשר לקרוא לפני ששוקלים לשלם. רוצה שאכתוב לך תסריט לכיסא הגלגלים בחינם?')
+ ])});
+ assert.equal(x.state.direct.nextStep,'draft');
+});
+
+test('yes to a comparison question is not an invitation to draft or to approve',async()=>{
+ const s={...qa(),facts:{offer:chair},history:[
+  {role:'assistant',content:'במחיר הזה מקבלים תסריט והגשה?'}
+ ],direct:{nextStep:null,salesTrace:{askedScope:true},lastSalesMove:'probe_scope'}};
+ const calls=[];
+ const x=await runDirectTurn(s,'כן',{inferFn:runner([
+  answer('chat','על הנייר יש חבילה מלאה. רוצה שאכתוב לך תסריט בחינם כדי לראות את הכיוון?')
+ ],calls)});
+ assert.notEqual(calls[0].request.state_mode,'write_draft');
+ assert.equal(x.action,'none');
+ assert.equal(x.state.direct.approvalId,null);
+});
+
+test('an intervening informational question does not turn a bare yes into approval or erase a referenced pending draft',async()=>{
+ const s={...qa(),facts:{offer:chair}};
+ const suggested=await runDirectTurn(s,'מה אתם מציעים?',{inferFn:runner([
+  answer('chat','אני כותבת ומגישה. רוצה שאכתוב לך תסריט בחינם?')
+ ])});
+ assert.equal(suggested.state.direct.draftOffer.topic,chair.value);
+ const question=await runDirectTurn(suggested.state,'מי תופיע בסרטון?',{inferFn:runner([
+  answer('chat','אני מופיעה. אתה לא צריך להצטלם.')
+ ])});
+ assert.equal(question.state.direct.nextStep,null);
+ assert.equal(question.state.direct.draftOffer.topic,chair.value);
+ const x=await runDirectTurn(question.state,'כן, לתסריט',{inferFn:runner([answer('script',chairDraft),yes])});
+ assert.equal(x.action,'qa_candidate');
+ assert.equal(x.state.direct.approvalId,null);
+ assert.equal(x.state.direct.draftOffer,null);
+});

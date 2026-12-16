@@ -89,8 +89,9 @@ async function sendMessage(value,fromDraftRetry=false){
   if(d.analysis.recast?.autoWrite)await writeCandidate(true);
  }catch(e){
   pending.remove();
-  if(/^direct_rules_rejected:(?:creative_facts|creative_format|unsupported_number|unearned_draft|mode|unsafe_or_empty)$/.test(e.detail||'')&&/תסריט|סקריפט|פרסומת מלאה|\bscript\b/i.test(value)){
-   notice('לא הצגתי טיוטה שלא עברה בדיקה. הבקשה נשארה בשדה, ואפשר לנסות שוב בלי לשנות אותה.',true);
+  if(/^direct_rules_rejected:draft_[a-z_]+$/.test(e.detail||'')||
+    /^direct_rules_rejected:(?:creative_facts|creative_format|unsupported_number|unearned_draft|mode|unsafe_or_empty)$/.test(e.detail||'')&&/תסריט|סקריפט|פרסומת מלאה|\bscript\b/i.test(value)){
+   notice('נועה לא הצליחה לאמת את הטיוטה. הבקשה נשארה בשדה — אין צורך לנסח אותה מחדש.',true);
    el('creative').textContent='טיוטת התסריט לא הוצגה. הפרטים הקודמים של העסק נשמרו.';
    return;
   }
