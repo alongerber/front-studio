@@ -141,3 +141,51 @@ test('a rejected revision gets one rewrite and independent fact recheck, not an 
  assert.equal(x.action,'qa_candidate');assert.equal(x.reply,alternative);
  assert.deepEqual(calls,['noa_direct_turn','noa_direct_facts','noa_direct_revise','noa_direct_facts']);
 });
+
+test('Airbnb: strip the unsolicited quoted opener, retain הישראלים through who-are-you, and offer one free step',async()=>{
+ const input='דירות AIR B AND B בדרום תל אביב';
+ const start=await runDirectTurn(newQA(),input,{inferFn:simulate(result('question','״יש אנשים שבאים לתל אביב כדי לישון. גם להם מגיעה דירה.״ מי בעיקר מתארח אצלך, תיירים מחו״ל או ישראלים שבאים לסופ״ש?'))});
+ assert.equal(start.reply,'מי בעיקר מתארח אצלך, תיירים מחו״ל או ישראלים שבאים לסופ״ש?');
+ assert.equal(start.state.facts.offer.value,input);
+ const about=await runDirectTurn(start.state,'ישראלים. מי את?',{inferFn:()=>assert.fail('identity should not require model or reveal internal details')});
+ assert.doesNotMatch(about.reply,/אלון|AI/u);
+ assert.match(about.reply,/כותבת ומגישה.*פתיח לדירות.*בחינם/u);
+ assert.equal(about.state.facts.audience.value,'ישראלים');
+ assert.equal(about.state.direct.nextStep,'opening');
+ const style=await runDirectTurn(about.state,'כן',{inferFn:simulate(result('idea','כשחברים אומרים שהם קופצים לתל אביב לסופ״ש, מתברר שמישהו צריך לקפוץ ראשון ולמצוא איפה ישנים.'))});
+ assert.equal(style.action,'qa_idea');
+ assert.equal(style.state.direct.nextStep,'draft');
+ assert.equal(style.state.direct.questions,1);
+});
+
+test('an explicit AI or human question is answered honestly without the producer name',async()=>{
+ const s={...newQA(),facts:{offer}};
+ const x=await runDirectTurn(s,'את בן אדם?',{inferFn:()=>assert.fail('no model needed')});
+ assert.match(x.reply,/לא בן אדם/);assert.doesNotMatch(x.reply,/אלון/);
+ assert.equal(x.state.direct.nextStep,'opening');
+ const y=await runDirectTurn(s,'את AI?',{inferFn:()=>assert.fail('no model needed')});
+ assert.match(y.reply,/עוזרת דיגיטלית/);
+});
+
+test('conversion requires the specific latest draft and stays test-only after explicit approval',async()=>{
+ const s={...newQA(),facts:{offer,differentiator:detail}};
+ const first=await runDirectTurn(s,'תכתבי תסריט',{inferFn:simulate(result('script',copy))});
+ assert.equal(first.state.direct.nextStep,'approve_draft');
+ assert.match(first.state.direct.draftId,/^[a-f0-9]+$/);
+ const link=await runDirectTurn(first.state,'תשלחי לי את הקישור לתשלום',{inferFn:()=>assert.fail('no commerce integration')});
+ assert.equal(link.state.direct.approvalId,null);
+ assert.match(link.reply,/מאשר את התסריט/);
+ const approved=await runDirectTurn(first.state,'מאשר את התסריט',{inferFn:()=>assert.fail('atomic QA approval')});
+ assert.equal(approved.state.direct.approvalId,first.state.direct.draftId);
+ assert.equal(approved.analysis.mayPay,false);
+ assert.match(approved.reply,/590.*לא בוצע חיוב/);
+ const latest=await runDirectTurn(approved.state,'זה לא שנון',{inferFn:simulate(result('script',copy.replace('בבית','בחוץ').replace('נגע','החביא')))});
+ assert.equal(latest.state.direct.approvalId,null);
+});
+
+test('a first turn explicit price-only aside does not push another intake question',async()=>{
+ const s={...newQA(),facts:{offer}};
+ const x=await runDirectTurn(s,'כמה זה עולה',{inferFn:simulate(result('chat','590 ₪ לסרטון מוכן.'))});
+ assert.match(x.reply,/590.*פתיח.*בחינם/);
+ assert.equal(x.state.direct.nextStep,'opening');
+});

@@ -54,15 +54,20 @@ function render(a){
  el('need').replaceChildren();if(a.need){el('need').append(row('צורך אפשרי',needLabels[a.need.kind]||a.need.kind,a.need.quote),node('p',a.pilot==='observe'?'מדידה בלבד: לא תוצע מערכת.':'הצעה רק אחרי מסירה, שביעות רצון ורשות.','small'));}else el('need').textContent='לא זוהה צורך נוסף.';
  const us=a.usage;el('usage').textContent=us?us.calls+' קריאות · '+us.input+' קלט · '+us.output+' פלט'+(!a.model.endsWith('4.1')?' · אומדן $'+us.estimatedUsd.toFixed(4):' · בדיקת 4.1'):'טרם בוצעה קריאת מודל.';
  const milestones=[['started','תחילת שיחה'],['script_delivered','תסריט מלא בחינם'],['script_approved','אישור מפורש'],['payment_simulated','תשלום 590 ₪ (מדומה)'],['delivery_simulated','מסירה (מדומה)'],['satisfaction_confirmed','שביעות רצון'],['permission_requested','בקשת רשות להצעת המשך'],['demo_permission','הסכמה להדגמה']];
- el('progress').replaceChildren(...milestones.map(([ev,lab])=>node('li',lab,a.events.includes(ev)?'done':'')));
+ const directSteps={script_delivered:!!a.direct?.draftId,script_approved:!!a.direct?.draftId&&a.direct?.approvalId===a.direct.draftId};
+ el('progress').replaceChildren(...milestones.map(([ev,lab])=>node('li',lab,a.events.includes(ev)||directSteps[ev]?'done':'')));
  el('actions').replaceChildren();const acts=[];
+ const wasDeferred=a.events.at(-1)==='deferred';
+ const directAction=a.researchProfile==='direct_front'&&a.stage==='brief'&&!wasDeferred
+   ?{opening:['direct_opening','תראי לי פתיח בחינם',true],draft:['direct_draft','תכתבי לי תסריט מלא',true],approve_draft:['direct_approve','מאשר את התסריט',true]}[a.direct?.nextStep]:null;
+ if(directAction)acts.push(directAction);
  if(recast?.mayWrite)acts.push(['recast_write',recast.candidate?'כתוב מועמד נוסף':'כתוב טיוטה לבדיקה',true]);
  if(a.mayRetryDraft)acts.push(['retry_draft','נסי שוב',true]);
  if(a.mayApprove)acts.push(['approve','מאשר את התסריט',true]);if(a.mayPay)acts.push(['simulate_payment','השלם תשלום מדומה של 590 ₪',true]);
  if(a.mayDeliver)acts.push(['simulate_delivery','דמה מסירת סרטון',true]);if(a.maySatisfy)acts.push(['satisfied','אני מרוצה מהסרטון',true]);
  if(a.mayDemo){acts.push(['demo_yes','כן, ארצה לראות הדגמה',true],['demo_no','לא תודה',false]);}
  if(a.mayFollowup)acts.push(['followup_preview','תצוגת פולואפ בלבד',false]);
- for(const [action,label,primary] of acts){const b=node('button',label,primary?'primary':'');b.type='button';b.addEventListener('click',()=>action==='retry_draft'?sendMessage('נסי שוב, תכתבי לפי מה שיש',true):action==='recast_write'?writeCandidate():runControl(action,label));el('actions').append(b);}
+ for(const [action,label,primary] of acts){const b=node('button',label,primary?'primary':'');b.type='button';b.addEventListener('click',()=>action==='retry_draft'?sendMessage('נסי שוב, תכתבי לפי מה שיש',true):action==='recast_write'?writeCandidate():action.startsWith('direct_')?sendMessage(label):runControl(action,label));el('actions').append(b);}
  if(['completed','closed'].includes(a.stage))el('message').placeholder='השיחה הסתיימה. אפשר להתחיל שיחה חדשה.';
  else el('message').placeholder='כתוב לנועה…';
 }
