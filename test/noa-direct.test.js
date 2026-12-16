@@ -275,3 +275,30 @@ test('internal production cost is distinct from the customer price and never cha
  assert.equal(calls[0].request.state_mode,'internal_production_cost');assert.equal(calls[0].request.answer_price,false);
  assert.equal(x.analysis.mayPay,false);
 });
+
+test('a price objection retries service language without changing the objection move',async()=>{
+ const calls=[];
+ const s={...qa(),facts:{offer:{value:'מאפייה',quote:'מאפייה'}}};
+ const x=await runDirectTurn(s,'יקר',{inferFn:runner([
+  answer('chat','תודה על פנייתך. לצורך מתן מענה, האם המחיר גבוה מהתקציב שתכננת?',{sales_move:'probe_value'}),
+  answer('chat','יקר מול הצעה אחרת, או שעוד לא ברור מה הסרטון יעשה למאפייה?',{sales_move:'probe_value'})
+ ],calls)});
+ assert.equal(calls[0].request.commercial_move,'probe_value');
+ assert.equal(calls[1].request.commercial_move,'probe_value');
+ assert.equal(calls[1].request.rejected_for,'voice_register');
+ assert.equal(x.state.direct.lastSalesMove,'probe_value');
+ assert.match(x.reply,/מאפייה/);
+ assert.equal(x.analysis.mayPay,false);
+});
+
+test('confidence does not justify humiliating the lead or changing the next sales step',async()=>{
+ const calls=[];
+ const s={...qa(),facts:{offer:{value:'מאפייה',quote:'מאפייה'}}};
+ const x=await runDirectTurn(s,'אצל המתחרים זה זול יותר',{inferFn:runner([
+  answer('chat','רק פראייר קונה על עיוור. אצלם זה כולל תסריט והגשה?',{sales_move:'probe_scope'}),
+  answer('chat','בוא נשווה סרטון לסרטון. אצלם כלולים גם תסריט, הגשה ועריכה?',{sales_move:'probe_scope'})
+ ],calls)});
+ assert.equal(calls[1].request.rejected_for,'voice_register');
+ assert.match(x.reply,/תסריט, הגשה ועריכה/);
+ assert.equal(x.state.direct.lastSalesMove,'probe_scope');
+});
