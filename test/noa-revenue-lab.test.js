@@ -104,5 +104,6 @@ test('F lab starts with Astra only on explicit profile and blocks simulated paym
  const f=await (await POST(req({action:'start',researchProfile:'direct_front'}))).json();
  assert.equal(f.analysis.model,'openai/gpt-6.3-astra');
  assert.equal(f.analysis.researchProfile,'direct_front');
+ assert.equal(f.reply,null); // F6 has no programmed opening message.
  assert.equal((await POST(req({action:'simulate_payment',token:f.token}))).status,409);
 });

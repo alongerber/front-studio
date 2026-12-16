@@ -30,7 +30,7 @@ async function api(action,payload={}){
 const row=(label,value,quote)=>{const e=node('div',null,'fact'); e.append(node('strong',label+': '+value));if(quote)e.append(node('span','מתוך השיחה: ״'+quote+'״','quote'));return e;};
 function render(a){
  const research=['research','persona','persona_examples','taste'].includes(a.researchProfile);
- const profileLabel={direct_front:'F5 · שיחה ומכירה',recast:'E · אפיון של קלוד',taste:'D · לפי מבחן הטעם',research:'A · השיטה הקודמת במעבדה',persona:'B · בלי דוגמאות',persona_examples:'C · עם דוגמאות לתסריט'}[a.researchProfile]||'גרסה מקורית';
+ const profileLabel={direct_front:'F6 · כללי שיחה ומכירה',recast:'E · אפיון של קלוד',taste:'D · לפי מבחן הטעם',research:'A · השיטה הקודמת במעבדה',persona:'B · בלי דוגמאות',persona_examples:'C · עם דוגמאות לתסריט'}[a.researchProfile]||'גרסה מקורית';
  el('briefReady').textContent=a.stage==='brief'?({offer:'חסר: מה בדיוק מקדמים.',angle:'חסר: למי או למה שיבחרו בעסק.',action:'חסר: מה הצופה אמור לעשות.'}[a.briefReadiness]||(research&&a.researchProfile!=='taste'&&!a.researchTexture?'חסר פרט אחד שמבדיל את העסק.':'יש מספיק מידע לכתיבה.')):'התסריט עבר לשלב הבא.';
  const recast=a.recast;
  if(recast)el('briefReady').textContent=recast.mayWrite
@@ -69,10 +69,10 @@ function render(a){
  if(a.mayFollowup)acts.push(['followup_preview','תצוגת פולואפ בלבד',false]);
  for(const [action,label,primary] of acts){const b=node('button',label,primary?'primary':'');b.type='button';b.addEventListener('click',()=>action==='retry_draft'?sendMessage('נסי שוב, תכתבי לפי מה שיש',true):action==='recast_write'?writeCandidate():action.startsWith('direct_')?sendMessage(label):runControl(action,label));el('actions').append(b);}
  if(['completed','closed'].includes(a.stage))el('message').placeholder='השיחה הסתיימה. אפשר להתחיל שיחה חדשה.';
- else el('message').placeholder='כתוב לנועה…';
+ else el('message').placeholder=a.researchProfile==='direct_front'&&!a.turns?'מה העסק שלך מציע?':'כתוב לנועה…';
 }
 async function runControl(action,label){if(busy)return;setBusy(true);try{const d=await api(action);msg('note',action==='followup_preview'?'טיוטת פולואפ בלבד — לא נשלח ללקוח':label);msg('noa',d.reply);render(d.analysis);notice('כל פעולות הסליקה והמסירה הן סימולציה בלבד.');}catch(e){notice(errors[e.message]||'לא בוצעה הפעולה. נסה שוב.',true);}finally{setBusy(false);}}
-async function start(){if(busy)return;setBusy(true);token=null;el('messages').replaceChildren();el('actions').replaceChildren();try{const d=await api('start',{business,pilot:el('pilot').value,qaModel:el('model').value==='qa',researchProfile:el('researchProfile').value});business='';msg('noa',d.reply);render(d.analysis);notice(el('model').value==='qa'?'בדיקת 4.1 זמנית; לא מדובר במודל Sol.':modelLabel(d.analysis.model)+' · ללא חיוב לקוח וללא שליחה לוואטסאפ.');}catch(e){notice(errors[e.message]||'לא ניתן לפתוח את חדר הבדיקה.',true);}finally{setBusy(false);}}
+async function start(){if(busy)return;setBusy(true);token=null;el('messages').replaceChildren();el('actions').replaceChildren();try{const d=await api('start',{business,pilot:el('pilot').value,qaModel:el('model').value==='qa',researchProfile:el('researchProfile').value});business='';if(d.reply)msg('noa',d.reply);render(d.analysis);notice(el('model').value==='qa'?'בדיקת 4.1 זמנית; לא מדובר במודל Sol.':modelLabel(d.analysis.model)+' · ללא חיוב לקוח וללא שליחה לוואטסאפ.');}catch(e){notice(errors[e.message]||'לא ניתן לפתוח את חדר הבדיקה.',true);}finally{setBusy(false);}}
 el('reset').addEventListener('click',start);
 el('pilot').addEventListener('change',start);
 el('model').addEventListener('change',start);
@@ -84,7 +84,7 @@ async function sendMessage(value,fromDraftRetry=false){
  try{
   const d=await api('message',{text:value});
   if(!fromDraftRetry&&el('message').value.trim()===value)el('message').value='';
-  msg('noa',d.reply);render(d.analysis);notice('');
+  if(d.reply)msg('noa',d.reply);render(d.analysis);notice(!d.reply&&d.analysis.stage==='closed'?'השיחה הסתיימה.':'');
   if(d.analysis.recast?.autoWrite)await writeCandidate(true);
  }catch(e){
   pending.remove();

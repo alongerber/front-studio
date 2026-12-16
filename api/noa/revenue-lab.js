@@ -6,7 +6,7 @@ import { generateRevenueTurn } from '../../lib/noa-creative-room.js';
 import { isResearchProfile, runResearchTurn } from '../../lib/noa-research-flow.js';
 import { RECAST_PROFILE, recastReadiness, runRecastChat, runRecastDraft } from '../../lib/noa-recast.js';
 
-import { DIRECT_PROFILE, DIRECT_MODEL, DIRECT_GREETING } from '../../lib/noa-prompts/direct.js';
+import { DIRECT_PROFILE, DIRECT_MODEL } from '../../lib/noa-prompts/direct.js';
 import { runDirectTurn } from '../../lib/noa-direct.js';
 
 export const config = { maxDuration: 120 };
@@ -78,9 +78,9 @@ export async function POST(request) {
       const isDirect=b.qaModel!==true&&b.researchProfile===DIRECT_PROFILE;
       const model=isDirect?DIRECT_MODEL:b.qaModel===true?QA_MODEL:MODEL;
       const s=newState({business:b.business,pilot:b.pilot,model});
-      if(isDirect)s.history[0].content=DIRECT_GREETING;
+      if(isDirect)s.history=[];
       s.researchProfile=isDirect?DIRECT_PROFILE:model===MODEL&&(isResearchProfile(b.researchProfile)||b.researchProfile===RECAST_PROFILE)?b.researchProfile:'baseline';
-      return response(publicReply({state:s,reply:s.history[0].content,action:'none',analysis:view(s)},c));
+      return response(publicReply({state:s,reply:s.history[0]?.content||null,action:'none',analysis:view(s)},c));
     }
     const s=unseal(b.token,c);
     const isRecast=s.researchProfile===RECAST_PROFILE;
@@ -94,7 +94,8 @@ export async function POST(request) {
     const input=typeof b.text==='string'?b.text.trim():'';
     if(!recastDraft&&(!input||input.length>1000))throw fail('invalid_message',400);
     if(!recastDraft&&s.turns>=MAX_TURNS)throw fail('turn_limit',429);
-    if(!recastDraft&&!requiresModel(s,input))return response(publicReply(turn(s,input),c));
+    if(isDirect&&s.stage!=='brief')throw fail('invalid_transition',409);
+    if(!isDirect&&!recastDraft&&!requiresModel(s,input))return response(publicReply(turn(s,input),c));
     if(recastDraft&&(s.stage!=='brief'||!recastReadiness(s).ready))throw fail('invalid_transition',409);
     throttle();if((s.usage?.calls||0)>=30)throw fail('lab_call_limit',429);
     let u=s.usage,final,reserved=s.usage?.calls||0;
@@ -114,7 +115,7 @@ export async function POST(request) {
       }
       if(['sol_requires_credits','model_unavailable','model_identity_unavailable','model_output_incomplete','model_output_invalid','lab_call_limit'].includes(e.message))throw e;
       // QA-only diagnostics: reason code, no draft or customer content in logs.
-      const detail=/^(?:research_(?:reply_invalid|middle_invalid|reader_declined|fact_mismatch)|creative_(?:timeout_\w+|deadline|room_invalid(?::(?:structure|fact_bank|format_\d+_length_\d+_guard_\d+))?|quality_gate:judge_\w+)|script_validation)$/.test(e.message)?e.message:'validation';
+      const detail=/^(?:direct_rules_rejected|research_(?:reply_invalid|middle_invalid|reader_declined|fact_mismatch)|creative_(?:timeout_\w+|deadline|room_invalid(?::(?:structure|fact_bank|format_\d+_length_\d+_guard_\d+))?|quality_gate:judge_\w+)|script_validation)$/.test(e.message)?e.message:'validation';
       console.info('[noa creative QA]',detail,'calls',u?.calls||0);
       return response({ok:false,error:'quality_retry_required',detail,usage:u,token:sign({...s,usage:u},c)},422);
     }
