@@ -128,3 +128,16 @@ test('the strawberry details are retained verbatim even when the model misses th
  assert.equal(x.state.facts.differentiator.value,description);
  assert.equal(x.action,'qa_candidate');
 });
+
+test('a rejected revision gets one rewrite and independent fact recheck, not an unchecked replacement',async()=>{
+ const s={...newQA(),facts:{offer,differentiator:detail},direct:{delivered:true}};
+ const calls=[];
+ const alternative='אומרים לילדים לא לאכול בין הארוחות. לכו תסבירו להם את זה באמצע קטיף תותים. פה קוטפים, אוכלים במקום, ואם נשאר משהו גם לוקחים הביתה. פנו לפרטים.';
+ const x=await runDirectTurn(s,'זה לא שנון',{inferFn:async(_1,_2,_3,_4,_5,o)=>{
+  calls.push(o.schemaName);
+  const response=o.schemaName==='noa_direct_turn'?result('script',copy):o.schemaName==='noa_direct_revise'?result('script',alternative):calls.length===2?{...ok,faithful:false}:ok;
+  return {response,usage:null};
+ }});
+ assert.equal(x.action,'qa_candidate');assert.equal(x.reply,alternative);
+ assert.deepEqual(calls,['noa_direct_turn','noa_direct_facts','noa_direct_revise','noa_direct_facts']);
+});
