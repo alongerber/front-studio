@@ -151,3 +151,12 @@ test('GPT-6.3 Astra is pinned and there is no silent fallback',async()=>{
  const r=await infer(qa(),'','',fixture,'test',{blindMessages:[]});
  assert.equal(r.usage.estimatedUsd,.0016);
 });
+
+test('a bare multilingual business stays verbatim even if the model skips fact extraction',async()=>{
+ const input='דירות AIR B AND B בדרום תל אביב';
+ const x=await runDirectTurn(qa(),input,{inferFn:runner([answer('question','מי בדרך כלל מזמין אצלך את הדירות?')])});
+ assert.equal(x.state.facts.offer.value,input);
+ const y=await runDirectTurn(x.state,'ישראלים. מי את?',{inferFn:runner([answer('chat','נועה מ־FRONT. אכתוב ואגיש את הסרטון. בא לך לראות פתיח בחינם?',{facts:[{field:'audience',value:'ישראלים',quote:'ישראלים'}]})])});
+ assert.equal(y.state.direct.nextStep,'opening');
+ assert.equal(y.state.facts.audience.value,'ישראלים');
+});
