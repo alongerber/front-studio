@@ -302,3 +302,15 @@ test('confidence does not justify humiliating the lead or changing the next sale
  assert.match(x.reply,/תסריט, הגשה ועריכה/);
  assert.equal(x.state.direct.lastSalesMove,'probe_scope');
 });
+
+test('objection and clear stop have different voice beats but deterministic commercial moves',async()=>{
+ const state={...qa(),facts:{offer:{value:'מאפייה',quote:'מאפייה'}}};
+ const a=[],b=[];
+ const x=await runDirectTurn(state,'יקר',{inferFn:runner([answer('chat','יקר מול הצעה אחרת, או שעוד לא ברור מה הסרטון יעשה למאפייה?',{sales_move:'probe_value'})],a)});
+ const y=await runDirectTurn(x.state,'לא תודה',{inferFn:runner([answer('chat','הכול טוב, בהצלחה עם המאפייה.')],b)});
+ assert.match(a[0].request.voice_beat,/ניגוד קצר/);
+ assert.match(b[0].request.voice_beat,/לא להצמיד בדיחה/);
+ assert.notEqual(a[0].request.voice_beat,b[0].request.voice_beat);
+ assert.equal(y.state.stage,'closed');
+ assert.equal(y.state.direct.nextStep,null);
+});
