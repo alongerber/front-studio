@@ -90,7 +90,7 @@ test('a failed factual check is never replaced by business-specific stock copy; 
  const s={...qa(),facts:{offer}};
  const x=await runDirectTurn(s,'תכתבי תסריט',{inferFn:runner([answer('script',copy),no,answer('script',second),yes])});
  assert.equal(x.reply,second);
- await assert.rejects(()=>runDirectTurn(s,'תכתבי תסריט',{inferFn:runner([answer('script',copy),no,answer('script',second),{...yes,family_safe:false}])}),/direct_rules_rejected/);
+ await assert.rejects(()=>runDirectTurn(s,'תכתבי תסריט',{inferFn:runner([answer('script',copy),no,answer('script',second),{...yes,family_safe:false},answer('chat','אפשר לנסות שוב.')])}),/direct_rules_rejected/);
 });
 
 test('price and price ceiling are rules, not dictated sentences; unsafe price and pressure are retried',async()=>{
@@ -234,4 +234,44 @@ test('a failed earlier campaign triggers an actual funnel question, then grounde
  ],xs)});
  assert.equal(second.state.direct.lastSalesMove,'show_proof');assert.equal(second.state.direct.nextStep,'draft');
  assert.equal(xs[1].request.current_user_message,'היו צפיות אבל לא היו פניות');
+});
+
+test('a colloquial request for a full playful script takes priority over the preceding cost question',async()=>{
+ const state={...qa(),facts:{offer:{value:'קיסמים',quote:'קיסמים'}},history:[
+  {role:'user',content:'אני מוכר קיסמים'},
+  {role:'assistant',content:'אצל המתחרים יש סרטון ערוך עם מגישה, או רק חלק מהעבודה?'},
+  {role:'user',content:'כמה עולה לך להפיק את זה?'},
+  {role:'assistant',content:'590 ₪ זה המחיר ללקוח, לא עלות הייצור.'}
+ ]};
+ const copy='הוא חייך אליי ואני התקרבתי. לא כי יש לי חולשה לגברים עם ביטחון, אלא כי היה לו משהו בין השיניים. דווקא על השן הקדמית. בפעם הבאה אל תחכו שמישהו יתקרב מספיק כדי לראות. קחו קיסם, ואז תחליטו אם אתם רוצים שמישהו יתקרב. לפרטים על קיסמים, מוזמנים לפנות.';
+ const calls=[];
+ const x=await runDirectTurn(state,'תרשמי לי תסריט סופר פלרטטני ושובב',{inferFn:runner([answer('script',copy),yes],calls)});
+ assert.equal(x.action,'qa_candidate');
+ assert.equal(x.state.facts.tone.value,'סופר פלרטטני ושובב');
+ assert.equal(calls[0].request.state_mode,'write_draft');
+ assert.equal(calls[0].request.requested_script_tone,'סופר פלרטטני ושובב');
+ assert.deepEqual(calls[0].request.allowed_kinds,['script']);
+});
+
+test('a direct script request mentioning a competitor remains a script request and a failed fact audit gets precise repair',async()=>{
+ const state={...qa(),facts:{offer}};
+ const calls=[];
+ const x=await runDirectTurn(state,'תרשמי לי עכשיו בבקשה תסריט שובב בלי להשמיץ את המתחרים',{inferFn:runner([answer('script',copy),no,answer('script',second),yes],calls)});
+ assert.equal(x.action,'qa_candidate');assert.equal(calls[0].request.state_mode,'write_draft');
+ assert.equal(calls[2].request.rejected_for,'creative_facts');assert.match(calls[2].request.repair_direction,/היפותטי/);
+});
+
+test('requesting an unknown business script asks only what the business is',async()=>{
+ const calls=[];
+ const x=await runDirectTurn(qa(),'תרשמי לי תסריט שובב',{inferFn:runner([answer('question','מה העסק שלך מוכר?')],calls)});
+ assert.equal(x.action,'none');assert.equal(x.state.direct.kind,'question');
+ assert.equal(x.state.facts.tone.value,'שובב');
+ assert.equal(calls[0].request.state_mode,'write_draft');
+});
+
+test('internal production cost is distinct from the customer price and never changes order state',async()=>{
+ const calls=[];
+ const x=await runDirectTurn({...qa(),facts:{offer}},'כמה עולה לך להפיק את זה?',{inferFn:runner([answer('chat','אין לי נתון על עלות הייצור שלנו. המחיר לסרטון ללקוח הוא 590 ₪.')],calls)});
+ assert.equal(calls[0].request.state_mode,'internal_production_cost');assert.equal(calls[0].request.answer_price,false);
+ assert.equal(x.analysis.mayPay,false);
 });
