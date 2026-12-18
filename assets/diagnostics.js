@@ -6,7 +6,7 @@
   var F = window.FRONT = window.FRONT || {}, sent = {}, ready = false;
   var allowed = ['page_shell', 'app_ready', 'page_visible', 'whatsapp_click', 'agent_requested', 'agent_ui_ready', 'agent_load_failed', 'agent_config_failed', 'agent_render_timeout'];
   var behavioral = ['sample_seen', 'sample_play', 'sample_complete', 'main_play', 'chat_focus', 'opening_click', 'order_view', 'measured_visit',
-    'funnel_visible', 'offer_seen', 'sample_click', 'sample_3s', 'sample_slow', 'main_slow', 'sample_error', 'main_click', 'main_3s', 'main_complete', 'main_error', 'order_click', 'order_submit', 'order_ready', 'order_error', 'wa_seen'];
+    'funnel_visible', 'offer_seen', 'sample_click', 'sample_3s', 'sample_slow', 'main_slow', 'sample_error', 'main_click', 'main_3s', 'main_complete', 'main_error', 'order_click', 'order_submit', 'order_ready', 'order_error', 'wa_seen', 'samples_section_seen', 'package_section_seen', 'scroll_25', 'scroll_50', 'scroll_75', 'scroll_90', 'sample_25', 'sample_50', 'sample_75', 'main_25', 'main_50', 'main_75'];
   allowed = allowed.concat(behavioral);
   var params = new URLSearchParams(location.search);
   var noa = document.body && document.body.dataset.offer === 'noa';
@@ -54,9 +54,9 @@
   // This does not wait for analytics, intercept navigation or try to force a custom URL scheme.
   document.addEventListener('click', function (e) {
     var link = e.target.closest && e.target.closest('a[data-wa]');
-    if (link) {
+    if (link && link.hasAttribute('href') && link.getAttribute('aria-disabled') !== 'true') {
       F.diagnostic('whatsapp_click');
-      if (['noa_sample','noa_demo','noa_footer'].includes(link.dataset?.cta)) F.diagnostic('opening_click');
+      if (['noa_hero','noa_offer','noa_sample','noa_demo','noa_footer'].includes(link.dataset?.cta)) F.diagnostic('opening_click');
     }
   }, true);
   if (orderPage) {

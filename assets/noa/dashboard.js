@@ -58,15 +58,27 @@ function renderTraffic(rows) {
         ['offer_seen','ההצעה והמחיר הופיעו על המסך','site'],
         ['measured_visit','הצגות עם אישור מדידה','site'],
         ['sample_seen','הדוגמה הופיעה במסך','site'],
+        ['samples_section_seen','אזור הדוגמאות נראה','site'],
+        ['package_section_seen','אזור מה מקבלים נראה','site'],
+        ['scroll_25','גללו עד 25% מאורך העמוד','site'],
+        ['scroll_50','גללו עד 50% מאורך העמוד','site'],
+        ['scroll_75','גללו עד 75% מאורך העמוד','site'],
+        ['scroll_90','גללו עד 90% מאורך העמוד','site'],
         ['sample_click','לחצו לנגן דוגמה','site'],
         ['sample_play','התחילו לנגן דוגמה','site'],
         ['sample_3s','נוגנו לפחות 3 שניות של דוגמה','site'],
+        ['sample_25','נוגנו לפחות 25% מהדוגמה','site'],
+        ['sample_50','נוגנו לפחות 50% מהדוגמה','site'],
+        ['sample_75','נוגנו לפחות 75% מהדוגמה','site'],
         ['sample_slow','הדוגמה טרם ניגנה אחרי 5 שניות','site'],
         ['sample_error','הנגן דיווח על תקלה בדוגמה','site'],
         ['sample_complete','הגיעו לסוף דוגמה','site'],
         ['main_click','לחצו לנגן את הסרטון המלא','site'],
         ['main_play','ניגנו את הסרטון המלא','site'],
         ['main_3s','נוגנו לפחות 3 שניות בסרטון המלא','site'],
+        ['main_25','נוגנו לפחות 25% מהסרטון המלא','site'],
+        ['main_50','נוגנו לפחות 50% מהסרטון המלא','site'],
+        ['main_75','נוגנו לפחות 75% מהסרטון המלא','site'],
         ['main_complete','הגיעו לסוף הסרטון המלא','site'],
         ['main_slow','הסרטון המלא טרם ניגן אחרי 5 שניות','site'],
         ['main_error','הנגן דיווח על תקלה בסרטון המלא','site'],
@@ -187,6 +199,7 @@ function renderJourney() {
   for (const [title,stages] of [
     ['הגעה לדף',[['לחצו לצאת מהמודעה','outbound'],['טעינות לפי מטא','landing'],['הדף הופיע על המסך','visible']]],
     ['ההצעה והדוגמה',[['ההצעה הופיעה על המסך','offer_seen'],['הדוגמה הופיעה','sample_seen'],['לחצו לנגן','sample_click'],['הניגון התחיל','sample_play'],['נוגנו 3 שניות','sample_3s'],['הגיעו לסוף','sample_complete']]],
+    ['עומק גלילה',[['25%','scroll_25'],['50%','scroll_50'],['75%','scroll_75'],['90%','scroll_90']]],
     ['יצירת קשר והזמנה',[['כפתור וואטסאפ הופיע','wa_seen'],['לחצו על וואטסאפ','wa_clicks'],['לחצו להזמנה','order_click'],['דף ההזמנה נפתח','order_view']]]
   ]) {
     const group = element('section'); group.className='stage-group';
@@ -403,6 +416,7 @@ function render(data) {
   addRow(table,'אנשים שפנו בוואטסאפ',results.map(r=>count(r?.contacts)));
   addRow(table,'הזמנות ששולמו',results.map(r=>count(r?.paid)));
   addRow(table,'עלות ממוצעת לאדם שפנה',flights.map((f,i)=>f?.spend_ils == null || results[i]?.contacts == null ? 'חסר נתון' : Number(results[i].contacts) > 0 ? money(Number(f.spend_ils)/Number(results[i].contacts)) : 'אין פניות לחישוב'));
+  addRow(table,'עלות לפונה שאישר תסריט',flights.map((f,i)=>f?.spend_ils == null || results[i]?.wa_approvals == null ? 'חסר נתון' : Number(results[i].wa_approvals)>0 ? money(Number(f.spend_ils)/Number(results[i].wa_approvals)) : 'אין אישורים לחישוב'));
   const times=observed.map(f=>f.metrics_at?when(f.metrics_at):'טרם דווח');
   const common=times.every(t=>t===times[0]);
   const updated=common ? 'נתוני מטא · '+times[0] : observed.map((f,i)=>(f.channel==='wa_ad'?'וואטסאפ':'אתר')+' · '+times[i]).join('  /  ');
@@ -411,7 +425,11 @@ function render(data) {
   addRow(steps,'אנשים שנועה ענתה להם',results.map(r=>count(r?.answered)));
   addRow(steps,'קיבלו את התשובה בוואטסאפ',results.map(r=>count(r?.delivered)));
   addRow(steps,'קיבלו פתיח לעסק בוואטסאפ',results.map(r=>count(r?.wa_openings)));
-  addRow(steps,'קיבלו פתיח בצ׳אט באתר',[count(results[0]?.site_openings),'לא עובר באתר']);
+  if (results.some(r=>r?.wa_drafts!=null)) {
+    addRow(steps,'פונים שקיבלו טיוטה מוכנה (שליחה התקבלה)',results.map(r=>count(r?.wa_drafts)));
+    addRow(steps,'פונים שאישרו תסריט',results.map(r=>count(r?.wa_approvals)));
+  }
+  if (Number(results[0]?.site_openings)>0) addRow(steps,'קיבלו פתיח בצ׳אט באתר (מסלול קודם)',[count(results[0]?.site_openings),'לא עובר באתר']);
   addRow(steps,'הזמנות שהגיעו לתשלום',results.map(r=>count(r?.checkout)));
   marketData=data;
   setTrafficDays(data.traffic);

@@ -135,3 +135,39 @@
   .mast-offer { max-width:31em; line-height:1.4; margin:9px 0 12px; }
   .showcase { padding-top:20px; }
 }
+
+/* The proof reel is separate from the (manual, measured) examples. Copy never covers Noa. */
+.masthead { background: radial-gradient(ellipse at 12% 28%,#662135 0%,#360d1c 47%,#260810 80%); }
+.masthead::after { display:none; }
+.mast-frame { grid-template-columns:minmax(0,1.16fr) minmax(0,1fr); gap:clamp(24px,5vw,82px); min-height:0; padding-block:112px 54px; }
+.mast-copy { width:auto; }
+.mast-copy h1 { font-size:clamp(2.55rem,5.7vw,6.3rem); max-width:9em; line-height:1.03; }
+.mast-copy h1 em { font-size:.82em; line-height:1.12; }
+.mast-offer { max-width:34ch; }
+.mast-actions { gap:10px; }
+.mast-wa { background:#ffdca4; min-height:48px; }
+.demo-button { background:#fdf1e718; color:#fff5e9; border:1px solid #ffebe055; }
+.demo-button img { width:53px;height:43px; }
+.demo-button small { color:#ffc9bc; }
+.mast-reel { isolation:isolate; overflow:hidden; position:relative; background:#34171c; border:1px solid #ffdfb461; border-radius:22px; aspect-ratio:4/5; min-height:0; width:100%; max-width:435px; justify-self:center; box-shadow:0 18px 72px #14030882; }
+.mast-reel video { display:block; width:100%; height:100%; object-fit:cover; object-position:50% 37%; }
+#hero-reel-toggle { position:absolute; bottom:10px; inset-inline-end:10px; min-width:44px; min-height:44px; color:#fff3de; background:#241013d9; border:1px solid #fff7; border-radius:100%; cursor:pointer; font-size:1rem; }
+#hero-reel-toggle:focus-visible { outline:3px solid #ffdca4; outline-offset:2px; }
+#hero-reel-toggle[hidden] { display:none; }
+.qa-note { font-size:.92rem; margin-block:10px 0; color:#f9cfc5; }
+[data-wa][aria-disabled=true] { opacity:.64; cursor:not-allowed; }
+#package,#ideas,#chat-room,#brief { scroll-margin-block-start:16px; }
+.talk .talk-layout { grid-template-columns:1fr; }
+.talk-copy>p { max-width:48ch; }
+@media (max-width:700px) {
+  .mast-frame { display:flex; flex-direction:column-reverse; padding-block:69px 24px; gap:17px; }
+  .mast-reel { aspect-ratio:auto; height:clamp(220px,34svh,310px); max-width:none; border-radius:16px; }
+  .mast-reel video { object-position:50% 24%; }
+  .mast-copy h1 { font-size:clamp(2.02rem,8vw,3rem); max-width:none; }
+  .mast-copy h1 em { font-size:.91em; }
+  .mast-offer { margin:10px 0 13px; }
+  .mast-wa { padding-inline:12px; font-size:.94rem; }
+  .demo-button { font-size:.9rem; padding-inline:6px 9px; gap:7px; }
+  .demo-button small { font-size:.74rem; }
+  .demo-button .trailer-play { width:25px; height:25px; }
+}

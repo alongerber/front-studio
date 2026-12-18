@@ -2,17 +2,19 @@
 import { cfg, orderLink } from '../../lib/config.js';
 import { transaction } from '../../lib/db.js';
 import { ownedOrder, rateLimit, serverEvent } from '../../lib/store.js';
+import { warmNoaEnabled } from '../../lib/noa-warm.js';
 import { handle, readJson, json, httpError } from '../../lib/util.js';
 
 export const POST = handle(async request => {
   const b = await readJson(request, 6400);
   const order = await ownedOrder(b.order_id, b.token);
   if (order.product !== cfg.noa.id) throw httpError(409, 'wrong_offer');
+  if (warmNoaEnabled() && !order.noa_draft_approved_at && !order.paypal_order_id) throw httpError(409, 'draft_approval_required');
   await rateLimit('noa-prepare:' + order.order_id, 15);
   const field = (name, max) => typeof b[name] === 'string' ? b[name].trim().slice(0, max) : '';
-  const contact = {name:field('name', 80), phone:field('phone', 20), email:field('email', 120)};
-  const brief = {business_name:field('business', 120), promote:field('direction', 900)};
-  if (contact.name.length < 2 || !/^\+?\d{9,15}$/.test(contact.phone.replace(/[\s()-]/g, '')) ||
+  const contact = {name:field('name', 80), phone:order.noa_draft_approved_at ? (order.contact?.phone || '') : field('phone', 20), email:field('email', 120)};
+  const brief = {business_name:field('business', 120), promote:order.noa_draft_approved_at ? String(order.brief?.approved_script || '') : field('direction', 900)};
+  if (contact.name.length < 2 || (!order.noa_draft_approved_at && !/^\+?\d{9,15}$/.test(contact.phone.replace(/[\s()-]/g, ''))) ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email) || brief.business_name.length < 2 || brief.promote.length < 2 ||
       b.accepted !== true) throw httpError(400, 'details_required');
   const canMail = cfg.environment === 'production' || cfg.make.testRecipients.includes(contact.email.toLowerCase());

@@ -3,9 +3,11 @@ import { cfg } from '../../lib/config.js';
 import { one, q } from '../../lib/db.js';
 import { rateLimit } from '../../lib/store.js';
 import { generateNoaReply } from '../../lib/noa-agent.js';
+import { warmNoaEnabled } from '../../lib/noa-warm.js';
 import { json, handle, readJson, clientIp, isUuid, sha256, httpError, uuid } from '../../lib/util.js';
 
 export const POST = handle(async request => {
+  if (warmNoaEnabled()) return json({ok:false,error:'whatsapp_only',next:'/noa#chat-room'},410);
   const origin=request.headers.get('origin');
   if (origin && origin!==new URL(request.url).origin) throw httpError(403,'origin');
   const b=await readJson(request, 6400);
