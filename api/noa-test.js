@@ -17,6 +17,6 @@ export const POST = handle(async request => {
   if (isNoContact(latest.content)) return json({ reply: 'בסדר גמור, עוצרת כאן. אם יום אחד תרצה תסריט חינם לעסק, אתה יודע איפה אני.', script: false });
   if (isSimplePriceQuestion(latest.content)) return json({ reply: offerText + ' מה העסק מוכר?', script: false });
   const result = await warmNoaReply(history);
-  if (!result) return json({ reply: 'רגע, נתקע לי משהו טכני. כתוב לי שוב מה העסק מוכר ואחזור עם תשובה.', script: false, fallback: true });
+  if (!result) return json({ reply: 'שמעתי אותך, אבל כרגע אין לי חיבור למודל (יתרת AI Gateway). זה לא אתה ולא העסק — ברגע שהיתרה תתמלא אענה בדיוק מהנקודה הזו.', script: false, fallback: true });
   return json({ reply: result.text, script: result.script });
 });
