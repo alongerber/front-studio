@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>נועה החדשה — בדיקה</title>
+<style>
+  body{font-family:system-ui,sans-serif;background:#0b141a;color:#e9edef;margin:0;display:flex;flex-direction:column;height:100dvh}
+  header{padding:12px 16px;background:#202c33;font-weight:700}
+  header small{display:block;font-weight:400;color:#8696a0}
+  #chat{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:8px}
+  .msg{max-width:80%;padding:8px 12px;border-radius:10px;white-space:pre-wrap;line-height:1.45}
+  .me{align-self:flex-start;background:#005c4b}
+  .noa{align-self:flex-end;background:#202c33}
+  .script{outline:1px solid #00a884}
+  form{display:flex;gap:8px;padding:12px;background:#202c33}
+  input{flex:1;padding:12px;border-radius:24px;border:0;background:#2a3942;color:#e9edef;font-size:16px}
+  button{padding:12px 20px;border-radius:24px;border:0;background:#00a884;color:#fff;font-weight:700}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;padding:8px 12px;background:#111b21}
+  .chips button{background:#2a3942;font-weight:400;padding:6px 12px;font-size:13px}
+</style>
+</head>
+<body>
+<header>נועה החדשה · סביבת בדיקה<small>לא נשלח וואטסאפ אמיתי, אין תשלום אמיתי. נסה להתנגד לה.</small></header>
+<div class="chips" id="chips"></div>
+<div id="chat"></div>
+<form id="f"><input id="i" placeholder="כתוב לנועה…" autocomplete="off"><button>שלח</button></form>
+<script>
+const chat=document.getElementById('chat'),input=document.getElementById('i'),history=[];
+const starters=['מחיר?','יקר לי','יש לי מקסימום 350','מתחרה נותן אותו דבר ב־400','שרפתי כבר כסף על פרסום ולא קיבלתי פניות','יש לי ChatGPT','זה נראה AI','אין לי זמן ואני לא רוצה להצטלם','צריך לשאול את השותפה','יש לי מאפייה, בשישי בעשר יוצאת חלת שום ובאחת עשרה שואלים אם נשאר. תכתבי תסריט','לא מעוניין'];
+for(const s of starters){const b=document.createElement('button');b.textContent=s;b.onclick=()=>send(s);document.getElementById('chips').append(b);}
+function add(text,cls,script){const d=document.createElement('div');d.className='msg '+cls+(script?' script':'');d.textContent=text;chat.append(d);chat.scrollTop=chat.scrollHeight;return d;}
+add('היי, אני נועה מ־FRONT. כותבת ומגישה פרסומות של 40 שניות לעסקים, התסריט בחינם. מה העסק שלך מוכר?','noa');
+async function send(text){
+  text=(text||input.value).trim(); if(!text)return; input.value='';
+  add(text,'me'); history.push({role:'user',content:text});
+  const wait=add('נועה כותבת…','noa');
+  try{
+    const r=await fetch('/api/noa-test',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({history})});
+    const d=await r.json();
+    wait.textContent=d.reply||'שגיאה: '+JSON.stringify(d);
+    if(d.script)wait.classList.add('script');
+    history.push({role:'assistant',content:wait.textContent});
+  }catch(e){wait.textContent='שגיאת רשת: '+e.message;}
+  chat.scrollTop=chat.scrollHeight;
+}
+document.getElementById('f').onsubmit=e=>{e.preventDefault();send();};
+</script>
+</body>
+</html>
