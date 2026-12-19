@@ -23,6 +23,10 @@ test('LG1. deployed previews cannot be turned into real-money production by FRON
 }, async () => {
   const { data } = await call(config.GET, 'GET', '/api/config');
   assert.equal(cfg.environment, 'preview'); assert.equal(data.paypal_env, 'sandbox'); assert.equal(data.test_mode, true);
+  await withEnv({PAYPAL_CLIENT_SECRET:undefined}, async () => {
+    const closed = await call(config.GET, 'GET', '/api/config');
+    assert.equal(closed.data.checkout_open,false);
+  });
 }));
 
 test('LG2. production requires release activation and every payment/delivery dependency; a direct API call cannot bypass it', async () => {
