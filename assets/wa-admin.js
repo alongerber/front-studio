@@ -10,10 +10,13 @@
   function draw(c,messages){
     var box=$('waDetail');box.replaceChildren();box.hidden=false;box.style.cssText='margin-top:20px;border-top:1px solid #ddd;padding-top:16px';
     el('h3',title(c)+(c.is_test?' · בדיקה':''),box);el('p',(c.product==='noa_590'?'נועה · 590 ₪ · ':'')+paid(c)+(c.order_id?' · '+c.order_id:''),box);
-    var paused=c.paused_until&&new Date(c.paused_until)>new Date();
-    el('p',paused?'המענה האוטומטי מושהה עד '+date(c.paused_until):'המענה האוטומטי פעיל כשהערוץ פעיל וחלון השיחה פתוח.',box);
-    var toggle=el('button',paused?'החזרת המענה האוטומטי':'אני לוקח את השיחה — השהיה ל־7 ימים',box);
-    toggle.onclick=function(){toggle.disabled=true;api('',{contact_id:c.contact_id,action:paused?'resume':'pause'}).then(function(){return detail(c.contact_id);}).catch(function(e){$('waStatus').textContent=e.message;toggle.disabled=false;});};
+    var timedPause=c.paused_until&&new Date(c.paused_until)>new Date(), paused=c.handoff_at||timedPause;
+    var reasons={payment_or_complaint:'תשלום או תלונה',requested_human:'בקשה לדבר עם אדם',unsupported_media:'הודעת מדיה לבדיקה'};
+    el('p',c.opted_out_at?'התקבלה בקשת הסרה ב־'+date(c.opted_out_at):c.handoff_at?'בטיפול ידני · '+(reasons[c.handoff_reason]||'שירות'):timedPause?'המענה האוטומטי מושהה עד '+date(c.paused_until):'המענה האוטומטי זמין בחלון שיחה פתוח.',box);
+    if(!c.opted_out_at){
+      var toggle=el('button',paused?'החזרת המענה האוטומטי':'לקחת את השיחה ל־7 ימים',box);
+      toggle.onclick=function(){toggle.disabled=true;api('',{contact_id:c.contact_id,action:paused?'resume':'pause'}).then(function(){return detail(c.contact_id);}).catch(function(e){$('waStatus').textContent=e.message;toggle.disabled=false;});};
+    }
     el('h4','סיכום מכירתי — ניתוח מערכת לבדיקה',box);
     var a=c.analysis||{};el('p',(stages[a.stage]||'טרם סוכם')+' · עודכן '+date(c.analyzed_at),box);
     if(a.checkout_link_created)el('p','נוצר קישור אישי להזמנה. זה אינו אישור תשלום; המצב המאומת מוצג למעלה.',box);

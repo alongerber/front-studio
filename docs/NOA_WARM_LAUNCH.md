@@ -1,10 +1,45 @@
-# Noa 590: direct WhatsApp versus site-first
-This Preview does not change ads, budgets, live WhatsApp traffic, model billing, or production data. Existing links for paid legacy orders still resume. Preview-only QA must use a dedicated test Meta recipient and PayPal sandbox; never relay production customer traffic to it.
+# FRONT · השקת נועה
 
-- A: same creative → WhatsApp direct, via referral with the verified Noa ad ID. Suggested text: `היי, ראיתי את הסרטון של נועה. העסק שלי:`
-- B: same creative/audio except final overlay → `/noa?utm_source=facebook&utm_medium=paid_social&utm_campaign=front_noa_website&utm_content=noa_hook_b&ad_id={{ad.id}}`. Site: samples + 590 ₪ + WhatsApp. A CTA click doesn't send a message; if the visitor erases the source text before sending, it can become unassigned.
-- Same audience, dates, budget, price, sales agent and product. Use cost per genuine business conversation and per verified payment to decide; the board counts inbound chats, delivered responses, drafts sent and approvals separately. Approval is a strong qualification signal, not proof of conversion. Anonymous site stages are aggregates, not a visitor reconstruction.
-- Before spend: verify ad and campaign IDs from the real creative/target; add the two intended flight rows and the exact website IDs under `NOA_SITE_ADS_BY_CAMPAIGN`, direct ad IDs under `WA_NOA_AD_IDS`, and confirm Meta Israel-day Outbound/LPV import. Missing ≠ 0. Clarity is aggregate and not ad-attributed.
-- Verify on a real Android Facebook in-app browser: sample playback/sound, pause and reduced-motion fallback, B CTA opens the intended WhatsApp, association confirmed after sending QA only. Check source, WA reply generation, delivery, model quota, a pending payment and a verified PayPal sandbox capture, receipt, fulfillment queue, and the chart. Rate-limit and check provider costs with one bounded model call per eligible message.
-- In production only after sandbox/recipient/measurements are verified, deploy together with `NOA_WARM_FLOW=true` and set `NOA_WARM_METRICS_START` to the actual instrumentation start with timezone. Do not enable spend or alter campaign settings as part of the deployment. New rows remain missing until the tagged observations arrive. Quiet conversations are not proactively contacted.
-- Hero: the old last glass close-up was dropped rather than changing a face. Reused the visible Noa from the same existing studio, garage, and office reel. A short directional blend leads to adjacent start frames; no new generated shot, no credits. Original shot transitions within the cut are not new composites.
+## מסלול ההזמנה
+
+דף קלוד v17 עם שוט המוסך הקיים. במסלול A השיחה מתחילה ממודעת וואטסאפ. במסלול B היא מתחילה מכפתור בדף. נועה כותבת תסריט לעסק בחינם. הסוכנת נותנת מחיר קודם כששואלים מחיר, עונה להתנגדות עם פרט מהעסק ומתקדמת בצעד אחד. לפני טיוטה מבקשים מה מקדמים ופרט אחד שמאפשר להפוך את התסריט לספציפי. המחיר 590 ₪ כולל סרטון של כ־40 שניות, עריכה, מוזיקה, כתוביות ולוגו קיים שסופק, וסבב הערות מרוכז אחד. מיטל היא ההפקה המותאמת ב־1,290 ₪.
+
+לאחר קבלת הטיוטה, הלקוח מעתיק את שורת האישור עם קוד הגרסה. אישור הגרסה האחרונה פותח קישור אישי. גרסה חדשה סוגרת את קישור התשלום הישן ואת פעולות התשלום עליו. אפשר לחזור להזמנה ששולמה. התשלום ב־PayPal. רק capture מאומת בסכום, במטבע ובחשבון הנכונים מקדם הזמנה ומייצר אירוע רכישה אחד.
+
+## טיפול בוואטסאפ
+
+- בתרחישי המודל מקפידים על משפטים קצרים, קריצה על הסיטואציה וכבוד בשיחה רגישה. שאלה ישירה על AI מקבלת תשובה ישירה. הטיוטה כוללת את הפרט שהלקוח מסר ופעולה אחת לצופה.
+- בקשת אדם, תלונה כספית או קובץ מדיה בשיחת נועה נשמרים ובהם מקור, סיבת העברה וקוד טיוטה אם קיים. אלון מטפל בכתב. החזרת הסוכנת נעשית מכרטיס השיחה. בקשת הסרה נשמרת גם לאחר ניסיון החזרה.
+- אם המודל נכשל, ההודעה נשארת בשיחה והלקוח יכול לבקש ניסיון נוסף או אדם. אם Meta לא אישרה שליחה, משאירים את הודעת ״מסירה לא ודאית״ לבדיקה מול המכשיר. מסירה נספרת לפי `delivered` או `read`.
+- הודעות יזומות כבויות. כל שינוי דורש הסכמת הלקוח ותבנית מאושרת כשהשיחה מחוץ לחלון השירות. [מדיניות WhatsApp](https://business.whatsapp.com/policy)
+
+## סליקה, מסמך חשבונאי והפקה
+
+1. כשהתשלום בהמתנה בודקים את אותה הזמנה ב־PayPal, ומשאירים אותה מחוץ לתור. אם הסליקה נכשלת, בודקים את המצב אצל הספק לפני הצעת ניסיון נוסף. בקשת החזר מטופלת בכתב על ידי אלון וסוגרים אותה לפי התוצאה המאומתת. בהחזר מלא ההזמנה יוצאת מהתור.
+2. אישור התשלום וקישור ההמשך נשלחים לאימייל שהוזן בהזמנה. בגרסת בדיקה משתמשים רק בתיבת דואר מורשית. אלון מנפיק בנפרד את המסמך החשבונאי ממערכת החשבוניות של FRONT לאחר אימות התשלום, ושומר בכרטיס את מספר המסמך שנשלח. לשחזור קישור מאמתים שם, אימייל ומספר הזמנה מול הכרטיס ומפיקים קישור חדש.
+3. הזמנה ששולמה עם טיוטה מאושרת מופיעה כ״מוכן להפקה״. הכרטיס מציג את העסק, התסריט שאושר והקריאה לפעולה. אלון בודק אם חסר חומר חיוני שסוכם ומעדכן את הלקוח בכתב. יעד המסירה מתחיל ביום העסקים שאחרי התשלום. עיכוב חומרים מתועד בכרטיס ודוחה את היעד. היעד המחושב סופר א׳–ה׳ לפי שעון ישראל. בימי חג אלון מעדכן ידנית את היעד ושולח אותו ללקוח.
+4. לפני מסירה בודקים תסריט, זהות הדמות, הצמדת קול, שגיאות עברית, קריאות כתוביות בגודל נייד, לוגו ויעד הפעולה. פותחים קישור HTTPS ישיר ל־MP4 בטלפון. לחיצה על ״פרסום הקובץ בהזמנה וסימון מסירה״ מוסיפה את הסרטון לקישור ההמשך. שולחים את הקישור האישי בשיחה או למייל המאומת.
+5. מרכזים את כל ההערות בבקשה אחת ומכניסים לכרטיס. תיקון טעות של FRONT מטופל בנפרד. שולחים שוב מאותה הזמנה לאחר בדיקה ומסמנים ״הושלם״ כשאין עוד פעולה פתוחה.
+
+## A/B ומדידה
+
+| מסלול | יעד המודעה | שיוך שיחה |
+|---|---|---|
+| A | לחיצה ישירה לוואטסאפ. טקסט מוצע `היי, ראיתי את הסרטון של נועה. העסק שלי:` | פנייה ממזהה מודעה שאומת ב־`WA_NOA_AD_IDS` או באמצעות הטקסט המזוהה |
+| B | `/noa?utm_source=facebook&utm_medium=paid_social&utm_campaign=front_noa_website&utm_content=noa_hook_b&ad_id={{ad.id}}` | הטקסט בכפתור וואטסאפ מזהה פנייה דרך האתר במסלול ב׳ |
+
+אותו קהל, חלון זמן, קריאייטיב וקול. רק ההנעה לפעולה והיעד משתנים. מגדירים את הקמפיינים ומזהי המודעות בפועל, רושמים את שני חלונות המדידה ומגדירים `NOA_SITE_ADS_BY_CAMPAIGN` ו־`WA_NOA_AD_IDS` בהתאם. במידת האפשר משתמשים בחלוקה האקראית של Meta. אם יעד האופטימיזציה שונה בין המסלולים, מתעדים אותו בהשוואה. נתוני האתר והוואטסאפ נבדקים לצד Outbound Clicks ו־LPV של Meta. מציגים לחיצות, פניות ייחודיות, תשובות שנמסרו, טיוטות, אישורים ותשלומים מאומתים בנפרד. מקור לא מזוהה מסומן ״לא משויך״. אירוע רכישה מדווח ל־Meta רק לפי ההסכמה שנשמרה ובהתאם להגדרות הסביבה. אין לפרש חוסר נתונים כאפס המרות.
+
+## תקרת פיילוט
+
+תרחיש תכנון בלבד. מחשבים הכנסה לפני מע״מ בהתאם למעמד העסק. לדוגמה במחיר סופי 590 ₪ הכולל 18% מע״מ מתקבלים 500 ₪. מקצים 30 ₪ לעמלות וסטיות, 187.50 ₪ ל־75 דקות הפקה ותיקונים לפי 150 ₪ לשעה, 60 ₪ לכלי הפקה ו־35 ₪ לטיוטות חינמיות ושירות. נשארים 187.50 ₪ לפני פרסום. מתחילים מיעד CAC של 60 ₪ ותקרה זמנית של 80 ₪ להזמנה ששולמה. מאמתים מחדש מהוצאות אמת לפני הגדלה. [שיעור המע״מ](https://www.gov.il/he/pages/vat-history) · [עמלות PayPal](https://www.paypal.com/il/business/paypal-business-fees)
+
+מתחילים עם 5 הזמנות פתוחות לכל היותר, עד מדידת זמן ההפקה והתיקונים בפועל. מתעדים דקות הפקה, תיקון, תמיכה וטיוטות, אשראי כלים, עמלת סליקה והחזרים. תקציב מוצע להרצת היכרות ראשונית הוא 75 ₪ לכל מסלול ליום אחד, באישור נפרד. תוצאה של יום אחד בודקת את תקינות המסלול. החלטת הגדלה תלויה בכמה עסקאות ובנתונים שיצטברו.
+
+## קבלה והפעלה
+
+לכל מסלול שומרים מועד, מזהה מודעה, מזהה בדיקת וואטסאפ, אישור מסירה, גרסת טיוטה, מזהה הזמנת PayPal Sandbox, תוצאת אימייל ושלב בדשבורד. עושים זאת עם מספר QA וכתובת אימייל מאושרת, ב־Android ובדפדפן Facebook. בודקים גם כשל מודל, מדיה, בקשת אדם, הסרה, אישור ישן, לחיצה כפולה, סטטוס בהמתנה, החזר, קישור אבוד וקישור MP4 ישיר. תרחישי נוסח לבדיקה מכוסים במחיר, תקציב 350 ₪, מתחרה ב־400 ₪, קמפיין קודם שנכשל, ChatGPT, מראה AI, אין זמן, שותפה, מוצר רגיש ובקשת תשלום אחרי ״אהבתי״.
+
+1. ב־Preview משתמשים בוואטסאפ QA, בחשבונות Sandbox של מוכר וקונה ובאימייל בדיקה. את פיד הלקוחות החי משאירים מחובר ליעד החי. [חשבונות בדיקה של PayPal](https://developer.paypal.com/sandbox-testing/accounts/)
+2. אחרי מעבר הבדיקות אלון מאשר במפורש את גרסת הדף, בחירת ה־hero ותקציב הפיילוט. בשחרור הסוכנת מגדירים `NOA_WARM_FLOW=true` ואת מועד תחילת המדידה ב־`NOA_WARM_METRICS_START`.
+3. ביום הראשון אלון בודק את התור, אישורי המסירה, אירועים חריגים וסליקה. כשיש תקלות חוזרות משהים את מודעות הפיילוט ועוברים לטיפול ידני בשיחות. `NOA_LAUNCH_PAUSED=true` בגרסה הבאה חוסם תשובות מכירה חדשות של נועה וסליקה חדשה שלה. תשלומים שכבר בוצעו ממשיכים להתאמת סטטוס. מעבר למצב ידני בשיחה מסוימת אפשרי מיידית דרך הכרטיס.

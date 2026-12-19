@@ -3,6 +3,7 @@ import { json, handle, readJson, httpError } from '../../lib/util.js';
 import { ownedOrder, serverEvent } from '../../lib/store.js';
 import { capturePaypalOrder, getPaypalOrder, capturesOf } from '../../lib/paypal.js';
 import { applyCapture } from '../../lib/payment.js';
+import { noaPaymentBlock } from '../../lib/noa-checkout.js';
 
 export const config = { maxDuration: 20 };
 
@@ -10,6 +11,8 @@ export const POST = handle(async (request) => {
   const b = await readJson(request, 2 * 1024);
   const o = await ownedOrder(b.order_id, b.token);
   if (!o.paypal_order_id || b.paypal_order_id !== o.paypal_order_id) throw httpError(409, 'paypal_order_mismatch');
+  const blocked = await noaPaymentBlock(o);
+  if (blocked) throw httpError(409, blocked);
   await serverEvent('payment_approved', { eventId: `payment_approved:${o.paypal_order_id}`, orderId: o.order_id, sessionId: o.session_id, channel: 'paypal', props: { via: 'onApprove' } });
 
   let res = await capturePaypalOrder(o.paypal_order_id);

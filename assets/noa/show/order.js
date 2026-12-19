@@ -4,6 +4,7 @@ const el = id => document.getElementById(id);
 const form = el('details');
 const status = el('status');
 const detailsHint = 'ממלאים פרטים לאישור ההזמנה, ואז משלמים ב־PayPal.';
+const newerDraft = 'בוואטסאפ מחכה טיוטה עדכנית. אפשר לאשר אותה שם ולקבל קישור חדש.';
 const params = new URLSearchParams(location.hash.slice(1));
 const supplied = params.has('o') || params.has('t');
 const waLink = params.get('w');
@@ -30,6 +31,8 @@ function showOrder(data,own) {
   el('pay').hidden = true;
   form.hidden = locked;
   if (locked) {
+    el('delivery-file').hidden = !data.paid || !data.delivery_url;
+    if (data.paid && data.delivery_url) el('video-link').href = data.delivery_url;
     el('heading').textContent = data.refunded ? 'ההזמנה הוחזרה' : data.paid ? 'התשלום התקבל' : 'ממתינים לאישור PayPal';
     status.textContent = data.refunded ? 'ההחזר נרשם להזמנה שלך.' : data.paid ?
       (approved ? 'התשלום אומת. הסרטון יופק לפי התסריט שאישרת.' : data.brief_done ? 'הבריף המאושר שמור אצלנו.' : 'התשלום התקבל. אפשר לפתח איתי רעיונות או לאשר את הכיוון שכבר בחרת.') :
@@ -50,7 +53,7 @@ async function load() {
   try {
     const c = await F.config();
     if (c.product !== 'noa_590' || Number(c.amount)!==590 || c.currency !== 'ILS') throw Error('closed');
-    el('delivery').textContent = 'זמן המסירה: ' + c.delivery_time + '. עיכוב בחומרים או באישור התסריט דוחה את המסירה בהתאם. מדיה והפצה בנפרד.';
+    el('delivery').textContent = 'מסירה בתוך 7 ימי עסקים מהתשלום והשלמת החומרים שסוכמו. כלול סבב תיקונים אחד. מדיה והפצה בנפרד.';
     if (waLink) {
       const r = await F.api('/api/whatsapp/checkout',{token:waLink,product:'noa_590'});
       if (r.test_mode && !r.order) { status.textContent='זה קישור של שיחת בדיקה. התשלום חסום כאן.'; return; }
@@ -71,7 +74,7 @@ async function load() {
     F.diagnostic?.('order_error');
     form.hidden = true;
     el('return-to-noa').hidden = false;
-    status.textContent = (supplied || waLink) ? 'הקישור להזמנה לא זמין. אפשר לפתוח שוב את הקישור מהאישור במייל או לכתוב לי.' : 'כרגע אי אפשר לפתוח את ההזמנה. אפשר לרענן או לכתוב לי.';
+    status.textContent = e.message === 'draft_superseded' ? newerDraft : (supplied || waLink) ? 'הקישור להזמנה לא זמין. אפשר לפתוח את הקישור מהאימייל או לכתוב לנועה ולבקש קישור להמשך.' : 'אפשר לרענן או לכתוב לנועה לפתיחת ההזמנה.';
   }
 }
 form.addEventListener('submit', async event => {
@@ -97,10 +100,11 @@ form.addEventListener('submit', async event => {
     el('paytitle').scrollIntoView({block:'nearest'});
   } catch(e) {
     F.diagnostic?.('order_error');
-    status.textContent = e.status === 400 ? 'משהו בפרטי ההזמנה חסר או לא תקין. כדאי לבדוק את השדות שמופיעים כאן.' : 'שמירת ההזמנה לא הושלמה. הפרטים נשארו כאן ואפשר לנסות שוב.';
+    status.textContent = e.message === 'draft_superseded' ? newerDraft : e.status === 400 ? 'יש לבדוק את פרטי ההזמנה שמופיעים כאן.' : 'הפרטים נשארו כאן ואפשר לנסות לשמור שוב.';
+    if (e.message === 'draft_superseded') { form.hidden = true; el('return-to-noa').hidden = false; }
   } finally { processing = false; button.disabled = false; }
 });
 el('edit').onclick = () => { el('pay').hidden=true; form.hidden=false; status.textContent = detailsHint; form.elements.business.focus(); };
 el('refresh').onclick = () => location.reload();
-el('another').onclick = () => { F.saveOrder(null); location.assign('/noa#chat-room'); };
+el('another').onclick = () => { F.saveOrder(null); location.assign('/noa#cta'); };
 load();

@@ -8,9 +8,11 @@ import { POST as anonymousOrder } from '../api/order.js';
 import { POST as prepare } from '../api/noa/prepare.js';
 import { POST as checkout } from '../api/paypal/create.js';
 import { POST as capture } from '../api/paypal/capture.js';
+import { POST as paypalHook } from '../api/paypal/webhook.js';
 import { unpackWarmReply } from '../lib/noa-agent.js';
 import { approvedDraftCode } from '../lib/noa-warm.js';
 import { campaignOverview } from '../lib/noa-overview.js';
+import { effectiveStage, setStage, deliverNoa, recordNoaRevision, recordNoaDocument } from '../lib/production.js';
 
 const site='היי נועה, הגעתי מהמודעה דרך האתר (ב). העסק שלי: וילה למסיבות רווקים';
 const a='972500008001', b='972500008002';
@@ -40,19 +42,22 @@ beforeEach(async () => {
 afterEach(async()=>{
   globalThis.fetch=original;
   for(const key of ['NOA_WARM_FLOW','AI_GATEWAY_API_KEY','WA_MODE','WA_PHONE_ID','WA_FORWARD_SECRET','WA_META_TOKEN',
-    'WA_CONNECTION_ID','WA_ELEVENLABS_REPLY_SECRET','NOA_WARM_METRICS_START','NOA_SITE_ADS_BY_CAMPAIGN']) delete process.env[key];
+    'WA_CONNECTION_ID','WA_ELEVENLABS_REPLY_SECRET','WA_QA_START_CODE','NOA_WARM_METRICS_START','NOA_SITE_ADS_BY_CAMPAIGN','NOTIFY_TEST_RECIPIENTS','NOA_LAUNCH_PAUSED']) delete process.env[key];
   await pg.close();
 });
-async function say(text,from=a,referral=null,id='unit-in-'+(++seq)) {
+async function forward(fields,id='unit-in-'+(++seq)) {
   const t=String(Math.floor(Date.now()/1000));
   const raw=JSON.stringify({id,event:'messages',connection:{id:'connection-1'},value:{metadata:{phone_number_id:'12345'},
-    messages:[{id,from,type:'text',timestamp:t,text:{body:text},...(referral?{referral}:{})}]}});
+    ...fields(id,t)}});
   const signature=createHmac('sha256','forward-test').update(t+'.'+raw).digest('hex');
   const res=await call(inbound,'POST','/api/whatsapp/inbound',{raw,headers:{'x-ec-signature':'t='+t+',v1='+signature}});
   assert.equal(res.status,200,JSON.stringify(res.data));
+}
+async function say(text,from=a,referral=null,id) {
+  await forward((key,t)=>({messages:[{id:key,from,type:'text',timestamp:t,text:{body:text},...(referral?{referral}:{})}]}),id);
   return sent.at(-1)?.text.body;
 }
-const studio=()=>({reply:'',script,brief_quote:'וילה למסיבות רווקים'});
+const studio=()=>({reply:'',script,brief_quote:'וילה למסיבות רווקים',action_quote:'שלחו הודעה עם התאריך שלכם'});
 
 test('end-to-end: tagged WhatsApp → revised free draft → exact approval → same checkout → verified capture and fulfillment',async()=>{
   await say(site);
@@ -84,6 +89,7 @@ test('end-to-end: tagged WhatsApp → revised free draft → exact approval → 
   assert.equal(opened.order_id, firstOpen.order_id);
   assert.equal(opened.order.noa_draft_approved,true);
   assert.match(opened.order.brief.approved_script,/פלייליסט/);
+  assert.equal(opened.order.brief.call_to_action,studio().action_quote);
   assert.doesNotMatch(opened.order.brief.approved_script,/590 ₪/);
   const own={order_id:opened.order_id,token:opened.token};
   assert.equal((await req(checkout,'/api/paypal/create',own)).status,409);
@@ -107,6 +113,86 @@ test('end-to-end: tagged WhatsApp → revised free draft → exact approval → 
   await say('מאשרת את התסריט '+secondCode,a,null,'unit-in-100');
   assert.equal(delivered,metaCalls+1);assert.equal(sent.length,delivered);
   assert.ok(calls.every(c=>c.model!=='openai/gpt-4.1'));
+});
+
+test('a new draft closes an already open checkout in both the buyer and provider approval paths',async()=>{
+  await say(site);
+  model=studio;
+  const first=(await say('תכתבי תסריט')).match(/התסריט ([A-F0-9]{10})/u)[1];
+  const token=(await say('מאשרת את התסריט '+first)).split('#w=')[1];
+  const opened=(await req(redeem,'/api/whatsapp/checkout',{token,product:'noa_590'})).data;
+  const own={order_id:opened.order_id,token:opened.token};
+  const details={...own,name:'בדיקה',email:'unit@example.test',business:'וילה',accepted:true};
+  assert.equal((await req(prepare,'/api/noa/prepare',details)).status,200);
+  const pp=(await req(checkout,'/api/paypal/create',own)).data;
+  assert.ok(pp.id);
+  mock.approve(pp.id);
+  await say('תכתבי טיוטה חדשה');
+  assert.equal((await req(redeem,'/api/whatsapp/checkout',{token,product:'noa_590'})).data.error,'draft_superseded');
+  assert.equal((await req(prepare,'/api/noa/prepare',details)).data.error,'draft_superseded');
+  assert.equal((await req(checkout,'/api/paypal/create',own)).data.error,'draft_superseded');
+  assert.equal((await req(capture,'/api/paypal/capture',{...own,paypal_order_id:pp.id})).data.error,'draft_superseded');
+  const evt={id:'stale-draft-1',event_type:'CHECKOUT.ORDER.APPROVED',resource:mock.pp.get(pp.id)};
+  const signed=await call(paypalHook,'POST','/api/paypal/webhook',{body:evt,headers:{'paypal-transmission-sig':'good','paypal-cert-url':'https://api.paypal.com/cert'}});
+  assert.equal(signed.status,200);
+  assert.equal(mock.count(/\/capture$/u),0);
+  assert.equal((await sql(`SELECT error FROM webhook_events WHERE event_id=$1`,[evt.id]))[0].error,'draft_superseded');
+});
+
+test('direct ad route keeps the draft and receipt; a pending capture enters production only after verification',async()=>{
+  process.env.NOTIFY_TEST_RECIPIENTS='unit@example.test';
+  const referral={source_type:'ad',source_id:'120253469095480391'};
+  await say('היי, ראיתי את הסרטון של נועה. העסק שלי: וילה למסיבות רווקים',a,referral);
+  model=studio;
+  const first=(await say('תכתבי תסריט')).match(/התסריט ([A-F0-9]{10})/u)[1];
+  await forward(()=>({statuses:[{status:'delivered',id:'mock-out-2'}]}));
+  const [draft]=await sql(`SELECT noa_draft_code,delivery_status FROM wa_messages WHERE provider_id='mock-out-2'`);
+  assert.deepEqual(draft,{noa_draft_code:first,delivery_status:'delivered'});
+  const token=(await say('מאשר את התסריט '+first)).split('#w=')[1];
+  const opened=(await req(redeem,'/api/whatsapp/checkout',{token,product:'noa_590'})).data;
+  const own={order_id:opened.order_id,token:opened.token};
+  assert.equal((await req(prepare,'/api/noa/prepare',{...own,name:'בדיקה',email:'unit@example.test',business:'וילה',accepted:true})).status,200);
+  const pp=(await req(checkout,'/api/paypal/create',own)).data;
+  mock.approve(pp.id);mock.amount='590.00';mock.captureStatus='PENDING';
+  const pay={...own,paypal_order_id:pp.id};
+  assert.equal((await req(capture,'/api/paypal/capture',pay)).data.pending,true);
+  const order=async()=>(await sql('SELECT * FROM orders WHERE order_id=$1',[own.order_id]))[0];
+  assert.equal(effectiveStage(await order()).stage,null);
+  mock.pp.get(pp.id).purchase_units[0].payments.captures[0].status='COMPLETED';
+  await Promise.all([req(capture,'/api/paypal/capture',pay),req(capture,'/api/paypal/capture',pay)]).then(results=>{
+    assert.ok(results.every(r=>r.data.paid));
+  });
+  const paid=await order();
+  assert.equal(paid.noa_channel,'wa_ad');
+  assert.equal(effectiveStage(paid).stage,'ready_for_production');
+  assert.deepEqual((await sql('SELECT status FROM payments')),[{status:'COMPLETED'}]);
+  assert.deepEqual((await sql(`SELECT status FROM notify_outbox WHERE action='receipt'`)),[{status:'sent'}]);
+  assert.equal((await sql("SELECT count(*)::int n FROM events WHERE event_name='purchase_verified'"))[0].n,1);
+  await recordNoaDocument(own.order_id,'QA-590','test');
+  await setStage(own.order_id,'in_production','ready_for_production','test');
+  await assert.rejects(deliverNoa(own.order_id,{url:'https://front.test/order.html',from:'in_production',checked:true},'test'),{message:'direct_mp4_required'});
+  await deliverNoa(own.order_id,{url:'https://front.test/final.mp4',from:'in_production',checked:true},'test');
+  await recordNoaRevision(own.order_id,'הערות מרוכזות','test');
+  await assert.rejects(recordNoaRevision(own.order_id,'סבב נוסף','test'),{message:'revision_closed'});
+  assert.equal((await order()).noa_accounting_ref,'QA-590');
+  assert.equal((await order()).noa_delivery_url,'https://front.test/final.mp4');
+});
+
+test('handoff persists outside the message that requested it and explicit opt-out survives manual resumption',async()=>{
+  await say(site);
+  const before=sent.length;
+  await say('אני רוצה לדבר עם אלון בבקשה');
+  await say('מה המחיר');
+  let chat=(await sql('SELECT * FROM wa_chats WHERE contact_id=$1',[a]))[0];
+  assert.ok(chat.handoff_at);
+  assert.equal(chat.handoff_reason,'requested_human');
+  assert.equal(sent.length,before);
+  await say('הסר אותי בבקשה');
+  await sql('UPDATE wa_chats SET handoff_at=NULL,paused_until=NULL WHERE contact_id=$1',[a]);
+  await say('מה המחיר');
+  chat=(await sql('SELECT * FROM wa_chats WHERE contact_id=$1',[a]))[0];
+  assert.ok(chat.opted_out_at);
+  assert.equal(sent.length,before);
 });
 
 test('no public-pay path: URL or opening a legacy API order cannot send or create a PayPal order',async()=>{

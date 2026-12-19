@@ -7,6 +7,7 @@ import { verifyWebhook, capturePaypalOrder, getPaypalOrder, capturesOf } from '.
 import { applyCapture, applyRefund } from '../../lib/payment.js';
 import { cfg } from '../../lib/config.js';
 import { recover } from '../../lib/recovery.js';
+import { noaPaymentBlock } from '../../lib/noa-checkout.js';
 
 export const config = { maxDuration: 30 };
 
@@ -46,8 +47,12 @@ export const POST = handle(async (request) => {
       case 'CHECKOUT.ORDER.APPROVED': {
         // Buyer approved but may have closed the tab before we captured: capture here.
         const orderId = await orderIdFromPaypalOrder(r);
-        if (!orderId) { outcome = 'unmatched'; break; }
+        const savedOrder = orderId && await one(`SELECT * FROM orders WHERE order_id=$1 AND environment=$2 AND paypal_order_id=$3`,
+          [orderId,cfg.environment,r.id]);
+        if (!savedOrder) { outcome = 'unmatched'; break; }
         matched = orderId;
+        const blocked = await noaPaymentBlock(savedOrder);
+        if (blocked) { outcome = { ok:false,reason:blocked }; break; }
         await serverEvent('payment_approved', { eventId: `payment_approved:${r.id}`, orderId, channel: 'paypal', props: { via: 'webhook' } });
         let res = await capturePaypalOrder(r.id);
         const order = res.ok ? res.data : await getPaypalOrder(r.id);
