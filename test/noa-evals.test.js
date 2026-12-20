@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { EXAMPLE_BANK, EVAL_SCENARIOS, warmState, selectExamples, validateWarm, scoreEval, buildWarmPrompt } from '../lib/noa-warm-core.js';
+import { EXAMPLE_BANK, NEGATIVE_EXAMPLE, EVAL_SCENARIOS, warmState, selectExamples, validateWarm, scoreEval, buildWarmPrompt, classifyObjection, detectBuyingSignal } from '../lib/noa-warm-core.js';
 
 test('example bank has 30+ tagged examples', () => {
   assert.ok(EXAMPLE_BANK.length >= 30, String(EXAMPLE_BANK.length));
@@ -16,6 +16,8 @@ test('state machine: stage, price gate, script obligation', () => {
     if (sc.expect.mustScript) assert.equal(st.mustScript, true, sc.id);
     if (sc.expect.priceAllowed) assert.equal(st.priceAllowed, true, sc.id);
     if (sc.expect.noScriptOffer) assert.equal(st.scriptOfferAllowed, false, sc.id);
+    if (sc.expect.objection) assert.equal(st.objection, sc.expect.objection, sc.id);
+    if (sc.expect.buyingSignal) assert.equal(st.buyingSignal, sc.expect.buyingSignal, sc.id);
     pass++;
   }
   assert.ok(pass >= 20);
@@ -118,7 +120,8 @@ test('restraint: discovery examples are mostly plain, objection examples sharp',
     'discovery plain majority: ' + exD.map(e => e.mechanism).join(','));
   const obj = warmState([{role:'user',content:'יקר לי'}]);
   const exO = selectExamples(obj);
-  assert.ok(exO.every(e => e.mechanism !== 'plain'), 'objection sharp: ' + exO.map(e => e.mechanism).join(','));
+  assert.ok(exO.filter(e => e.mechanism !== 'plain').length >= 2, 'objection sharp majority: ' + exO.map(e => e.mechanism).join(','));
+  assert.ok(exO.some(e => e.mechanism === 'plain'), 'objection one plain follow-up example');
   const prompt = buildWarmPrompt(disc, exD);
   assert.ok(prompt.includes('יודעת איפה לשלוף'), 'restraint rule in prompt');
   assert.ok(prompt.length < 4500, 'prompt short: ' + prompt.length);
@@ -140,4 +143,34 @@ test('restraint validator: wit streak in conversation fails, plain passes', () =
   assert.equal(obj.stage, 'objection');
   const sharp = validateWarm('יקר יחסית למה, לתקציב או למה שזה יחזיר? על השני אני עונה בתסריט, בחינם.', obj, []);
   assert.equal(sharp.ok, true, sharp.failures.join(','));
+});
+
+test('objection classification and buying signals', () => {
+  assert.equal(classifyObjection('לא הבנתי. למה אתם ככ יקרים?'), 'price');
+  assert.equal(classifyObjection('לא הבנתי'), 'confused');
+  assert.equal(classifyObjection('יש לי מקסימום 350'), 'hard-budget');
+  assert.equal(classifyObjection('לא מעוניין'), 'not-interested');
+  assert.equal(detectBuyingSignal('איך מתחילים?'), 'start');
+  assert.equal(detectBuyingSignal('שלחי'), 'send');
+  assert.equal(detectBuyingSignal('כמה עולה?'), 'price');
+  const prompt = buildWarmPrompt(warmState([{role:'user',content:'יקר לי'}]),
+    selectExamples(warmState([{role:'user',content:'יקר לי'}])));
+  assert.ok(prompt.includes('התנגדות שזוהתה'), 'objection move injected');
+  assert.ok(prompt.includes('לא ככה'), 'negative example named in prompt');
+  assert.ok(prompt.length < 4500, 'prompt short: ' + prompt.length);
+});
+
+test('lizard regression: forced question and two questions fail, simple passes', () => {
+  const sc = EVAL_SCENARIOS.find(x => x.id === 'lizard-price');
+  const st = warmState(sc.history);
+  assert.equal(st.stage, 'objection');
+  assert.equal(st.objection, 'price');
+  const forced = validateWarm(NEGATIVE_EXAMPLE, st, []);
+  assert.equal(forced.ok, false);
+  assert.ok(forced.failures.some(f => f.includes('מאולצת')), forced.failures.join(','));
+  const two = validateWarm('יקר זה כשמשלמים לפני שמבינים. מה היית רוצה שיקרה אחרי סרטון כזה? איזו לטאה?', st, []);
+  assert.equal(two.ok, false);
+  assert.ok(two.failures.some(f => f.includes('יותר משאלה אחת')), two.failures.join(','));
+  const simple = validateWarm('יקר זה כשמשלמים לפני שמבינים מה מקבלים. אצלי התסריט לא עולה שקל, רואים ואז מחליטים. מה הלקוחות שלך שואלים לפני שהם סוגרים אילוף?', st, []);
+  assert.equal(simple.ok, true, simple.failures.join(','));
 });
