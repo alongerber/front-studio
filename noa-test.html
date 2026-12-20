@@ -13,6 +13,10 @@
   .me{align-self:flex-start;background:#005c4b}
   .noa{align-self:flex-end;background:#202c33}
   .script{outline:1px solid #00a884}
+  .typing{color:#8696a0}
+  .typing i{display:inline-block;width:6px;height:6px;margin-inline-start:3px;border-radius:50%;background:#8696a0;animation:blink 1.2s infinite}
+  .typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}
+  @keyframes blink{0%,80%,100%{opacity:.25}40%{opacity:1}}
   form{display:flex;gap:8px;padding:12px;background:#202c33}
   input{flex:1;padding:12px;border-radius:24px;border:0;background:#2a3942;color:#e9edef;font-size:16px}
   button{padding:12px 20px;border-radius:24px;border:0;background:#00a884;color:#fff;font-weight:700}
@@ -31,18 +35,34 @@ const starters=['מחיר?','יקר לי','יש לי מקסימום 350','מתח
 for(const s of starters){const b=document.createElement('button');b.textContent=s;b.onclick=()=>send(s);document.getElementById('chips').append(b);}
 function add(text,cls,script){const d=document.createElement('div');d.className='msg '+cls+(script?' script':'');d.textContent=text;chat.append(d);chat.scrollTop=chat.scrollHeight;return d;}
 add('אני נועה. ספר לי מה אתה מוכר, ואגיד לך איפה הלקוח בורח לך.','noa');
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let busy=false;
 async function send(text){
-  text=(text||input.value).trim(); if(!text)return; input.value='';
+  text=(text||input.value).trim(); if(!text||busy)return; busy=true; input.value='';
   add(text,'me'); history.push({role:'user',content:text});
-  const wait=add('נועה כותבת…','noa');
+  // Human pacing: she reads first (short pause, no indicator), then types.
+  await sleep(600+Math.random()*900);
+  let wait=add('','noa typing'); wait.innerHTML='נועה מקלידה<i></i><i></i><i></i>';
+  const started=Date.now();
   try{
     const r=await fetch('/api/noa-test',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({history})});
     const d=await r.json();
-    wait.textContent=d.reply||'שגיאה: '+JSON.stringify(d);
-    if(d.script)wait.classList.add('script');
-    history.push({role:'assistant',content:wait.textContent});
-  }catch(e){wait.textContent='שגיאת רשת: '+e.message;}
-  chat.scrollTop=chat.scrollHeight;
+    const bubbles=(d.bubbles&&d.bubbles.length)?d.bubbles:[{text:d.reply||'שגיאה: '+JSON.stringify(d),delayMs:2000}];
+    let first=true;
+    for(const b of bubbles){
+      // Model time already counts as typing time; wait only the remainder.
+      const remain=first?Math.max(0,b.delayMs-(Date.now()-started)):b.delayMs;
+      if(!first){wait.className='msg noa typing';wait.innerHTML='נועה מקלידה<i></i><i></i><i></i>';chat.append(wait);}
+      await sleep(remain);
+      wait.className='msg noa'+(d.script?' script':''); wait.textContent=b.text;
+      chat.scrollTop=chat.scrollHeight;
+      if(!first||bubbles.length>1){/* next bubble gets a fresh element */}
+      first=false;
+      if(bubbles.indexOf(b)<bubbles.length-1)wait=add('','noa typing');
+    }
+    history.push({role:'assistant',content:d.reply||bubbles.map(b=>b.text).join(' ')});
+  }catch(e){wait.className='msg noa';wait.textContent='שגיאת רשת: '+e.message;}
+  busy=false; chat.scrollTop=chat.scrollHeight; input.focus();
 }
 document.getElementById('f').onsubmit=e=>{e.preventDefault();send();};
 </script>
