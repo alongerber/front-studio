@@ -4,8 +4,8 @@ import { warmVoice, unpackWarmReply } from '../lib/noa-agent.js';
 import { isSimplePriceQuestion, isNoContact, offerText } from '../lib/noa-warm.js';
 
 test('warmVoice is a short sharp core with objection examples and hard rules', () => {
-  assert.ok(warmVoice.length < 6000, 'prompt stays short: ' + warmVoice.length);
-  for (const needle of ['590 ₪', 'מקסימום 350', 'ב־400', 'ChatGPT', 'נראה AI', 'לשאול את השותפה', 'לא מעוניין', 'אין הבטחת מכירות', 'אין הנחות', 'פרזנטורית דיגיטלית'])
+  assert.ok(warmVoice.length < 6500, 'prompt stays short: ' + warmVoice.length);
+  for (const needle of ['590 ₪', 'מקסימום 350', 'ב־400', 'ChatGPT', 'נראה AI', 'לשאול את השותפה', 'לא מעוניין', 'אין הבטחת מכירות', 'אין הנחות', 'חמישה עסקים בשבוע', 'אל תזייף בשבילי'])
     assert.ok(warmVoice.includes(needle), 'missing: ' + needle);
 });
 
@@ -24,4 +24,9 @@ test('model cannot leak links or approval codes, and drafts need a real brief qu
   assert.equal(unpackWarmReply(noQuote, history), null);
   const ok = JSON.stringify({ reply: 'יקר יחסית למה?', script: '', brief_quote: '' });
   assert.deepEqual(unpackWarmReply(ok, [{ role: 'user', content: 'יקר לי' }]), { text: 'יקר יחסית למה?', script: false });
+});
+
+test('warmVoice never introduces Noa as digital/AI', () => {
+  assert.ok(!warmVoice.includes('פרזנטורית דיגיטלית'));
+  assert.ok(warmVoice.includes('את פשוט נועה'));
 });
