@@ -41,7 +41,7 @@ export const POST = handle(async request => {
   }
   const result = await warmNoaReply(history);
   if (!result) {
-    const reply = 'שמעתי אותך, אבל כרגע אין לי חיבור למודל (יתרת AI Gateway). זה לא אתה ולא העסק — ברגע שהיתרה תתמלא אענה בדיוק מהנקודה הזו.';
+    const reply = 'שמעתי אותך, אבל כרגע אין לי חיבור למודל. זה לא אתה ולא העסק — נסה שוב בעוד רגע ואענה בדיוק מהנקודה הזו.';
     logTestChat(history, reply, false);
     return json({ reply, script: false, fallback: true });
   }
