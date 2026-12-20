@@ -1,0 +1,79 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { EXAMPLE_BANK, EVAL_SCENARIOS, warmState, selectExamples, validateWarm, scoreEval, buildWarmPrompt } from '../lib/noa-warm-core.js';
+
+test('example bank has 30+ tagged examples', () => {
+  assert.ok(EXAMPLE_BANK.length >= 30, String(EXAMPLE_BANK.length));
+  for (const e of EXAMPLE_BANK) assert.ok(e.stage && e.vertical && e.mechanism && e.why && e.text);
+});
+
+test('state machine: stage, price gate, script obligation', () => {
+  let pass = 0;
+  for (const sc of EVAL_SCENARIOS) {
+    const st = warmState(sc.history);
+    if (sc.expect.stage) assert.equal(st.stage, sc.expect.stage, sc.id);
+    if (sc.expect.noPrice) assert.equal(st.priceAllowed, false, sc.id);
+    if (sc.expect.mustScript) assert.equal(st.mustScript, true, sc.id);
+    if (sc.expect.priceAllowed) assert.equal(st.priceAllowed, true, sc.id);
+    pass++;
+  }
+  assert.ok(pass >= 20);
+});
+
+test('examples injected are other-vertical and diverse', () => {
+  const st = warmState([{role:'user',content:'יש לי מאפייה, חלות לשישי. תכתבי תסריט'}]);
+  const ex = selectExamples(st);
+  assert.equal(ex.length, 4);
+  assert.ok(ex.every(e => e.vertical !== 'bakery'));
+  assert.ok(new Set(ex.map(e => e.mechanism)).size >= 2);
+  const prompt = buildWarmPrompt(st, ex);
+  assert.ok(prompt.length < 4500, 'prompt short: ' + prompt.length);
+  assert.ok(prompt.includes('למה זה עובד'));
+});
+
+test('validators catch generic, copy, invented, early price, forbidden', () => {
+  const cases = [
+    // early price + generic on opening
+    [[{role:'user',content:'חיתולים למבוגרים'}], '590 ₪ לסרטון ערוך של 40 שניות בהגשה שלי. התסריט בחינם, משלמים רק אם אישרת אותו. מה העסק מוכר?', false],
+    // forbidden + emoji
+    [[{role:'user',content:'יקר לי'}], 'אשמח לעזור לך! זה פתרון מושלם 😀', false],
+    // invented number/service in script
+    [[{role:'user',content:'מאפייה, חלות לשישי. תכתבי תסריט'}],
+      'בשישי בבוקר כולם רצים למאפייה שלנו כי החלות חמות ויש משלוח חינם תוך 20 דקות לכל בית שאן וגם אחריות לכל החיים על כל חלה שיוצאת מהתנור שלנו בבוקר מוקדם עם ריח שממלא את כל הרחוב וגורם לכולם לעצור ולהיכנס פנימה בלי לחשוב פעמיים על שום דבר אחר היום', true],
+    // question instead of script
+    [[{role:'user',content:'מוסך פוליש וננו, תכתבי תסריט'}], 'מה בדיוק אתה מוכר?', false],
+    // two questions
+    [[{role:'user',content:'יקר לי'}], 'יקר יחסית למה? ומה התקציב שלך?', false],
+  ];
+  for (const [history, text, isScript] of cases) {
+    const st = warmState(history);
+    const v = validateWarm(text, st, selectExamples(st), {isScript});
+    assert.equal(v.ok, false, text.slice(0, 40) + ' -> ' + v.failures.join(','));
+  }
+  // copy: exact example text injected
+  const st = warmState([{role:'user',content:'יקר לי'}]);
+  const ex = selectExamples(st);
+  const v = validateWarm(ex[0].text, st, ex);
+  assert.equal(v.ok, false);
+  assert.ok(v.failures.some(f => f.includes('העתקה')));
+});
+
+test('validators pass sharp specific replies', () => {
+  const good = [
+    [[{role:'user',content:'חיתולים למבוגרים'}], 'חיתולים למבוגרים זה מוצר שאף אחד לא רוצה לדבר עליו, וכולם מחפשים אותו בשקט בלילה. בדיוק שם אני נכנסת. למי אתם מוכרים, לבית או למוסדות?', false],
+    [[{role:'user',content:'יש לי מקסימום 350'}], 'אז לא היום. המחיר שלי 590 ולא אזיז אותו כדי לסגור. כשהתקציב יתאים, התסריט עדיין בחינם.', false],
+  ];
+  for (const [history, text, isScript] of good) {
+    const st = warmState(history);
+    const v = validateWarm(text, st, [], {isScript});
+    assert.equal(v.ok, true, v.failures.join(','));
+  }
+});
+
+test('eval scorer runs all scenarios', () => {
+  assert.ok(EVAL_SCENARIOS.length >= 20);
+  for (const sc of EVAL_SCENARIOS) {
+    const r = scoreEval(sc, 'תשובה גנרית לגמרי בלי שום פרט');
+    assert.ok(r.id && r.stage);
+  }
+});
