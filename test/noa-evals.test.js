@@ -15,6 +15,7 @@ test('state machine: stage, price gate, script obligation', () => {
     if (sc.expect.noPrice) assert.equal(st.priceAllowed, false, sc.id);
     if (sc.expect.mustScript) assert.equal(st.mustScript, true, sc.id);
     if (sc.expect.priceAllowed) assert.equal(st.priceAllowed, true, sc.id);
+    if (sc.expect.noScriptOffer) assert.equal(st.scriptOfferAllowed, false, sc.id);
     pass++;
   }
   assert.ok(pass >= 20);
@@ -68,6 +69,35 @@ test('validators pass sharp specific replies', () => {
     const v = validateWarm(text, st, [], {isScript});
     assert.equal(v.ok, true, v.failures.join(','));
   }
+});
+
+test('pacing: no script fired in messages 1-2, delivered after signal', () => {
+  const fired = 'הקונדום בארנק שלך בן יותר מהרבה נכדים. רוצה תסריט שמנקה את האבק מהשיחה אצלך בבית המרקחת?';
+  // message 1: firing fails
+  let st = warmState([{role:'user',content:'אמצעי מניעה לגיל הזהב'}]);
+  let v = validateWarm(fired, st, []);
+  assert.equal(v.ok, false);
+  assert.ok(v.failures.some(f => f.includes('מוקדמת')), v.failures.join(','));
+  // message 2 (after one answer): still fails, conversation first
+  st = warmState([
+    {role:'user',content:'אמצעי מניעה לגיל הזהב'},
+    {role:'assistant',content:'מי מזמין אצלכם, הוא או הילדים שלו?'},
+    {role:'user',content:'בדרך כלל הילדים מזמינים להורים, בדיסקרטיות'}]);
+  assert.equal(st.stage, 'discovery');
+  v = validateWarm(fired, st, []);
+  assert.equal(v.ok, false);
+  // conversational reply passes in both
+  const chat = 'הילדים מזמינים להורים בדיסקרטיות. אז מי מתבייש פה בעצם, הקונה או מי שפותח את החבילה?';
+  assert.equal(validateWarm(chat, st, []).ok, true, validateWarm(chat, st, []).failures.join(','));
+  // after interest + 2 exchanges: script obligation on
+  st = warmState([
+    {role:'user',content:'אמצעי מניעה לגיל הזהב'},
+    {role:'assistant',content:'מי מזמין אצלכם, הוא או הילדים שלו?'},
+    {role:'user',content:'הילדים מזמינים להורים'},
+    {role:'assistant',content:'מה הכי חשוב להם, דיסקרטיות או מחיר?'},
+    {role:'user',content:'דיסקרטיות. יאללה, מעניין אותי'}]);
+  assert.equal(st.mustScript, true);
+  assert.equal(st.scriptOfferAllowed, true);
 });
 
 test('eval scorer runs all scenarios', () => {
