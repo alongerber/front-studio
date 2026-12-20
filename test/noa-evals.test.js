@@ -107,3 +107,37 @@ test('eval scorer runs all scenarios', () => {
     assert.ok(r.id && r.stage);
   }
 });
+
+test('restraint: discovery examples are mostly plain, objection examples sharp', () => {
+  const disc = warmState([
+    {role:'user',content:'אמצעי מניעה לגיל הזהב'},
+    {role:'assistant',content:'מי מזמין אצלכם בדרך כלל?'},
+    {role:'user',content:'הילדים מזמינים להורים'}]);
+  const exD = selectExamples(disc);
+  assert.ok(exD.filter(e => e.mechanism === 'plain').length >= 3,
+    'discovery plain majority: ' + exD.map(e => e.mechanism).join(','));
+  const obj = warmState([{role:'user',content:'יקר לי'}]);
+  const exO = selectExamples(obj);
+  assert.ok(exO.every(e => e.mechanism !== 'plain'), 'objection sharp: ' + exO.map(e => e.mechanism).join(','));
+  const prompt = buildWarmPrompt(disc, exD);
+  assert.ok(prompt.includes('יודעת איפה לשלוף'), 'restraint rule in prompt');
+  assert.ok(prompt.length < 4500, 'prompt short: ' + prompt.length);
+});
+
+test('restraint validator: wit streak in conversation fails, plain passes', () => {
+  const history = [
+    {role:'user',content:'אמצעי מניעה לגיל הזהב'},
+    {role:'assistant',content:'הקונדום בארנק שלך בן יותר מהרבה נכדים. מי מזמין אצלכם?'},
+    {role:'user',content:'הילדים מזמינים להורים'}];
+  const st = warmState(history);
+  const witty = validateWarm('אצלי הוא נראה גדול גם כשהוא קטן. ומה הכי חשוב להם?', st, []);
+  assert.equal(witty.ok, false);
+  assert.ok(witty.failures.some(f => f.includes('התחכמות ברצף')), witty.failures.join(','));
+  const plain = validateWarm('הבנתי, אז ההזמנה היא בעיקר בשביל ההורים. מה חשוב להם יותר, מהירות או דיסקרטיות?', st, []);
+  assert.equal(plain.ok, true, plain.failures.join(','));
+  // key moment: wit allowed on objection even after a witty turn
+  const obj = warmState([...history, {role:'user',content:'יקר לי'}]);
+  assert.equal(obj.stage, 'objection');
+  const sharp = validateWarm('יקר יחסית למה, לתקציב או למה שזה יחזיר? על השני אני עונה בתסריט, בחינם.', obj, []);
+  assert.equal(sharp.ok, true, sharp.failures.join(','));
+});
