@@ -9,6 +9,7 @@ import { POST as prepare } from '../api/noa/prepare.js';
 import { POST as checkout } from '../api/paypal/create.js';
 import { POST as capture } from '../api/paypal/capture.js';
 import { POST as paypalHook } from '../api/paypal/webhook.js';
+import { GET as storefrontConfig } from '../api/config.js';
 import { unpackWarmReply } from '../lib/noa-agent.js';
 import { approvedDraftCode } from '../lib/noa-warm.js';
 import { campaignOverview } from '../lib/noa-overview.js';
@@ -167,6 +168,10 @@ test('direct ad route keeps the draft and receipt; a pending capture enters prod
   assert.equal(effectiveStage(paid).stage,'ready_for_production');
   assert.deepEqual((await sql('SELECT status FROM payments')),[{status:'COMPLETED'}]);
   assert.deepEqual((await sql(`SELECT status FROM notify_outbox WHERE action='receipt'`)),[{status:'sent'}]);
+  const { data: offer } = await call(storefrontConfig,'GET','/api/config?product=noa_590');
+  const receipt = mock.calls.find(request => request.url.startsWith('https://hook.make.test/') && new URLSearchParams(request.body).get('a') === 'receipt');
+  assert.match(offer.delivery_time,/ביום העסקים שאחרי התשלום המאומת/);
+  assert.equal(new URLSearchParams(receipt.body).get('delivery'),offer.delivery_time);
   assert.equal((await sql("SELECT count(*)::int n FROM events WHERE event_name='purchase_verified'"))[0].n,1);
   await recordNoaDocument(own.order_id,'QA-590','test');
   await setStage(own.order_id,'in_production','ready_for_production','test');

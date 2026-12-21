@@ -53,7 +53,7 @@ async function load() {
   try {
     const c = await F.config();
     if (c.product !== 'noa_590' || Number(c.amount)!==590 || c.currency !== 'ILS') throw Error('closed');
-    el('delivery').textContent = 'מסירה בתוך 7 ימי עסקים מהתשלום והשלמת החומרים שסוכמו. כלול סבב תיקונים אחד. מדיה והפצה בנפרד.';
+    el('delivery').textContent = [c.delivery_time, 'כלול סבב תיקונים אחד. מדיה והפצה בנפרד.'].filter(Boolean).join(' ');
     if (waLink) {
       const r = await F.api('/api/whatsapp/checkout',{token:waLink,product:'noa_590'});
       if (r.test_mode && !r.order) { status.textContent='זה קישור של שיחת בדיקה. התשלום חסום כאן.'; return; }

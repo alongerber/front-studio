@@ -16,7 +16,7 @@ export const GET = handle(async request => {
   paypal_client_id: cfg.paypal.clientId || null,      // client id is public by design; the secret never leaves the server
   paypal_env: cfg.paypal.env,
   test_mode: cfg.environment !== 'production',        // preview/test: no real money (no Bit, PayPal sandbox only)
-  delivery_time: cfg.deliveryTime || null,
+  delivery_time: product.deliveryTime || cfg.deliveryTime || null,
   checkout_open: checkoutStatus().open,
   bit_enabled: cfg.environment === 'production' && process.env.BIT_ENABLED === 'true' && /^972[0-9]{8,9}$/.test(process.env.BIT_WHATSAPP || ''),
   bit_phone: cfg.environment === 'production' && process.env.BIT_ENABLED === 'true' && /^972[0-9]{8,9}$/.test(process.env.BIT_WHATSAPP || '') ? process.env.BIT_WHATSAPP : null,
