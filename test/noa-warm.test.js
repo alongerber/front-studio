@@ -370,6 +370,16 @@ test('a short draft uses a generated scene line before its single call to action
   assert.equal(calls.length,1);
 });
 
+test('two rejected drafts fall back to a script grounded in the completed brief', async () => {
+  await say(site);
+  model=()=>({script:script.replace('לאלכוהול','למשלוח מהיר'),action_quote:studio().action_quote});
+  const text=await say('שם העסק שלי מקום לשישי');
+  assert.match(text,/וילה למסיבות רווקים.*עמד בציפיות\?$/u);
+  assert.doesNotMatch(text,/משלוח|590|https?:/u);
+  assert.ok(text.split(/\s+/u).length >= 70 && text.split(/\s+/u).length <= 100);
+  assert.equal(calls.length,2);
+});
+
 test('the tenth launch place is held by an approved link, while prior test sales do not take a place', async () => {
   await say(site);
   await sql(`INSERT INTO wa_chats(environment,contact_id,is_test)
