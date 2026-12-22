@@ -395,13 +395,15 @@ test('two invalid drafts do not create a payable script or a generic fallback', 
   assert.equal(calls.length,2);
 });
 
-test('the last line must give the viewer a next step toward the advertiser', async () => {
+test('a closing line that sends the viewer elsewhere is replaced before review', async () => {
   await say(site);
   const action='תפתחו את המגירה שלכם';
   model=()=>({drafts:[candidate({end_card:'וילה למסיבות רווקים. ' + action + '.',action_quote:action})]});
-  assert.match(await say('תכתבי תסריט'),/נסי שוב/u);
-  assert.equal(await draftCode(),undefined);
-  assert.equal(calls.length,2);
+  const text=await say('תכתבי תסריט');
+  assert.match(text,/פנו אלינו לפרטים\. עמד בציפיות\?$/u);
+  assert.doesNotMatch(text,/תפתחו את המגירה שלכם/u);
+  assert.ok(await draftCode());
+  assert.equal(calls.length,3);
 });
 
 test('mentioning the product only in the closing card cannot qualify as a filmed product beat', async () => {
