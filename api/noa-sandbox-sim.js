@@ -36,7 +36,7 @@ export const POST = handle(async (request) => {
   const product = orderProduct(fresh);
   let ppId = fresh.paypal_order_id;
   if (!ppId) {
-    const pp = await createSandboxCardOrder(fresh.order_id, product);
+    let pp; try { pp = await createSandboxCardOrder(fresh.order_id, product); } catch (e) { return json({ ok: false, stage: 'create_card_order', paypal: e.paypal || String(e.message || e), order_id: fresh.order_id }, 502); }
     ppId = pp.id;
     await q(`UPDATE orders SET paypal_order_id=$2, status='checkout', updated_at=now() WHERE order_id=$1`, [fresh.order_id, ppId]);
   }
