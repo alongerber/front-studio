@@ -35,8 +35,8 @@ test('script examples cover different industries and moves without leaking their
   const prompt = buildWarmPrompt(state, examples);
   assert.ok(prompt.length < 5200);
   assert.match(prompt, /70–100 מילים/u);
-  assert.match(prompt, /בלי ויכוח מחיר/u);
-  assert.doesNotMatch(prompt, /CLOSER|תקן אותי אם לא/u);
+  assert.doesNotMatch(prompt, /590|990|CLOSER|תקן אותי אם לא/u);
+  assert.match(buildWarmPrompt(warmState([opening]),[]), /בלי ויכוח מחיר/u);
 });
 
 test('script and response validation reject generic writing, fabricated services, claims and false approval', () => {
