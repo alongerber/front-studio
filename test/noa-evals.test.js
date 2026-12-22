@@ -19,6 +19,11 @@ test('state machine: stage, price gate, script obligation', () => {
     if (sc.expect.noScriptOffer) assert.equal(st.scriptOfferAllowed, false, sc.id);
     if (sc.expect.objection) assert.equal(st.objection, sc.expect.objection, sc.id);
     if (sc.expect.buyingSignal) assert.equal(st.buyingSignal, sc.expect.buyingSignal, sc.id);
+    if (sc.expect.vagueMove) assert.equal(st.vagueMove, sc.expect.vagueMove, sc.id);
+    if ('budgetExhausted' in sc.expect) assert.equal(st.budgetExhausted, sc.expect.budgetExhausted, sc.id);
+    if (sc.expect.needsIsolate) assert.equal(st.needsIsolate, true, sc.id);
+    if (sc.expect.isolateConfirmed) assert.equal(st.isolateConfirmed, true, sc.id);
+    assert.ok(st.maxQuestionsBeforeScript <= 2, sc.id);
     pass++;
   }
   assert.ok(pass >= 20);
@@ -142,7 +147,7 @@ test('restraint validator: wit streak in conversation fails, plain passes', () =
   // key moment: wit allowed on objection even after a witty turn
   const obj = warmState([...history, {role:'user',content:'יקר לי'}]);
   assert.equal(obj.stage, 'objection');
-  const sharp = validateWarm('יקר יחסית למה, לתקציב או למה שזה יחזיר? על השני אני עונה בתסריט, בחינם.', obj, []);
+  const sharp = validateWarm('מובן. רק שלא תשלם שקל לפני שקראת תסריט ואישרת אותו. זה הדבר היחיד שמפריע, או שיש עוד משהו?', obj, []);
   assert.equal(sharp.ok, true, sharp.failures.join(','));
 });
 
@@ -172,7 +177,7 @@ test('lizard regression: forced question and two questions fail, simple passes',
   const two = validateWarm('יקר זה כשמשלמים לפני שמבינים. מה היית רוצה שיקרה אחרי סרטון כזה? איזו לטאה?', st, []);
   assert.equal(two.ok, false);
   assert.ok(two.failures.some(f => f.includes('יותר משאלה אחת')), two.failures.join(','));
-  const simple = validateWarm('יקר זה כשמשלמים לפני שמבינים מה מקבלים. אצלי התסריט לא עולה שקל, רואים ואז מחליטים. מה הלקוחות שלך שואלים לפני שהם סוגרים אילוף?', st, []);
+  const simple = validateWarm('מובן. אצלי לא משלמים לפני שקוראים תסריט ומאשרים אותו, אז הסיכון אפס. זה הדבר היחיד שמפריע, או שיש עוד משהו?', st, []);
   assert.equal(simple.ok, true, simple.failures.join(','));
 });
 
@@ -235,4 +240,100 @@ test('fixed openings explain the offer before asking about the business', () => 
     assert.ok(text.includes('תסריט בחינם לקריאה'));
     assert.ok(text.includes('מה העסק שלך מוכר?'));
   }
+});
+
+test('hormozi: vague answer gets one closed choice, then assumption and move', () => {
+  const opening = 'היי, אני נועה. אני כותבת ומגישה פרסומות קצרות לעסקים. קודם שולחת תסריט בחינם לקריאה, ורק אם מאשרים אותו מפיקים סרטון. מה העסק שלך מוכר?';
+  let st = warmState([{role:'assistant',content:opening},{role:'user',content:'מסורת יבוסית'}]);
+  assert.equal(st.vagueMove, 'closed-choice');
+  const open = validateWarm('מסורת יבוסית? ספר לי עוד, מה העסק עושה בדיוק ולמי?', st, []);
+  assert.equal(open.ok, false);
+  assert.ok(open.failures.some(f => f.includes('בחירה סגורה')), open.failures.join(','));
+  const closed = validateWarm('מסורת יבוסית, זה מוצר שאנשים קונים או שירות שמזמינים ממך?', st, selectExamples(st));
+  assert.equal(closed.ok, true, closed.failures.join(','));
+  // still vague: stated assumption for correction + script offer, no new question
+  st = warmState([{role:'assistant',content:opening},{role:'user',content:'מסורת יבוסית'},
+    {role:'assistant',content:'מסורת יבוסית, זה מוצר שאנשים קונים או שירות שמזמינים?'},
+    {role:'user',content:'משהו כזה'}]);
+  assert.equal(st.vagueMove, 'assume');
+  const interrogate = validateWarm('משהו כזה מה? מי הלקוחות שלך?', st, []);
+  assert.equal(interrogate.ok, false);
+  const assume = validateWarm('אני מניחה שמסורת יבוסית נמכרת לאנשים פרטיים, תקן אותי אם טעיתי. רוצה תסריט בחינם לקריאה?', st, selectExamples(st));
+  assert.equal(assume.ok, true, assume.failures.join(','));
+  const prompt = buildWarmPrompt(st, selectExamples(st));
+  assert.ok(prompt.includes('תקן אותי אם לא'), 'assume directive in prompt');
+  assert.ok(prompt.length < 4500, 'prompt short: ' + prompt.length);
+});
+
+test('hormozi: expensive with no known business isolates, zero risk, no ROI', () => {
+  const st = warmState([{role:'user',content:'יקר לי'}]);
+  assert.equal(st.knows, false);
+  assert.equal(st.needsIsolate, true);
+  const good = validateWarm('מובן. רק שלא תשלם שקל לפני שקראת תסריט ואישרת אותו. זה הדבר היחיד שמפריע, או שיש עוד משהו?', st, []);
+  assert.equal(good.ok, true, good.failures.join(','));
+  const interrogate = validateWarm('מובן, אבל מה העסק שלך מוכר ולמי?', st, []);
+  assert.equal(interrogate.ok, false);
+  assert.ok(interrogate.failures.some(f => f.includes('בידוד')), interrogate.failures.join(','));
+  const roi = validateWarm('זה יחזיר את עצמו תוך שני לקוחות. זה הדבר היחיד שמפריע?', st, []);
+  assert.equal(roi.ok, false);
+  assert.ok(roi.failures.some(f => f.includes('ROI')), roi.failures.join(','));
+  const costQ = validateWarm('כמה שווה לך לקוח אחד? התסריט בחינם. זה הדבר היחיד שמפריע?', st, []);
+  assert.equal(costQ.ok, false);
+  assert.ok(costQ.failures.some(f => f.includes('עלות לקוח')), costQ.failures.join(','));
+  // confirmed isolate with unknown business: reinforce + next step, no re-isolate
+  const confirmed = warmState([{role:'user',content:'יקר לי'},
+    {role:'assistant',content:'מובן. רק שלא תשלם שקל לפני שקראת תסריט ואישרת אותו. זה הדבר היחיד שמפריע, או שיש עוד משהו?'},
+    {role:'user',content:'כן, רק זה'}]);
+  assert.equal(confirmed.isolateConfirmed, true);
+  const reinforce = validateWarm('יפה, אז אין סיכון: קוראים תסריט בחינם ומשלמים רק אחרי אישור. מה העסק שלך מוכר?', confirmed, []);
+  assert.equal(reinforce.ok, true, reinforce.failures.join(','));
+  const again = validateWarm('זה הדבר היחיד שמפריע?', confirmed, []);
+  assert.equal(again.ok, false);
+});
+
+test('hormozi: max 2 discovery questions, then script offer (horse diapers)', () => {
+  const opening = 'היי, אני נועה. אני כותבת ומגישה פרסומות קצרות לעסקים. קודם שולחת תסריט בחינם לקריאה, ורק אם מאשרים אותו מפיקים סרטון. מה העסק שלך מוכר?';
+  let st = warmState([{role:'assistant',content:opening},{role:'user',content:'חיתולים לסוסים'}]);
+  assert.equal(st.budgetExhausted, false);
+  const label = validateWarm('הבנתי, חיתולים לסוסים. מי קונה אצלך בדרך כלל, בעלי סוסים פרטיים או חוות?', st, selectExamples(st));
+  assert.equal(label.ok, true, label.failures.join(','));
+  st = warmState([{role:'assistant',content:opening},{role:'user',content:'חיתולים לסוסים'},
+    {role:'assistant',content:'הבנתי, חיתולים לסוסים. מי קונה אצלך בדרך כלל, בעלי סוסים פרטיים או חוות?'},
+    {role:'user',content:'בעלי סוסים פרטיים'}]);
+  assert.equal(st.discoveryQs, 2);
+  assert.equal(st.budgetExhausted, true);
+  const more = validateWarm('בעלי סוסים פרטיים, הבנתי. ומה הם שואלים לפני שהם קונים חיתולים?', st, []);
+  assert.equal(more.ok, false);
+  assert.ok(more.failures.some(f => f.includes('תקציב הגילוי')), more.failures.join(','));
+  const offer = validateWarm('אז בעלי סוסים פרטיים שקונים חיתולים לסוסים. לכתוב לך תסריט בחינם לקריאה?', st, selectExamples(st));
+  assert.equal(offer.ok, true, offer.failures.join(','));
+});
+
+test('hormozi: price, discount and prompt carry value/zero-risk, no invented ROI', () => {
+  const price = warmState([{role:'user',content:'כמה עולה?'}]);
+  const goodPrice = validateWarm('590 ₪ לסרטון של כ־40 שניות. התסריט בחינם ומשלמים רק אחרי אישור. מה העסק שלך מוכר?', price, []);
+  assert.equal(goodPrice.ok, true, goodPrice.failures.join(','));
+  const barePrice = validateWarm('590 ₪.', price, []);
+  assert.equal(barePrice.ok, false);
+  const discount = warmState([{role:'user',content:'תעשי לי הנחה ואני סוגר'}]);
+  const goodDiscount = validateWarm('אין הנחות, המחיר קבוע. התסריט בחינם הוא ההוכחה. זה הדבר היחיד שמפריע, או שיש עוד משהו?', discount, []);
+  assert.equal(goodDiscount.ok, true, goodDiscount.failures.join(','));
+  for (const sc of EVAL_SCENARIOS) {
+    const st = warmState(sc.history);
+    const prompt = buildWarmPrompt(st, selectExamples(st));
+    assert.ok(prompt.length < 4500, sc.id + ' prompt short: ' + prompt.length);
+    assert.ok(prompt.includes('CLOSER'), sc.id);
+    assert.ok(prompt.includes('מקסימום 2 שאלות גילוי'), sc.id);
+    assert.ok(prompt.includes('הדבר היחיד שמפריע'), sc.id);
+  }
+});
+
+test('fallback is stage-aware, never another discovery interrogation', () => {
+  const agent = readFileSync(new URL('../lib/noa-agent.js', import.meta.url), 'utf8');
+  assert.ok(agent.includes('warmFallback(state)'), 'stage-aware fallback wired');
+  assert.ok(!agent.includes('ספר לי עוד קצת, מי קונה'), 'old interrogation fallback gone');
+  assert.ok(agent.includes('הדבר היחיד שמפריע'), 'objection fallback isolates');
+  assert.ok(agent.includes('תקן אותי אם לא'), 'vague fallback assumes and moves');
+  const html = readFileSync(new URL('../noa-test.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('מסורת יבוסית') && html.includes('חיתולים לסוסים'), 'regression chips on test page');
 });
