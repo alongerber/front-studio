@@ -288,3 +288,25 @@ test('opening never echoes the customer: clear intro, offer, one question', asyn
     assert.equal(validateWarm('אז שלום נועה. לכתוב לך תסריט בחינם לקריאה?', state, selectExamples(state)).ok, false);
   }
 });
+
+test('compliment after a fresh greeting never drags the old business back', async () => {
+  const { warmState, validateWarm, selectExamples, currentConversation } = await import('../lib/noa-warm-core.js');
+  const { warmFallback } = await import('../lib/noa-agent.js');
+  const opening = 'היי, אני נועה. אני כותבת ומגישה פרסומות קצרות לעסקים. קודם שולחת תסריט בחינם לקריאה, ורק אם מאשרים אותו מפיקים סרטון. מה העסק שלך מוכר?';
+  const history = [
+    {role:'user',content:'חיתולים לסוסים'},
+    {role:'assistant',content:'חיתולים לסוסים, מי קונה אצלך?'},
+    {role:'user',content:'שלום נועה'},
+    {role:'assistant',content:opening},
+    {role:'user',content:'את מהממת'},
+  ];
+  assert.equal(currentConversation(history).length, 3);
+  const state = warmState(history);
+  assert.equal(state.compliment, true);
+  assert.equal(state.knows, false);
+  assert.equal(state.hasBusinessSignal, false);
+  assert.doesNotMatch(state.facts.joined, /חיתולים|סוסים/);
+  assert.equal(warmFallback(state), 'תודה. מה העסק שלך מוכר?');
+  assert.equal(validateWarm('תודה. מה העסק שלך מוכר?', state, selectExamples(state)).ok, true);
+  assert.equal(validateWarm('חיתולים לסוסים זה לא משהו שרואים כל יום. רוצה תסריט קצר בחינם שיפתיע גם את הרוכבים הכי ותיקים?', state, selectExamples(state)).ok, false);
+});
