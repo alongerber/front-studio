@@ -362,4 +362,10 @@ test('final refinement: empty twice, second no, banned filler, script shape', ()
   assert.equal(validateWarm(script, scriptState, [], { isScript: true, minScriptWords: 60 }).ok, true);
   const invention = script.replace('בואו למאפייה', 'יש משלוח עד הבית');
   assert.equal(validateWarm(invention, scriptState, [], { isScript: true, minScriptWords: 60 }).ok, false);
+  const reservation = script.replace('בואו למאפייה', 'אני שמה לכם חלה בצד');
+  const messageOnly = warmState([{ role: 'user', content: 'מאפייה, חלות לשישי. שיכתבו לי בוואטסאפ כמה חלות הם צריכים. תכתבי תסריט.' }]);
+  assert.ok(validateWarm(reservation, messageOnly, [], { isScript: true, minScriptWords: 60 }).failures
+    .includes('שמירת מוצר או שריון שלא אושרו בבריף'));
+  const saveProduct = warmState([{ role: 'user', content: 'מאפייה, חלות לשישי. אנחנו שומרים חלות בצד למי שכותב בוואטסאפ. תכתבי תסריט.' }]);
+  assert.equal(validateWarm(reservation, saveProduct, [], { isScript: true, minScriptWords: 60 }).ok, true);
 });
