@@ -40,7 +40,7 @@ beforeEach(async () => {
       const payload=JSON.parse(opts.body);calls.push(payload);
       if (model===null) return Response.json({error:{type:'quota'}},{status:402});
       let result;
-      if (payload.response_format.json_schema.name === 'noa_comedy_review') {
+      if (payload.response_format?.json_schema.name === 'noa_comedy_review') {
         const latest=JSON.parse(payload.messages.at(-1).content);
         result=review(payload,Array.isArray(latest) ? latest : latest.drafts);
       } else {
