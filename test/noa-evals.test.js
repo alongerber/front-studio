@@ -45,6 +45,7 @@ test('script and response validation reject generic writing, fabricated services
     ['אופניים חשמליים שלנו במשלוח תוך 20 דקות ואחריות לכל החיים. עמד בציפיות?', true, /שירות|מספר/u],
     ['האופניים מתקפלים בשנייה ואפשר להטעין אותם בלי שקע. עמד בציפיות?', true, /מפרט חשמל.*זמן פעולה/u],
     ['מכינים לחמים קריספיים שמגיעים טריים. עמד בציפיות?', true, /טריות.*מרקם/u],
+    ['לא תצטרכו לשכנע מישהו שניקיתם, מספיק להריח את הניחוח. עמד בציפיות?', true, /ריח אינו הוכחה/u],
     [Array(75).fill('משהו').join(' ') + ' עמד בציפיות?', true, /גנרי/u],
     [Array(100).fill('אופניים').join(' ') + ' עמד בציפיות?', true, /אורך/u],
     ['מה העסק מוכר? ואיך קוראים לו?', false, /יותר משאלה/u],
@@ -63,6 +64,15 @@ test('script and response validation reject generic writing, fabricated services
   assert.match(validateWarm(examples[0].text, state, examples).failures.join(' '), /העתקה/u);
   const rhetorical = 'מי שוב מאחר? ' + Array(36).fill('אופניים חשמליים').join(' ') + ' עמד בציפיות?';
   assert.doesNotMatch(validateWarm(rhetorical,state,[],{isScript:true}).failures.join(' '), /יותר משאלה/u);
+});
+
+test('criticism of a delivered draft requests a fresh premise using the same business facts', () => {
+  const draft=noa(Array(70).fill('מילה').join(' ') + ' עמד בציפיות?');
+  const state=warmState([...ready,draft,user('תסריט מאולץ ממש')]);
+  assert.equal(state.mustScript,true);
+  assert.equal(state.wantsNewPremise,true);
+  assert.equal(state.brief.offer,'אופניים חשמליים');
+  assert.doesNotMatch(state.facts.joined,/מאולץ|מילה/u);
 });
 
 test('after two distinct discovery questions, a known business receives the script immediately', () => {

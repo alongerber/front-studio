@@ -18,21 +18,32 @@ import { effectiveStage, setStage, deliverNoa, recordNoaRevision, recordNoaDocum
 const site='היי נועה, הגעתי מהמודעה דרך האתר (ב). העסק שלי: וילה למסיבות רווקים';
 const opening=noaIntroduction + ' מה העסק שלך מוכר?';
 const a='972500008001', b='972500008002';
-const script='בקבוצת הרווקים כולם מוכנים לדאוג למוזיקה, לאלכוהול ולמצב רוח ממש טוב. אף אחד לא מוכן לכתוב את ההודעה שמתחילה בשאלה של מי הרכב הגדול ומי מביא את כולם. זה בדיוק הרגע שבו מישהו שולח תמונה של וילה למסיבות רווקים, וכל הקבוצה סוף סוף מדברת על אותו מקום. תראו אם זה המקום שבא לכם לבלות בו, ואם כן שלחו הודעה עם התאריך שלכם. על השאר תחליטו בקבוצה, או שתפתחו עוד קבוצה. עמד בציפיות?';
+const scene='בקבוצת הרווקים כולם מוכנים לדאוג למוזיקה, לאלכוהול ולמצב רוח ממש טוב. אף אחד לא מוכן לכתוב את ההודעה שמתחילה בשאלה של מי הרכב הגדול ומי מביא את כולם. זה בדיוק הרגע שבו מישהו שולח תמונה של וילה למסיבות רווקים, וכל הקבוצה סוף סוף מדברת על אותו מקום.';
+const payoff='על השאר תחליטו בקבוצה, או שתפתחו עוד קבוצה. גם ככה כולם כבר השתקו את הראשונה.';
+const endCard='וילה למסיבות רווקים. שלחו הודעה עם התאריך שלכם.';
+const script=[scene,payoff,endCard,'עמד בציפיות?'].join(' ');
 const req=(handler,path,body)=>call(handler,'POST',path,{body});
-let sent, calls, model, original, seq;
+let sent, calls, model, review, original, seq;
 beforeEach(async () => {
   await freshDb();
   Object.assign(process.env,{NOA_WARM_FLOW:'true',AI_GATEWAY_API_KEY:'mock-only',WA_MODE:'live',WA_PHONE_ID:'12345',WA_CONNECTION_ID:'connection-1',
     WA_META_TOKEN:'fake-meta',WA_FORWARD_SECRET:'forward-test',WA_ELEVENLABS_REPLY_SECRET:'test-only-secret'});
   sent=[];calls=[];seq=0;original=globalThis.fetch;
-  model = () => ({reply:opening,script:'',brief_quote:''});
+  model = () => ({drafts:[]});
+  review = (_payload,input) => ({reviews:input.map(draft=>({id:draft.id,issue:'pass',observation:'הקבוצה סוף סוף בוחרת מקום.'}))});
   globalThis.fetch=async(url,opts)=>{
     const u=new URL(String(url));
     if (u.hostname==='ai-gateway.vercel.sh') {
       const payload=JSON.parse(opts.body);calls.push(payload);
       if (model===null) return Response.json({error:{type:'quota'}},{status:402});
-      return Response.json({choices:[{message:{content:JSON.stringify(model(payload))},finish_reason:'stop'}]});
+      let result;
+      if (payload.response_format.json_schema.name === 'noa_comedy_review') {
+        const latest=JSON.parse(payload.messages.at(-1).content);
+        result=review(payload,Array.isArray(latest) ? latest : latest.drafts);
+      } else {
+        result=model(payload);
+      }
+      return Response.json({choices:[{message:{content:JSON.stringify(result)},finish_reason:'stop'}]});
     }
     if (u.hostname==='graph.facebook.com' && u.pathname.endsWith('/messages')) {
       const payload=JSON.parse(opts.body);sent.push(payload);
@@ -62,6 +73,8 @@ async function say(text,from=a,referral=null,id) {
 const draftCode = async (phone = a) => (await sql(
   'SELECT noa_draft_code FROM wa_messages WHERE contact_id=(SELECT contact_id FROM wa_chats WHERE phone=$1) AND noa_draft_code IS NOT NULL ORDER BY created_at DESC LIMIT 1',[phone]))[0]?.noa_draft_code;
 const studio=()=>({reply:'',script,brief_quote:'וילה למסיבות רווקים',action_quote:'שלחו הודעה עם התאריך שלכם'});
+const candidate = (overrides={}) => ({scene,payoff,end_card:endCard,action_quote:studio().action_quote,extra_beat:'', ...overrides});
+const writer = () => ({drafts:[candidate()]});
 
 test('end-to-end: tagged WhatsApp → revised free draft → exact approval → same checkout → verified capture and fulfillment',async()=>{
   await say(site);
@@ -70,7 +83,7 @@ test('end-to-end: tagged WhatsApp → revised free draft → exact approval → 
   assert.match(price,/^590 ₪/);
   assert.match(price,/590 ₪ במקום 990 ₪ לעשרת העסקים הראשונים/);
   assert.equal(calls.length,0);
-  model=studio;
+  model=writer;
   const first = await say('תכתבי לי תסריט מלא');
   const firstCode=await draftCode();
   assert.match(first,/עמד בציפיות\?$/u);
@@ -78,7 +91,7 @@ test('end-to-end: tagged WhatsApp → revised free draft → exact approval → 
   model=()=>({reply:'מחמאה לא עולה כסף. אם תרצה להפיק, השורה לאישור מחכה בטיוטה.',script:'',brief_quote:''});
   assert.doesNotMatch(await say('אהבתי, כן'),/https?:/);
   assert.doesNotMatch(await say('שלחי לי קישור לתשלום'),/https?:/);
-  model=()=>({...studio(),script:script.replace('מוזיקה','פלייליסט')});
+  model=()=>({drafts:[candidate({scene:scene.replace('מוזיקה','פלייליסט')})]});
   const second=await say('תכתבי טיוטה חדשה');
   assert.match(second,/עמד בציפיות\?$/u);
   const secondCode=await draftCode();
@@ -127,7 +140,7 @@ test('end-to-end: tagged WhatsApp → revised free draft → exact approval → 
 
 test('a new draft closes an already open checkout in both the buyer and provider approval paths',async()=>{
   await say(site);
-  model=studio;
+  model=writer;
   await say('תכתבי תסריט');
   const first=await draftCode();
   const token=(await say('מאשרת את התסריט '+first)).match(/#w=([^\s]+)/u)?.[1];
@@ -154,7 +167,7 @@ test('direct ad route keeps the draft and receipt; a pending capture enters prod
   process.env.NOTIFY_TEST_RECIPIENTS='unit@example.test';
   const referral={source_type:'ad',source_id:'120253469095480391'};
   await say('היי, ראיתי את הסרטון של נועה. העסק שלי: וילה למסיבות רווקים',a,referral);
-  model=studio;
+  model=writer;
   await say('תכתבי תסריט');
   const first=await draftCode();
   await forward(()=>({statuses:[{status:'delivered',id:'mock-out-2'}]}));
@@ -257,7 +270,7 @@ test('draft validator rejects contextless script and accepts explicit opt-in; un
 
 test('dashboard preserves missing warm measurements; live registration enables dated journey rows',async()=>{
   await say(site);
-  model=studio;
+  model=writer;
   await say('תכתבי לי טיוטה מלאה');
   await say('מאשר את התסריט ' + await draftCode());
   await sql(`INSERT INTO noa_media_flights(environment,campaign,channel,starts_at,ends_at,budget_ils,delivery,checked_at)
@@ -343,9 +356,9 @@ test('WhatsApp answers a personal compliment and a compound price question witho
 test('a direct question pauses the sale and a later yes cannot approve a prior draft', async () => {
   assert.match(await say('היי נועה'), /מה העסק שלך מוכר\?$/u);
   assert.match(await say('אני משכיר וילה למסיבות רווקים'), /איך קוראים לעסק\?$/u);
-  model=studio;
+  model=writer;
   assert.equal(await say('מקום לשישי'), script);
-  assert.equal(calls.length,1);
+  assert.equal(calls.length,3);
 
   const info=await say('אני צריך פרטים עליכם');
   assert.match(info,/אנחנו FRONT.*עריכה.*כתוביות/u);
@@ -357,27 +370,58 @@ test('a direct question pauses the sale and a later yes cannot approve a prior d
   assert.match(await say('מאשר את התסריט ' + code), /#w=/u);
 });
 
-test('a short draft uses a generated scene line before its single call to action', async () => {
+test('a short draft uses a generated beat before the payoff and its single call to action', async () => {
   await say(site);
-  const action = 'שלחו הודעה עם התאריך שלכם.';
   const extra = 'עד שהקבוצה תחליט על השאר, לפחות יש לה מקום לדבר עליו.';
-  const story = script.split(/\s+/u).slice(0,56).join(' ').replace(/[.,!?]$/u,'') + '.';
-  model=()=>({script:story + ' ' + action,action_quote:action,extra_line:extra});
+  const story = 'אחד הרווקים פותח קבוצה ושואל מי סוגר את המקום. שלושה כותבים אני. ארבע הודעות אחר כך כולם רבים על המוזיקה ועדיין אין כתובת. חבר אחד שולח תמונה של וילה למסיבות רווקים. לרגע נדמה שהקבוצה באמת עומדת להחליט.';
+  model=()=>({drafts:[candidate({scene:story,extra_beat:extra})]});
   const draft = await say('תכתבי תסריט');
   assert.match(draft,/עמד בציפיות\?$/u);
-  assert.ok(draft.includes(extra + ' ' + action));
+  assert.ok(draft.includes(extra + ' ' + payoff));
   assert.ok(draft.split(/\s+/u).length >= 70);
-  assert.equal(calls.length,1);
+  assert.equal(calls.length,3);
 });
 
-test('two rejected drafts fall back to a script grounded in the completed brief', async () => {
+test('two invalid drafts do not create a payable script or a generic fallback', async () => {
   await say(site);
-  model=()=>({script:script.replace('לאלכוהול','למשלוח מהיר'),action_quote:studio().action_quote});
+  model=()=>({drafts:[candidate({scene:scene.replace('לאלכוהול','למשלוח מהיר')})]});
   const text=await say('שם העסק שלי מקום לשישי');
-  assert.match(text,/וילה למסיבות רווקים.*עמד בציפיות\?$/u);
+  assert.match(text,/נסי שוב/u);
   assert.doesNotMatch(text,/משלוח|590|https?:/u);
-  assert.ok(text.split(/\s+/u).length >= 70 && text.split(/\s+/u).length <= 100);
+  assert.equal(await draftCode(),undefined);
   assert.equal(calls.length,2);
+});
+
+test('a reader sees only the scene, and only a checked alternate becomes an approvable draft', async () => {
+  await say(site);
+  model=()=>({drafts:[candidate(),candidate({payoff:'החבר שמינה את עצמו לדיג׳יי מצמיד את הרמקול לכיסא שלו, כאילו זה הסיכום היחיד שהצליח לחלץ מהקבוצה.'})]});
+  review = (payload,input) => {
+    const incoming=JSON.parse(payload.messages.at(-1).content);
+    if (Array.isArray(incoming)) {
+      assert.deepEqual(Object.keys(incoming[0]),['id','scene']);
+      assert.doesNotMatch(incoming[0].scene,/שלחו הודעה/u);
+      return {reviews:input.map(({id})=>({id,issue:id==='A'?'predictable':'pass',observation:'המינוי העצמי מסגיר אותו בלי הסבר.'}))};
+    }
+    assert.equal(incoming.brief.offer,'וילה למסיבות רווקים');
+    assert.deepEqual(input.map(({id})=>id),['B']);
+    assert.equal(input[0].end_card,endCard);
+    return {reviews:[{id:'B',issue:'pass',observation:'הווילה נחוצה לבחירה של הקבוצה.'}]};
+  };
+  const text=await say('תכתבי תסריט');
+  assert.match(text,/מצמיד את הרמקול לכיסא שלו/u);
+  assert.doesNotMatch(text,/השתיקו את הראשונה/u);
+  assert.ok(await draftCode());
+  assert.match(await say('כן'),/#w=/u);
+});
+
+test('a rejected reveal causes a different attempt and never sends the rejected draft', async () => {
+  await say(site);
+  model=writer;
+  review=(_payload,input)=>({reviews:input.map(draft=>({id:draft.id,issue:draft.end_card?'unsupported_claim':'pass',observation:'השורה האחרונה מוסיפה יתרון שלא נמסר.'}))});
+  assert.match(await say('תכתבי תסריט'),/נסי שוב/u);
+  assert.equal(await draftCode(),undefined);
+  assert.equal(calls.length,6);
+  assert.match(calls[3].messages.at(-1).content,/unsupported_claim/u);
 });
 
 test('the tenth launch place is held by an approved link, while prior test sales do not take a place', async () => {
@@ -389,7 +433,7 @@ test('the tenth launch place is held by an approved link, while prior test sales
     FROM wa_chats WHERE contact_id LIKE 'launch-fixture-%'`);
   await sql(`INSERT INTO wa_checkout_links(id,environment,contact_id,product,order_id)
     SELECT gen_random_uuid(),'test',order_id,'noa_590',order_id FROM orders WHERE order_id LIKE 'launch-fixture-%'`);
-  model=studio;
+  model=writer;
   assert.match(await say('תכתבי תסריט'),/עמד בציפיות\?$/u);
   assert.match(await say('כן'),/#w=/u);
   assert.match(await say(site,b),/איך קוראים לעסק\?$/u);
