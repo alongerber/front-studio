@@ -185,6 +185,20 @@ test('only the enrolled owner can use the trial command, duplicate delivery and 
   }finally{globalThis.fetch=previous;delete process.env.AI_GATEWAY_API_KEY;}
 });
 
+test('allowlisted tester phone starts the Noa trial without the QA code; others do not',async()=>{
+  process.env.WA_MODE='live';
+  process.env.WA_TESTER_PHONES='050-0000001';
+  try{
+    assert.equal((await send(inbound,incoming('tester-start','בדיקת נועה'))).status,200);
+    assert.match(metaCalls().at(-1).body.text.body,/נועה/);
+    const row=(await sql("SELECT is_test,noa_pilot_eligible,noa_pilot_active FROM wa_chats WHERE contact_id='972500000001'"))[0];
+    assert.deepEqual([row.is_test,row.noa_pilot_eligible,row.noa_pilot_active],[true,true,true]);
+    await send(inbound,incoming('stranger-start','בדיקת נועה','972500000002'));
+    const other=(await sql("SELECT is_test,noa_pilot_eligible,noa_pilot_active FROM wa_chats WHERE contact_id='972500000002'"))[0];
+    assert.deepEqual([other.is_test,other.noa_pilot_eligible,other.noa_pilot_active],[false,false,false]);
+  }finally{delete process.env.WA_TESTER_PHONES;}
+});
+
 test('public Noa source uses a new history, blocks old sales tools and gives perfume back its own route',async()=>{
   process.env.WA_MODE='live';
   const {salesChat,salesToken}=await import('../lib/wa-sales.js');
