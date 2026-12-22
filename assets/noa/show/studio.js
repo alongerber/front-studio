@@ -186,6 +186,62 @@ tabs.forEach((tab, index) => {
 });
 
 const cinema = id('cinema');
+const heroReel = id('hero-reel');
+const heroToggle = id('hero-reel-toggle');
+const masthead = heroReel.closest('.masthead');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const connection = navigator.connection;
+let heroVisible = true;
+let heroOptedIn = false;
+let heroPaused = false;
+
+function updateHeroToggle() {
+  heroToggle.setAttribute('aria-label', heroReel.paused ? 'ניגון סרטון הפתיחה' : 'השהיית סרטון הפתיחה');
+  heroToggle.firstElementChild.textContent = heroReel.paused ? '▶' : 'Ⅱ';
+}
+
+function syncHeroReel() {
+  const autoplay = !reducedMotion.matches && !connection?.saveData &&
+    !['slow-2g', '2g', '3g'].includes(connection?.effectiveType);
+  if (!heroVisible || heroPaused || cinema.open || document.visibilityState !== 'visible' || (!heroOptedIn && !autoplay)) {
+    heroReel.pause();
+    return;
+  }
+  if (!heroReel.hasAttribute('src')) heroReel.src = heroReel.dataset.src;
+  heroReel.muted = true;
+  heroReel.play().catch(updateHeroToggle);
+}
+
+heroToggle.hidden = false;
+heroToggle.addEventListener('click', () => {
+  heroOptedIn = heroReel.paused;
+  heroPaused = !heroOptedIn;
+  syncHeroReel();
+});
+heroReel.addEventListener('playing', () => { masthead.dataset.reelReady = ''; });
+heroReel.addEventListener('play', updateHeroToggle);
+heroReel.addEventListener('pause', updateHeroToggle);
+heroReel.addEventListener('error', () => {
+  heroPaused = true;
+  heroToggle.hidden = true;
+  delete masthead.dataset.reelReady;
+  heroReel.removeAttribute('src');
+  heroReel.load();
+}, { once: true });
+reducedMotion.addEventListener?.('change', () => {
+  heroOptedIn = false;
+  syncHeroReel();
+});
+document.addEventListener('visibilitychange', syncHeroReel);
+if ('IntersectionObserver' in window) {
+  new IntersectionObserver(([entry]) => {
+    heroVisible = entry.isIntersecting;
+    syncHeroReel();
+  }, { threshold: .05 }).observe(heroReel);
+} else {
+  syncHeroReel();
+}
+
 const videos = [...cinema.querySelectorAll('video')];
 let opener, startTimer;
 const demo = id('hero-demo');
@@ -249,6 +305,7 @@ for (const trigger of document.querySelectorAll('[data-player]')) {
     delete player.dataset.started;
     player.currentTime = 0;
     cinema.showModal();
+    syncHeroReel();
     clearTimeout(startTimer);
     startTimer = setTimeout(() => {
       if (cinema.open && !player.dataset.started && document.visibilityState === 'visible') window.FRONT?.diagnostic?.(kind + '_slow');
@@ -263,6 +320,7 @@ cinema.addEventListener('click', event => { if (event.target === cinema) cinema.
 cinema.addEventListener('close', () => {
   clearTimeout(startTimer);
   for (const video of videos) video.pause();
+  syncHeroReel();
   opener?.focus({preventScroll: true});
 });
 function openLinkedSection() {

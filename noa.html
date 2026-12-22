@@ -11,11 +11,11 @@
   <meta property="og:image" content="https://front-studio.vercel.app/assets/noa/editorial/noa-cover.webp">
   <link rel="preload" href="/assets/noa/editorial/frank-display.woff" as="font" type="font/woff" crossorigin>
   <link rel="stylesheet" href="/assets/noa/show/studio.css?v=9">
-  <link rel="stylesheet" href="/assets/noa/show/telephone-hero.css?v=2">
+  <link rel="stylesheet" href="/assets/noa/show/telephone-hero.css?v=3">
   <link rel="stylesheet" href="/assets/noa/show/samples.css?v=1">
   <script defer src="/assets/diagnostics.js?v=11"></script>
   <script defer src="/assets/front.js?v=noa10"></script>
-  <script type="module" src="/assets/noa/show/studio.js?v=17"></script>
+  <script type="module" src="/assets/noa/show/studio.js?v=18"></script>
 </head>
 <body data-offer="noa">
 <a class="skip" href="#main">דילוג לתוכן</a>
@@ -29,6 +29,8 @@
       <source media="(max-width: 700px)" srcset="/assets/noa/editorial/noa-cover-mobile.webp">
       <img src="/assets/noa/editorial/noa-cover.webp" width="1600" height="900" fetchpriority="high" alt="">
     </picture>
+    <video class="mast-reel" id="hero-reel" muted loop playsinline preload="none" data-src="/assets/noa/hero-loop-v2.mp4" aria-hidden="true"></video>
+    <button class="mast-reel-toggle" id="hero-reel-toggle" type="button" hidden aria-label="ניגון סרטון הפתיחה"><span aria-hidden="true">▶</span></button>
     <div class="mast-frame wrap">
       <div class="mast-copy">
         <p class="mast-kicker">פרסומת לעסק שלך <i aria-hidden="true"></i> <bdi>590 ₪</bdi></p>
