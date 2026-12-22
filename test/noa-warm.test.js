@@ -274,3 +274,17 @@ test('media gets an honest words-please reply, never silence; tester phone is pi
   assert.deepEqual([chat.is_test,chat.noa_pilot_eligible,chat.handoff_at],[true,true,null]);
   delete process.env.WA_TESTER_PHONES;
 });
+
+test('opening never echoes the customer: clear intro, offer, one question', async () => {
+  const { warmState, validateWarm, selectExamples } = await import('../lib/noa-warm-core.js');
+  const fixed = 'היי, אני נועה. אני כותבת ומגישה פרסומות קצרות לעסקים. קודם שולחת תסריט בחינם לקריאה, ורק אם מאשרים אותו מפיקים סרטון. מה העסק שלך מוכר?';
+  for (const history of [
+    [{role:'user',content:'שלום נועה'}],
+    [{role:'user',content:'שלום נועה'},{role:'assistant',content:'אז שלום נועה. לכתוב לך תסריט בחינם לקריאה?'},{role:'user',content:'איך קוראים לך?'}],
+  ]) {
+    const state = warmState(history);
+    assert.equal(state.needsOfferExplanation, true);
+    assert.equal(validateWarm(fixed, state, selectExamples(state)).ok, true);
+    assert.equal(validateWarm('אז שלום נועה. לכתוב לך תסריט בחינם לקריאה?', state, selectExamples(state)).ok, false);
+  }
+});
