@@ -5,7 +5,7 @@ import { warmState } from '../lib/noa-warm-core.js';
 import { pacingPlan } from '../lib/noa-delay.js';
 
 // Preview-only sandbox for Alon to chat with the new Noa.
-// No WhatsApp send, no payment, no DB writes. Disabled in production.
+// No WhatsApp sends or payments. Disabled in production.
 // The preview simulates approval without issuing a payable link.
 export const config = { maxDuration: 30 };
 
@@ -31,5 +31,5 @@ export const POST = handle(async request => {
   if (isPlainYes(latest.content) && state.brief.lastDraft >= 0 && state.brief.lastDraft === state.history.length - 2)
     return paced(launchPriceText + '. בהדגמה השלב הבא הוא קישור לתשלום. התסריט שאישרת הוא זה שנפיק.', false);
   const result = await warmNoaReply(history);
-  return paced(result.text, result.script);
+  return paced(result.text, result.script, result.reason ? { fallback:true, reason:result.reason } : {});
 });
