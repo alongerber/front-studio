@@ -320,8 +320,10 @@ test('WhatsApp answers a personal compliment and a compound price question witho
   assert.doesNotMatch(price, /חיתולים|סוסים|https?:/u);
   assert.equal(calls.length, callsBefore);
 
-  await say('שלום נועה');
+  await say('היי נועה');
   const callsAfterGreeting = calls.length;
+  await sql(`UPDATE wa_messages SET message_at = date_trunc('second',now()) - INTERVAL '1 second' +
+    CASE WHEN direction='out' THEN INTERVAL '500 milliseconds' ELSE INTERVAL '0 seconds' END`);
   assert.equal(await say('את מהממת'), 'תודה. מה העסק שלך מוכר?');
   assert.equal(calls.length, callsAfterGreeting);
   assert.equal((await sql('SELECT count(*)::int AS n FROM wa_messages WHERE noa_draft_code IS NOT NULL'))[0].n, 0);
