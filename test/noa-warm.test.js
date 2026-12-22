@@ -18,10 +18,12 @@ import { effectiveStage, setStage, deliverNoa, recordNoaRevision, recordNoaDocum
 const site='היי נועה, הגעתי מהמודעה דרך האתר (ב). העסק שלי: וילה למסיבות רווקים';
 const opening=noaIntroduction + ' מה העסק שלך מוכר?';
 const a='972500008001', b='972500008002';
-const scene='בקבוצת הרווקים כולם מוכנים לדאוג למוזיקה, לאלכוהול ולמצב רוח ממש טוב. אף אחד לא מוכן לכתוב את ההודעה שמתחילה בשאלה של מי הרכב הגדול ומי מביא את כולם. זה בדיוק הרגע שבו מישהו שולח תמונה של וילה למסיבות רווקים, וכל הקבוצה סוף סוף מדברת על אותו מקום.';
+const scene='בקבוצת הרווקים כולם מוכנים לדאוג למוזיקה, לאלכוהול ולמצב רוח ממש טוב. אף אחד לא מוכן לכתוב את ההודעה שמתחילה בשאלה של מי הרכב הגדול ומי מביא את כולם. אחד מקליד לרגע ומוחק את ההודעה.';
+const productBeat='אחד מהם פותח תמונה של וילה למסיבות רווקים, וכל הקבוצה סוף סוף מדברת על אותו מקום.';
+const evidence='פותח תמונה של וילה למסיבות רווקים';
 const payoff='על השאר תחליטו בקבוצה, או שתפתחו עוד קבוצה. גם ככה כולם כבר השתקו את הראשונה.';
 const endCard='וילה למסיבות רווקים. שלחו הודעה עם התאריך שלכם.';
-const script=[scene,payoff,endCard,'עמד בציפיות?'].join(' ');
+const script=[scene,productBeat,payoff,endCard,'עמד בציפיות?'].join(' ');
 const req=(handler,path,body)=>call(handler,'POST',path,{body});
 let sent, calls, model, review, original, seq;
 beforeEach(async () => {
@@ -30,7 +32,7 @@ beforeEach(async () => {
     WA_META_TOKEN:'fake-meta',WA_FORWARD_SECRET:'forward-test',WA_ELEVENLABS_REPLY_SECRET:'test-only-secret'});
   sent=[];calls=[];seq=0;original=globalThis.fetch;
   model = () => ({drafts:[]});
-  review = (_payload,input) => ({reviews:input.map(draft=>({id:draft.id,issue:'pass',observation:'הקבוצה סוף סוף בוחרת מקום.'}))});
+  review = (_payload,input) => ({reviews:input.map(draft=>({id:draft.id,issue:'pass',observation:'הקבוצה סוף סוף בוחרת מקום.',evidence}))});
   globalThis.fetch=async(url,opts)=>{
     const u=new URL(String(url));
     if (u.hostname==='ai-gateway.vercel.sh') {
@@ -73,7 +75,7 @@ async function say(text,from=a,referral=null,id) {
 const draftCode = async (phone = a) => (await sql(
   'SELECT noa_draft_code FROM wa_messages WHERE contact_id=(SELECT contact_id FROM wa_chats WHERE phone=$1) AND noa_draft_code IS NOT NULL ORDER BY created_at DESC LIMIT 1',[phone]))[0]?.noa_draft_code;
 const studio=()=>({reply:'',script,brief_quote:'וילה למסיבות רווקים',action_quote:'שלחו הודעה עם התאריך שלכם'});
-const candidate = (overrides={}) => ({scene,payoff,end_card:endCard,action_quote:studio().action_quote,extra_beat:'', ...overrides});
+const candidate = (overrides={}) => ({scene,product_beat:productBeat,payoff,end_card:endCard,action_quote:studio().action_quote,extra_beat:'', ...overrides});
 const writer = () => ({drafts:[candidate()]});
 
 test('end-to-end: tagged WhatsApp → revised free draft → exact approval → same checkout → verified capture and fulfillment',async()=>{
@@ -373,7 +375,7 @@ test('a direct question pauses the sale and a later yes cannot approve a prior d
 test('a short draft uses a generated beat before the payoff and its single call to action', async () => {
   await say(site);
   const extra = 'עד שהקבוצה תחליט על השאר, לפחות יש לה מקום לדבר עליו.';
-  const story = 'אחד הרווקים פותח קבוצה ושואל מי סוגר את המקום. שלושה כותבים אני. ארבע הודעות אחר כך כולם רבים על המוזיקה ועדיין אין כתובת. חבר אחד שולח תמונה של וילה למסיבות רווקים. לרגע נדמה שהקבוצה באמת עומדת להחליט.';
+  const story = 'בקבוצת הרווקים אף אחד לא מחליט איפה נפגשים. כל פעם שעולה מקום חדש מישהו מחזיר את הדיון למוזיקה.';
   model=()=>({drafts:[candidate({scene:story,extra_beat:extra})]});
   const draft = await say('תכתבי תסריט');
   assert.match(draft,/עמד בציפיות\?$/u);
@@ -401,6 +403,23 @@ test('the last line must give the viewer a next step toward the advertiser', asy
   assert.equal(calls.length,2);
 });
 
+test('mentioning the product only in the closing card cannot qualify as a filmed product beat', async () => {
+  await say(site);
+  model=()=>({drafts:[candidate({product_beat:'אחד החברים מראה לכולם את הטלפון שלו. כולם מסתכלים וממשיכים לדבר באותו קצב.'})]});
+  assert.match(await say('תכתבי תסריט'),/נסי שוב/u);
+  assert.equal(await draftCode(),undefined);
+  assert.equal(calls.length,2);
+});
+
+test('an approving review needs a real quote from the product action', async () => {
+  await say(site);
+  model=writer;
+  review=(_payload,input)=>({reviews:input.map(draft=>({id:draft.id,issue:'pass',observation:'הם מתאספים אצל הכלה.',evidence:'הכלה פותחת את הדלת'}))});
+  assert.match(await say('תכתבי תסריט'),/נסי שוב/u);
+  assert.equal(await draftCode(),undefined);
+  assert.equal(calls.length,4);
+});
+
 test('a reader sees only the scene, and only a checked alternate becomes an approvable draft', async () => {
   await say(site);
   model=()=>({drafts:[candidate(),candidate({payoff:'החבר שמינה את עצמו לדיג׳יי מצמיד את הרמקול לכיסא שלו, כאילו זה הסיכום היחיד שהצליח לחלץ מהקבוצה.'})]});
@@ -409,12 +428,12 @@ test('a reader sees only the scene, and only a checked alternate becomes an appr
     if (Array.isArray(incoming)) {
       assert.deepEqual(Object.keys(incoming[0]),['id','scene']);
       assert.doesNotMatch(incoming[0].scene,/שלחו הודעה/u);
-      return {reviews:input.map(({id})=>({id,issue:id==='A'?'predictable':'pass',observation:'המינוי העצמי מסגיר אותו בלי הסבר.'}))};
+      return {reviews:input.map(({id})=>({id,issue:id==='A'?'predictable':'pass',observation:'המינוי העצמי מסגיר אותו בלי הסבר.',evidence}))};
     }
     assert.equal(incoming.brief.offer,'וילה למסיבות רווקים');
     assert.deepEqual(input.map(({id})=>id),['B']);
     assert.equal(input[0].end_card,endCard);
-    return {reviews:[{id:'B',issue:'pass',observation:'הווילה נחוצה לבחירה של הקבוצה.'}]};
+    return {reviews:[{id:'B',issue:'pass',observation:'הווילה נחוצה לבחירה של הקבוצה.',evidence}]};
   };
   const text=await say('תכתבי תסריט');
   assert.match(text,/מצמיד את הרמקול לכיסא שלו/u);
@@ -426,7 +445,7 @@ test('a reader sees only the scene, and only a checked alternate becomes an appr
 test('a rejected reveal causes a different attempt and never sends the rejected draft', async () => {
   await say(site);
   model=writer;
-  review=(_payload,input)=>({reviews:input.map(draft=>({id:draft.id,issue:draft.end_card?'unsupported_claim':'pass',observation:'השורה האחרונה מוסיפה יתרון שלא נמסר.'}))});
+  review=(_payload,input)=>({reviews:input.map(draft=>({id:draft.id,issue:draft.end_card?'unsupported_claim':'pass',observation:'השורה האחרונה מוסיפה יתרון שלא נמסר.',evidence}))});
   assert.match(await say('תכתבי תסריט'),/נסי שוב/u);
   assert.equal(await draftCode(),undefined);
   assert.equal(calls.length,6);
