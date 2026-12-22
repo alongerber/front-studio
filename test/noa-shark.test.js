@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { warmVoice, unpackWarmReply } from '../lib/noa-agent.js';
+import { warmVoice, unpackWarmReply, warmFallback } from '../lib/noa-agent.js';
 import { isSimplePriceQuestion, isNoContact, offerText } from '../lib/noa-warm.js';
 
 test('warmVoice is a short sharp core with objection examples and hard rules', () => {
@@ -12,6 +12,8 @@ test('warmVoice is a short sharp core with objection examples and hard rules', (
 test('price and opt-out are handled deterministically, not by the model', () => {
   assert.equal(isSimplePriceQuestion('מחיר?'), true);
   assert.match(offerText, /^590 ₪/);
+  assert.equal(warmFallback({stage:'price'}), offerText + ' מה העסק שלך מוכר?');
+  assert.doesNotMatch(offerText, /990|הראשונים/);
   assert.equal(isNoContact('לא מעוניין'), true);
   assert.equal(isNoContact('תפסיקי לשלוח'), true);
 });

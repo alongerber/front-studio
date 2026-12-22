@@ -17,7 +17,7 @@ import { effectiveStage, setStage, deliverNoa, recordNoaRevision, recordNoaDocum
 
 const site='היי נועה, הגעתי מהמודעה דרך האתר (ב). העסק שלי: וילה למסיבות רווקים';
 const a='972500008001', b='972500008002';
-const script='בקבוצת הרווקים כולם מוכנים לדאוג למוזיקה, לאלכוהול ולמצב רוח ממש טוב. אף אחד לא מוכן לכתוב את ההודעה שמתחילה בשאלה של מי הרכב הגדול ומי מביא את כולם. זה בדיוק הרגע שבו שולחים תמונה אחת של הווילה למסיבת הרווקים, עם הבריכה והחצר והמקום לכולם יחד. תראו אם זה המקום שבא לכם לבלות בו, ואם כן שלחו הודעה עם התאריך שלכם. על השאר תחליטו בקבוצה, או שתפתחו עוד קבוצה. עמד בציפיות?';
+const script='בקבוצת הרווקים כולם מוכנים לדאוג למוזיקה, לאלכוהול ולמצב רוח ממש טוב. אף אחד לא מוכן לכתוב את ההודעה שמתחילה בשאלה של מי הרכב הגדול ומי מביא את כולם. זה בדיוק הרגע שבו מישהו שולח תמונה של וילה למסיבות רווקים, וכל הקבוצה סוף סוף מדברת על אותו מקום. תראו אם זה המקום שבא לכם לבלות בו, ואם כן שלחו הודעה עם התאריך שלכם. על השאר תחליטו בקבוצה, או שתפתחו עוד קבוצה. עמד בציפיות?';
 const req=(handler,path,body)=>call(handler,'POST',path,{body});
 let sent, calls, model, original, seq;
 beforeEach(async () => {
@@ -63,7 +63,9 @@ const studio=()=>({reply:'',script,brief_quote:'וילה למסיבות רווק
 test('end-to-end: tagged WhatsApp → revised free draft → exact approval → same checkout → verified capture and fulfillment',async()=>{
   await say(site);
   assert.equal((await sql('SELECT noa_channel FROM wa_chats'))[0].noa_channel,'site_ad_b');
-  assert.match(await say('מה המחיר?'),/^590 ₪/);
+  const price=await say('מה המחיר?');
+  assert.match(price,/^590 ₪/);
+  assert.doesNotMatch(price,/990|הראשונים/);
   assert.equal(calls.length,1);
   model=studio;
   const first = await say('תכתבי לי תסריט מלא');
@@ -82,6 +84,8 @@ test('end-to-end: tagged WhatsApp → revised free draft → exact approval → 
   assert.doesNotMatch(await say('מאשר את התסריט '+secondCode,b),/https?:/);
   assert.equal((await sql('SELECT count(*)::int AS n FROM wa_checkout_links'))[0].n,0);
   const approved=await say('מאשרת את התסריט '+secondCode);
+  assert.match(approved,/^590 ₪ לסרטון/);
+  assert.doesNotMatch(approved,/990|הראשונים/);
   const token=approved.split('#w=')[1];
   assert.ok(token);
   assert.equal((await say('מאשר את התסריט '+secondCode)).split('#w=')[1],token);

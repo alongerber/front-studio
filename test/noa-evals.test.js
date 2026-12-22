@@ -315,6 +315,8 @@ test('hormozi: price, discount and prompt carry value/zero-risk, no invented ROI
   assert.equal(goodPrice.ok, true, goodPrice.failures.join(','));
   const barePrice = validateWarm('590 ₪.', price, []);
   assert.equal(barePrice.ok, false);
+  const promotion = validateWarm('590 ₪ במקום 990 לעשרת הראשונים. התסריט בחינם ומשלמים רק אחרי אישור. מה העסק שלך מוכר?', price, []);
+  assert.ok(promotion.failures.includes('ביטוי אסור: מבצע שלא הוגדר'));
   const discount = warmState([{role:'user',content:'תעשי לי הנחה ואני סוגר'}]);
   const goodDiscount = validateWarm('אין הנחות, המחיר קבוע. התסריט בחינם הוא ההוכחה. זה הדבר היחיד שמפריע, או שיש עוד משהו?', discount, []);
   assert.equal(goodDiscount.ok, true, goodDiscount.failures.join(','));
@@ -324,6 +326,7 @@ test('hormozi: price, discount and prompt carry value/zero-risk, no invented ROI
     assert.ok(prompt.length < 5200, sc.id + ' prompt short: ' + prompt.length);
     assert.ok(prompt.includes('ערך לפני מחיר'), sc.id); assert.ok(!prompt.includes('CLOSER'), sc.id);
     assert.ok(prompt.includes('מקסימום 2 שאלות גילוי'), sc.id);
+    assert.doesNotMatch(prompt, /990 לעשרת הראשונים/);
     if (st.needsIsolate) assert.ok(prompt.includes('הדבר היחיד שמפריע'), sc.id);
   }
 });
@@ -354,4 +357,9 @@ test('final refinement: empty twice, second no, banned filler, script shape', ()
   const scriptState = warmState([{role:'user',content:'מאפייה, חלות לשישי. תכתבי תסריט'}]);
   const short = validateWarm('חלות חמות בשישי בבוקר במאפייה שלנו. עמד בציפיות?',scriptState,[],{isScript:true});
   assert.equal(short.ok,false);
+  const script = 'שישי בבוקר, אני נכנסת למאפייה ובטוחה שהחלות הן לארוחה. אני מרימה אחת ומגיעה לדלת. בדיוק שם אני חוזרת פנימה ולוקחת עוד אחת, כי אני כבר יודעת מה קורה בבית כשהחלה נשארת על השולחן. השם שלי כתוב על השקית, ככה אף אחד לא יוכל לטעון שהיא בשביל האורחים. אם גם אצלכם חלות של שישי נגמרות עוד לפני הארוחה, בואו למאפייה. עמד בציפיות?';
+  assert.equal(validateWarm(script, scriptState, [], { isScript: true }).ok, false);
+  assert.equal(validateWarm(script, scriptState, [], { isScript: true, minScriptWords: 60 }).ok, true);
+  const invention = script.replace('בואו למאפייה', 'יש משלוח עד הבית');
+  assert.equal(validateWarm(invention, scriptState, [], { isScript: true, minScriptWords: 60 }).ok, false);
 });
