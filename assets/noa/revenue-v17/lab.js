@@ -1,0 +1,55 @@
+'use strict';
+const el=id=>document.getElementById(id);
+const keyParam=new URLSearchParams(location.hash.slice(1)).get('k');
+if(keyParam){sessionStorage.setItem('noa-revenue-key',keyParam);history.replaceState(null,'',location.pathname);}
+const key=sessionStorage.getItem('noa-revenue-key')||'';
+let token=null,busy=false,latest=null,business=sessionStorage.getItem('noa-lab-business')||'';
+sessionStorage.removeItem('noa-lab-business');
+const stages={brief:'אפיון',draft:'תסריט ממתין לאישור',approved:'התסריט אושר',paid:'תשלום מדומה',delivered:'מסירה מדומה',permission:'ממתינה לרשות',demo:'הדגמת המשך',completed:'סיום',closed:'הלקוח ביקש לעצור'};
+const factLabels={business:'שם העסק',offer:'מה מקדמים',audience:'קהל היעד',goal:'יעד הסרטון',cta:'מה הצופה עושה',differentiator:'סיבה לבחור בעסק',tone:'סגנון'};
+const objectionLabels={price:'מחיר / ערך',trust:'אמון / הוכחה',effort:'מאמץ / זמן',fit:'התאמה / סגנון',delay:'דחייה',decision:'החלטה / שותף',risk:'חשש מתוצאה או סיכון'};
+const needLabels={missed_leads:'קליטת פניות',appointments:'תורים ותיאומים',quotes:'מעקב הצעות מחיר',repeated_questions:'מענה לשאלות חוזרות',empty_slots:'מילוי תורים פנויים'};
+const errors={sol_requires_credits:'GPT-6.2 Sol עדיין חסום בחשבון Vercel. לא הוחלף מודל. ניתן לטעון קרדיטים, או לבחור במפורש GPT-4.1 לבדיקה זמנית בלבד.',access_required:'זהו חדר בדיקה פרטי. פתח את הקישור האישי שנשלח לך.',lab_unavailable:'חדר הבדיקה אינו זמין או שתוקף הגישה הסתיים.',preview_only:'חדר הניסוי זמין רק בסביבת בדיקה.',quality_retry_required:'הטיוטה לא עמדה בכללי האיכות. שלח שוב או נסח את הבקשה אחרת.',session_expired:'תוקף השיחה פג. פתח שיחה חדשה.',model_unavailable:'המודל לא החזיר תשובה. אנא נסה שוב.',model_output_invalid:'המודל החזיר מענה לא תקין. נסה שוב.',turn_limit:'הגעת למגבלת השיחה. פתח שיחה חדשה.'};
+function node(tag,text,cls){const e=document.createElement(tag);if(text!=null)e.textContent=text;if(cls)e.className=cls;return e;}
+function msg(role,text){const b=node('div',null,'bubble '+role);if(role!=='note')b.append(node('span',role==='noa'?'נועה':'אתה','who'));b.append(document.createTextNode(text));el('messages').append(b);el('messages').scrollTop=el('messages').scrollHeight;return b;}
+function notice(text,error=false){el('notice').textContent=text;el('notice').className=error?'error':'';}
+function setBusy(v){busy=v;el('send').disabled=v;el('reset').disabled=v;el('pilot').disabled=v;el('model').disabled=v;document.querySelectorAll('#actions button').forEach(b=>b.disabled=v);}
+async function api(action,payload={}){
+ const r=await fetch('/api/noa/revenue-lab',{method:'POST',headers:{'content-type':'application/json','x-noa-lab-key':key},body:JSON.stringify({action,token,...payload})});
+ let d;try{d=await r.json();}catch{throw Error('lab_unavailable');}
+ if(!r.ok||!d.ok){const e=Error(d.error||'lab_unavailable');e.detail=d.detail;e.usage=d.usage;throw e;}token=d.token;latest=d.analysis;return d;
+}
+const row=(label,value,quote)=>{const e=node('div',null,'fact'); e.append(node('strong',label+': '+value));if(quote)e.append(node('span','מתוך השיחה: ״'+quote+'״','quote'));return e;};
+function render(a){el('briefReady').textContent=a.stage==='brief'?({offer:'חסר: מה בדיוק מקדמים.',angle:'חסר: למי או למה שיבחרו בעסק.',action:'חסר: מה הצופה אמור לעשות.'}[a.briefReadiness]||'יש מספיק מידע לכתיבה.'):'התסריט עבר לשלב הבא.';const c=a.creative;el('creative').textContent=c?c.directions+' כיוונים נבדקו · מנגנון נבחר: '+(({moment:'רגע הצורך',confession:'וידוי',objection:'היפוך התנגדות'})[c.mechanism]||c.mechanism)+(c.review==='blind_selection_then_rewrite'?' · שוכתב לאחר הבחירה':'')+(c.fact_bank_rows?' · '+c.fact_bank_rows+' עובדות · '+c.alternatives+' ניסוחים פנימיים':'')+(c.elapsed_ms?' · '+Math.round(c.elapsed_ms/1000)+' שנ׳':'')+' · '+Object.entries(c.scores).map(([k,v])=>({specificity:'ספציפיות',surprise:'הפתעה',clarity:'בהירות',voice:'קול נועה',sell:'מכירה'})[k]+': '+v+'/10').join(' · '):'עדיין לא נכתב תסריט.';
+ el('status').textContent=(stages[a.stage]||a.stage)+' · '+(a.pilot==='observe'?'מדידה בלבד':'בדיקת המשך')+' · '+(a.model.endsWith('6.2-sol')?'Sol 6.2':'4.1 זמני');
+ el('facts').replaceChildren();const fs=Object.entries(a.facts||{});if(!fs.length)el('facts').textContent='עוד אין מידע.';fs.forEach(([f,v])=>el('facts').append(row(factLabels[f]||f,v.value,v.quote)));
+ el('objection').replaceChildren();if(a.objection){el('objection').append(row('חשש',objectionLabels[a.objection.kind]||a.objection.kind,a.objection.quote),node('p','השערה לבדיקה: '+a.objection.hypothesis,'small'));}else el('objection').textContent='עוד לא זוהה חשש ממשי.';
+ el('need').replaceChildren();if(a.need){el('need').append(row('צורך אפשרי',needLabels[a.need.kind]||a.need.kind,a.need.quote),node('p',a.pilot==='observe'?'מדידה בלבד: לא תוצע מערכת.':'הצעה רק אחרי מסירה, שביעות רצון ורשות.','small'));}else el('need').textContent='לא זוהה צורך נוסף.';
+ const us=a.usage;el('usage').textContent=us?us.calls+' קריאות · '+us.input+' קלט · '+us.output+' פלט'+(a.model.endsWith('6.2-sol')?' · אומדן $'+us.estimatedUsd.toFixed(4):' · בדיקת 4.1'):'טרם בוצעה קריאת מודל.';
+ const milestones=[['started','תחילת שיחה'],['script_delivered','תסריט מלא בחינם'],['script_approved','אישור מפורש'],['payment_simulated','תשלום 590 ₪ (מדומה)'],['delivery_simulated','מסירה (מדומה)'],['satisfaction_confirmed','שביעות רצון'],['permission_requested','בקשת רשות להצעת המשך'],['demo_permission','הסכמה להדגמה']];
+ el('progress').replaceChildren(...milestones.map(([ev,lab])=>node('li',lab,a.events.includes(ev)?'done':'')));
+ el('actions').replaceChildren();const acts=[];
+ if(a.mayApprove)acts.push(['approve','מאשר את התסריט',true]);if(a.mayPay)acts.push(['simulate_payment','השלם תשלום מדומה של 590 ₪',true]);
+ if(a.mayDeliver)acts.push(['simulate_delivery','דמה מסירת סרטון',true]);if(a.maySatisfy)acts.push(['satisfied','אני מרוצה מהסרטון',true]);
+ if(a.mayDemo){acts.push(['demo_yes','כן, ארצה לראות הדגמה',true],['demo_no','לא תודה',false]);}
+ if(a.mayFollowup)acts.push(['followup_preview','תצוגת פולואפ בלבד',false]);
+ for(const [action,label,primary] of acts){const b=node('button',label,primary?'primary':'');b.type='button';b.addEventListener('click',()=>runControl(action,label));el('actions').append(b);}
+ if(['completed','closed'].includes(a.stage))el('message').placeholder='השיחה הסתיימה. אפשר להתחיל שיחה חדשה.';
+ else el('message').placeholder='כתוב לנועה…';
+}
+async function runControl(action,label){if(busy)return;setBusy(true);try{const d=await api(action);msg('note',action==='followup_preview'?'טיוטת פולואפ בלבד — לא נשלח ללקוח':label);msg('noa',d.reply);render(d.analysis);notice('כל פעולות הסליקה והמסירה הן סימולציה בלבד.');}catch(e){notice(errors[e.message]||'לא בוצעה הפעולה. נסה שוב.',true);}finally{setBusy(false);}}
+async function start(){if(busy)return;setBusy(true);token=null;el('messages').replaceChildren();el('actions').replaceChildren();try{const d=await api('start',{business,pilot:el('pilot').value,qaModel:el('model').value==='qa'});business='';msg('noa',d.reply);render(d.analysis);notice(el('model').value==='qa'?'בדיקת 4.1 זמנית; לא מדובר במודל Sol.':'GPT-6.2 Sol · ללא חיוב לקוח וללא שליחה לוואטסאפ.');}catch(e){notice(errors[e.message]||'לא ניתן לפתוח את חדר הבדיקה.',true);}finally{setBusy(false);}}
+el('reset').addEventListener('click',start);
+el('pilot').addEventListener('change',start);
+el('model').addEventListener('change',start);
+el('composer').addEventListener('submit',async(e)=>{
+ e.preventDefault();if(busy||!token)return;
+ const value=el('message').value.trim();if(!value)return;
+ setBusy(true);const pending=msg('user',value);let statusBubble=null;
+ notice('נועה מעבדת את ההודעה…');
+ const timer=setTimeout(()=>{statusBubble=msg('note','נועה בכתיבה… רגע, אני מחפשת ניסוח שלא נשמע כמו עוד פרסומת.');},4500);
+ try{const d=await api('message',{text:value});el('message').value='';statusBubble?.remove();msg('noa',d.reply);render(d.analysis);notice('מענה מהמודל הנבחר; לא נשלח ללקוח אמיתי.');}
+ catch(e){pending.remove();statusBubble?.remove();if(e.detail){el('creative').textContent='בקרת האיכות עצרה את הניסיון: '+e.detail+' · '+(e.usage?.calls||0)+' קריאות מודל';}notice(errors[e.message]||'לא התקבלה תשובה. ההודעה לא נרשמה; אפשר לנסות שוב.',true);}
+ finally{clearTimeout(timer);setBusy(false);}
+});
+start();

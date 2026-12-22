@@ -1,0 +1,86 @@
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { newState, view, turn, control, requiresModel, MODEL, MAX_TURNS } from '../../lib/noa-revenue-core.js';
+import { behaviorReport } from '../../lib/noa-behavior.js';
+import { QA_MODEL } from '../../lib/noa-revenue-gateway.js';
+import { generateRevenueTurn } from '../../lib/noa-creative-room.js';
+
+export const config = { maxDuration: 120 };
+const response=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-robots-tag':'noindex, nofollow','referrer-policy':'no-referrer'}});
+const hash=s=>createHash('sha256').update(s).digest('hex');
+const equal=(a,b)=>{if(typeof a!=='string'||typeof b!=='string')return false;const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y);};
+const fail=(error,status)=>Object.assign(new Error(error),{status});
+function configFromEnv() {
+  if(process.env.VERCEL_ENV!=='preview')throw fail('preview_only',404);
+  let c;try{c=JSON.parse(process.env.NOA_REVENUE_LAB_CONFIG||'{}');}catch{throw fail('lab_unavailable',503);}
+  if(!c.secret||c.secret.length<40||!c.keyHash||!Number.isFinite(c.expires)||Date.now()>c.expires)throw fail('lab_unavailable',503);
+  return c;
+}
+const mac=(body,secret)=>createHmac('sha256',secret).update(body).digest('base64url');
+function sign(s,c) {
+  const body=Buffer.from(JSON.stringify({expires:Math.min(c.expires,Date.now()+6*3600000),s})).toString('base64url');
+  return body+'.'+mac(body,c.secret);
+}
+function unseal(token,c) {
+  if(typeof token!=='string'||token.length>100000)throw fail('session_invalid',400);
+  const [body,signature,extra]=token.split('.');
+  if(extra||!body||!signature||!equal(mac(body,c.secret),signature))throw fail('session_invalid',400);
+  let parsed;try{parsed=JSON.parse(Buffer.from(body,'base64url').toString('utf8'));}catch{throw fail('session_invalid',400);}
+  if(!parsed.s||parsed.expires<Date.now())throw fail('session_expired',400);
+  return parsed.s;
+}
+// Short-lived isolated QA access. No production DB, real customer, WhatsApp or payment integration is touched.
+const minute={at:0,count:0};
+function throttle(){
+  const now=Date.now();if(now-minute.at>60000){minute.at=now;minute.count=0;}
+  if(++minute.count>20)throw fail('lab_rate_limit',429);
+}
+const totalUsage=(old,u)=>{const prev=old||{calls:0,input:0,output:0,unknown:0,estimatedUsd:0};
+  return {calls:prev.calls+1,input:prev.input+(u?.input||0),output:prev.output+(u?.output||0),unknown:prev.unknown+(u?0:1),estimatedUsd:prev.estimatedUsd+(u?.estimatedUsd||0)};};
+const publicReply=(result,c)=>({ok:true,reply:result.reply,action:result.action,analysis:{...result.analysis,usage:result.state.usage||null},token:sign(result.state,c)});
+export async function POST(request) {
+  try {
+    const c=configFromEnv();
+    const origin=request.headers.get('origin');
+    if(origin&&origin!==new URL(request.url).origin)throw fail('origin',403);
+    const key=request.headers.get('x-noa-lab-key')||'';
+    if(key.length>120||!equal(hash(key),c.keyHash))throw fail('access_required',401);
+    const raw=await request.text();if(raw.length>120000)throw fail('too_large',413);
+    let b;try{b=JSON.parse(raw);}catch{throw fail('invalid_json',400);}
+    if(b.action==='behavior_report'){
+      throttle();const behavior=await behaviorReport(Math.max(1,Math.min(30,Number(b.days)||7)),{qaOnly:true});
+      return response({ok:true,environment:'preview',checked_at:new Date().toISOString(),behavior});
+    }
+    if(b.action==='start'){
+      throttle();
+      const model=b.qaModel===true?QA_MODEL:MODEL;
+      const s=newState({business:b.business,pilot:b.pilot,model});
+      return response(publicReply({state:s,reply:s.history[0].content,action:'none',analysis:view(s)},c));
+    }
+    const s=unseal(b.token,c);
+    if(b.action!=='message'){
+      let result;try{result=control(s,b.action);}catch{throw fail('invalid_transition',409);}
+      return response(publicReply(result,c));
+    }
+    const input=typeof b.text==='string'?b.text.trim():'';
+    if(!input||input.length>1000)throw fail('invalid_message',400);
+    if(s.turns>=MAX_TURNS)throw fail('turn_limit',429);
+    if(!requiresModel(s,input))return response(publicReply(turn(s,input),c));
+    throttle();if((s.usage?.calls||0)>=30)throw fail('lab_call_limit',429);
+    let u=s.usage,final;
+    try{
+      final=await generateRevenueTurn(s,input,{budgetMs:110000,initialTimeout:18000,qualityProfile:s.model===MODEL?'deep':'bounded',beforeCall:()=>{if((u?.calls||0)>=30)throw fail('lab_call_limit',429);},onUsage:usage=>{u=totalUsage(u,usage);}});
+    }catch(e){
+      if(['sol_requires_credits','model_unavailable','model_identity_unavailable','model_output_incomplete','model_output_invalid','lab_call_limit'].includes(e.message))throw e;
+      // QA-only diagnostics: reason code, no draft or customer content in logs.
+      const detail=/^(?:creative_(?:timeout_\w+|deadline|room_invalid(?::(?:structure|fact_bank|format_\d+_length_\d+_guard_\d+))?|quality_gate:judge_\w+)|script_validation)$/.test(e.message)?e.message:'validation';
+      console.info('[noa creative QA]',detail,'calls',u?.calls||0);
+      return response({ok:false,error:'quality_retry_required',detail,usage:u},422);
+    }
+    final.state.usage=u;
+    return response(publicReply(final,c));
+  }catch(e){
+    const allowed=['preview_only','lab_unavailable','origin','access_required','too_large','invalid_json','session_invalid','session_expired','lab_rate_limit','invalid_transition','invalid_message','turn_limit','lab_call_limit','sol_requires_credits','model_unavailable','model_identity_unavailable','model_output_incomplete','model_output_invalid','quality_retry_required'];
+    const error=allowed.includes(e?.message)?e.message:'lab_error';
+    return response({ok:false,error},e?.status||500);
+  }
+}

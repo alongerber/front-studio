@@ -1,4 +1,5 @@
 // Save the direction and contact details together. A retry can never prepare a different offer.
+import { validApprovedOrder } from '../../lib/noa-revenue-policy.js';
 import { cfg, orderLink } from '../../lib/config.js';
 import { transaction } from '../../lib/db.js';
 import { ownedOrder, rateLimit, serverEvent } from '../../lib/store.js';
@@ -11,7 +12,9 @@ export const POST = handle(async request => {
   await rateLimit('noa-prepare:' + order.order_id, 15);
   const field = (name, max) => typeof b[name] === 'string' ? b[name].trim().slice(0, max) : '';
   const contact = {name:field('name', 80), phone:field('phone', 20), email:field('email', 120)};
-  const brief = {business_name:field('business', 120), promote:field('direction', 900)};
+  if(order.noa_revenue_lead_id&&!validApprovedOrder(order))throw httpError(409,'approval_mismatch');
+  const brief = order.noa_revenue_lead_id ? {business_name:order.brief.business_name||field('business',120),promote:order.brief.promote} :
+    {business_name:field('business', 120), promote:field('direction', 900)};
   if (contact.name.length < 2 || !/^\+?\d{9,15}$/.test(contact.phone.replace(/[\s()-]/g, '')) ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contact.email) || brief.business_name.length < 2 || brief.promote.length < 2 ||
       b.accepted !== true) throw httpError(400, 'details_required');
@@ -29,3 +32,4 @@ export const POST = handle(async request => {
   await serverEvent('lead_captured',{orderId:order.order_id,sessionId:order.session_id,anonymousId:order.anonymous_id});
   return json({saved:true});
 });
+
