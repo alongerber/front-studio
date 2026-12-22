@@ -54,6 +54,7 @@ test('script and response validation reject generic writing, fabricated services
     ['אין מה להסביר. https://example.test/order', false, /קישור/u],
     ['מאשר את התסריט AABBCCDDEE', false, /קוד אישור/u],
     ['אשמח לעזור, ברור שזה יגביר לך מכירות 😀', false, /ביטוי אסור/u],
+    ['הוא אומר: ״ברור שהאופניים החשמליים שלי.״ עמד בציפיות?', true, /מילת מילוי אסורה/u],
     ['אם תביא לקוח אחד שילמת, זה חצי לקוח.', false, /ROI/u],
     ['כמה שווה לך לקוח? כדאי שנחשב ביחד.', false, /שווי לקוח/u],
   ];
