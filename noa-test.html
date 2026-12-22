@@ -34,7 +34,8 @@ const chat=document.getElementById('chat'),input=document.getElementById('i'),hi
 const starters=['מחיר?','יקר לי','יש לי מקסימום 350','מתחרה נותן אותו דבר ב־400','שרפתי כבר כסף על פרסום ולא קיבלתי פניות','יש לי ChatGPT','זה נראה AI','אין לי זמן ואני לא רוצה להצטלם','צריך לשאול את השותפה','יש לי מאפייה, בשישי בעשר יוצאת חלת שום ובאחת עשרה שואלים אם נשאר. תכתבי תסריט','לא מעוניין'];
 for(const s of starters){const b=document.createElement('button');b.textContent=s;b.onclick=()=>send(s);document.getElementById('chips').append(b);}
 function add(text,cls,script){const d=document.createElement('div');d.className='msg '+cls+(script?' script':'');d.textContent=text;chat.append(d);chat.scrollTop=chat.scrollHeight;return d;}
-add('אני נועה. ספר לי מה אתה מוכר, ואגיד לך איפה הלקוח בורח לך.','noa');
+const OPENING='היי, אני נועה. ספר לי על העסק שלך.';
+add(OPENING,'noa'); history.push({role:'assistant',content:OPENING});
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let busy=false;
 async function send(text){

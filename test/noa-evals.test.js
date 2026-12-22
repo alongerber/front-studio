@@ -174,3 +174,21 @@ test('lizard regression: forced question and two questions fail, simple passes',
   const simple = validateWarm('יקר זה כשמשלמים לפני שמבינים מה מקבלים. אצלי התסריט לא עולה שקל, רואים ואז מחליטים. מה הלקוחות שלך שואלים לפני שהם סוגרים אילוף?', st, []);
   assert.equal(simple.ok, true, simple.failures.join(','));
 });
+
+test('unknown business: no invented profession, neutral examples only', () => {
+  const history = [
+    {role:'assistant',content:'היי, אני נועה. ספר לי על העסק שלך.'},
+    {role:'user',content:'מה קורה יפיפיה?'}];
+  const st = warmState(history);
+  assert.equal(st.facts.vertical, 'unknown');
+  const ex = selectExamples(st);
+  assert.ok(ex.every(e => e.vertical === 'any'), 'neutral examples: ' + ex.map(e => e.vertical).join(','));
+  const bad = validateWarm('היי. לא יודעת אם יפיפיה זה קשור למנעולנות שלך או סתם סגנון דיבור, אבל נזרום. מה הכי הרבה שואלים אותך כשהם צריכים פריצה?', st, ex);
+  assert.equal(bad.ok, false);
+  assert.ok(bad.failures.some(f => f.includes('מקצוע מומצא') || f.includes('מנעולנות')), bad.failures.join(','));
+  const good = validateWarm('היי. ספר לי על העסק שלך, מה אתה מוכר?', st, ex);
+  assert.equal(good.ok, true, good.failures.join(','));
+  const prompt = buildWarmPrompt(st, ex);
+  assert.ok(prompt.includes('לא מנחשת'), 'no-guess rule in prompt');
+  assert.ok(!prompt.includes('מנעול חכם'), 'no locksmith example leaked');
+});
