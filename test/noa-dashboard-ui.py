@@ -1,0 +1,83 @@
+"""Offline UI smoke test. All network responses are synthetic or local files."""
+import os
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+ASSETS = {"noa-dashboard.html", "assets/noa/dashboard.js", "assets/noa/dashboard.css"}
+STAMP = "2026-01-01T08:00:00Z"
+
+
+def fixture():
+    def row(channel, cost):
+        return {
+            "channel": channel, "contacts": 2, "paid": 1, "checkout": 2,
+            "economics": {
+                "cutoff": STAMP, "target_ils": 60, "leads": 2, "buyers": 1, "new_buyers": 1,
+                "paid_orders": 1, "checkouts": 2, "completed": 1, "unmatched": 0,
+                "spend_ils": cost, "cpl_ils": cost / 2, "cost_per_order_ils": cost,
+                "cac_ils": cost, "within_target": cost <= 60, "lead_to_paid_pct": 50,
+                "checkout_to_paid_pct": 50,
+            },
+        }
+
+    site = row("site_ad", 70)
+    site.update(contacts=4, paid=2, checkout=4)
+    site["economics"].update(leads=4, buyers=2, new_buyers=2, paid_orders=2,
+                             checkouts=4, completed=2, spend_ils=140)
+    return {
+        "flights": [{"channel": "site_ad", "campaign": "fixture", "starts_at": "2026-01-01T06:00:00Z",
+                     "ends_at": STAMP, "metrics_at": STAMP, "spend_ils": 140}],
+        "routes": [site, row("site_ad_a", 60), row("site_ad_b", 80)],
+        "generated_at": STAMP, "traffic": [],
+    }
+
+
+def check(browser, width):
+    report = fixture()
+    errors = []
+
+    def serve(route):
+        path = urlsplit(route.request.url).path.lstrip("/")
+        if path == "api/admin/summary":
+            return route.fulfill(json=report)
+        if path in ASSETS:
+            return route.fulfill(path=ROOT / path)
+        route.fulfill(status=204)
+
+    page = browser.new_page(viewport={"width": width, "height": 820})
+    page.set_default_timeout(5000)
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.route("**/*", serve)
+    page.goto("https://front.test/noa-dashboard.html")
+    arms = page.locator("#armCosts")
+    arms.locator("tr").first.wait_for()
+    assert arms.locator("tr").nth(1).locator("td").all_inner_texts() == ["ביעד", "מעל היעד"]
+    assert "50%" in arms.inner_text()
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    page.locator("[data-view=market]").click()
+    page.locator("#marketScope").select_option("orders")
+    assert "גרסת אתר ב׳" in page.locator("#marketMetrics").inner_text()
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    page.locator("[data-view=overview]").click()
+    for arm in report["routes"][1:]:
+        arm["economics"].update(spend_ils=None, cpl_ils=None, cac_ils=None,
+                                cost_per_order_ils=None, within_target=None)
+    page.locator("#refresh").click()
+    arms.get_by_text("חסרה הוצאה", exact=True).first.wait_for()
+    assert arms.locator("tr").first.locator("td").all_inner_texts() == ["—", "—"]
+    assert "50%" in arms.inner_text()
+    assert all(word not in page.locator("body").inner_text() for word in ["NaN", "Infinity"])
+    assert not errors, errors
+    page.close()
+
+
+if __name__ == "__main__":
+    with sync_playwright() as playwright:
+        browser = playwright.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"))
+        for width in (360, 1280):
+            check(browser, width)
+            print(f"Dashboard passed at {width}px")
+        browser.close()

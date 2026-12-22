@@ -117,7 +117,7 @@ function renderTraffic(rows) {
   const note=element('p','המונים החדשים סופרים פעולות גם לפני בחירת מדידה. בדקו את מספר ההצגות עם המונים החדשים לפני השוואה בין שלבים. לפני העדכון ניגונים ופעולות נוספות נספרו רק לאחר אישור. כל שלב נספר פעם אחת לכל טעינת דף, מלבד לחיצות וואטסאפ שנספרות בכל לחיצה. שורה חסרה אינה אפס.');
   note.className='source';box.append(note);
 }
-function renderInsights(flights, results, traffic) {
+function renderInsights(results, traffic) {
   const box = byId('insights');
   box.replaceChildren();
   function fact(title, explanation) {
@@ -125,19 +125,12 @@ function renderInsights(flights, results, traffic) {
     item.append(element('h3',title),element('p',explanation));
     box.append(item);
   }
-  const direct = results[1], spend = flights[1]?.spend_ils;
-  if (direct?.contacts != null && Number(direct.contacts) > 0 && spend != null) {
-    fact(money(Number(spend) / Number(direct.contacts)) + ' לפנייה בוואטסאפ ישיר',
-      'החישוב מבוסס על הוצאה של ' + money(spend) + ' ועל ' + count(direct.contacts) +
-      (Number(direct.contacts) === 1 ? ' אדם שפנה במסלול הזה.' : ' אנשים שפנו במסלול הזה.') + (Number(direct.contacts) === 1 ? ' עד כה פנה אדם אחד. העלות יכולה להשתנות משמעותית עם הפנייה הבאה.' : ' כל אדם נספר פעם אחת, גם אם שלח כמה הודעות.'));
-  } else if (direct?.contacts != null && Number(direct.contacts) === 0) {
-    fact('וואטסאפ ישיר: עדיין אין פנייה משויכת', spend == null ? 'ממתינים גם לדיווח ההוצאה ממטא.' : 'מטא דיווחה על הוצאה של ' + money(spend) + ' במסלול הזה. עלות לפנייה תהיה זמינה כשאדם יפנה.');
-  }
-  const site = results[0], siteSpend = flights[0]?.spend_ils;
-  if (site?.contacts != null && site?.paid != null && siteSpend != null) {
-    fact('מה קרה לכסף במסלול האתר?',
-      'מתוך הוצאה של '+money(siteSpend)+' שויכו למסלול '+count(site.contacts)+' פונים בוואטסאפ ו־'+count(site.paid)+' הזמנות ששולמו.'+
-      (Number(site.contacts) === 0 && Number(site.paid) === 0 ? ' כדי לבדוק היכן נעצרו הפעולות, פתחו למטה את הפירוט לפי יום ומודעה.' : ' הפניות והתשלומים נספרים בנפרד.'));
+  for (const [i,label] of [[1,'וואטסאפ ישיר'],[0,'מסלול האתר']]) {
+    const m=results[i]?.economics;
+    if (!m) continue;
+    fact(label+' · '+(m.cpl_ils == null ? 'עלות לפנייה אינה זמינה' : money(m.cpl_ils)+' לפנייה'),
+      'עד '+when(m.cutoff)+' נרשמו '+count(m.leads)+' פונים ו־'+count(m.paid_orders)+' הזמנות ששולמו. '+
+      (m.spend_ils == null ? 'חסר דוח הוצאה תואם.' : 'ההוצאה המדווחת היא '+money(m.spend_ils)+'.'));
   }
   // Use the latest row with matched Meta observations. Never combine partial ad rows.
   const row = traffic.find(r => r.outbound != null && r.landing != null);
@@ -153,8 +146,7 @@ function renderInsights(flights, results, traffic) {
     const seen = signals.filter(([key])=>latest[key]!=null).map(([key,label])=>label+' · '+count(latest[key]));
     const day = new Date(latest.day+'T12:00:00Z').toLocaleDateString('he-IL',{...il,day:'numeric',month:'long'});
     fact('כיסוי המדידה בתוך הדף',day+', מודעה שמסתיימת ב־'+latest.ad.slice(-6)+': '+count(latest.funnel_visible)+' הצגות דף עם המדידה החדשה. '+
-      (seen.length ? seen.join('. ')+'.' : 'עדיין אין נתוני הפעלת דוגמה משויכים לשורה הזאת.')+
-      ' המדידה הורחבה ב־4.12; חלק מנתוני הניגון באותו יום נאספו לפני העדכון.');
+      (seen.length ? seen.join('. ')+'.' : 'עדיין אין נתוני הפעלת דוגמה משויכים לשורה הזאת.'));
   }
   if (!box.children.length) fact('ממתינים לדיווח ראשון','כשהנתונים יגיעו יופיעו כאן ההוצאה, הפניות והפעילות בדף.');
 }
@@ -185,8 +177,7 @@ function setTrafficDays(rows) {
 }
 function setTrafficAds() {
   const matching = trafficRows.filter(row => row.day === byId('trafficDay').value);
-  const labels = {'120253469089810391':'יממת הפרסום הראשונה','120253469091030391':'יממת הפרסום השנייה'};
-  fillSelect(byId('trafficAd'),matching.map(row => [row.ad,labels[row.ad] || 'מודעה '+row.ad.slice(-6)]));
+  fillSelect(byId('trafficAd'),matching.map(row => [row.ad,'מודעה '+row.ad]));
   renderJourney();
   if (!byId('market').hidden) renderMarket();
 }
@@ -212,7 +203,7 @@ function renderJourney() {
     }
     group.append(list);box.append(group);
   }
-  const note=element('p','כל שורה סופרת פעולות. אדם אחד יכול להיספר כמה פעמים. המדידה הורחבה ב־4.12 בצהריים. הצגות עם המדידה החדשה בשורה הזו: '+count(row.funnel_visible)+'.');
+  const note=element('p','כל שורה סופרת פעולות. אדם אחד יכול להיספר כמה פעמים. הצגות דף בשורה הזו: '+count(row.funnel_visible)+'.');
   note.className='source';box.append(note);
 }
 byId('trafficDay').addEventListener('change',setTrafficAds);
@@ -310,6 +301,67 @@ function marketCard(label, observed, reference, explanation, source) {
   }
   return card;
 }
+const amount = value => value == null ? '—' : money(value);
+// A sub-agora difference may change the verdict even when the displayed average rounds to 60.
+function showCAC(m) {
+  if (m.cac_ils == null) return '—';
+  return m.within_target === false && money(m.cac_ils) === money(m.target_ils)
+    ? 'מעל '+money(m.target_ils) : money(m.cac_ils);
+}
+function verdict(m) {
+  if (!m) return 'אין קמפיין';
+  if (m.unmatched) return 'שיוך חסר';
+  if (m.spend_ils == null) return 'חסרה הוצאה';
+  if (m.within_target == null) return 'אין לקוח חדש';
+  return m.within_target ? 'ביעד' : 'מעל היעד';
+}
+
+function renderEconomics(data) {
+  const site = data.flights.some(f => f.channel === 'site_ad');
+  const route = key => data.routes.find(r => r.channel === key)?.economics;
+  const arms = [route('site_ad_a'),route('site_ad_b')];
+  const target = route('site_ad')?.target_ils ?? route('wa_ad')?.target_ils;
+  byId('goal').textContent = 'יעד לגיוס לקוח משלם חדש · ' + amount(target);
+  byId('armDetail').hidden = !site;
+  function fill(id, pair) {
+    const body = byId(id);
+    body.replaceChildren();
+    const row = (label, format) => addRow(body,label,pair.map(m => m ? format(m) : '—'));
+    row('עלות ללקוח חדש (CAC)',showCAC);
+    addRow(body,'מול היעד',pair.map(verdict));
+    row('הוצאה מדווחת',m => amount(m.spend_ils));
+    row('פונים בוואטסאפ',m => count(m.leads));
+    row('עלות לפונה',m => amount(m.cpl_ils));
+    row('לקוחות משלמים מזוהים',m => count(m.buyers));
+    row('מתוכם חדשים לנועה',m => count(m.new_buyers));
+    row('מפנייה לתשלום',m => m.lead_to_paid_pct == null ? '—' : percent(m.lead_to_paid_pct));
+    row('הזמנות ששולמו',m => count(m.paid_orders));
+    row('עלות להזמנה ששולמה',m => amount(m.cost_per_order_ils));
+    row('הזמנות שנפתח להן תשלום',m => count(m.checkouts));
+    row('מפתיחת תשלום לתשלום בפועל',m => m.checkout_to_paid_pct == null ? '—' : percent(m.checkout_to_paid_pct));
+    if (pair.some(m => m?.unmatched)) row('תשלומים ללא התאמה לפונה',m => count(m.unmatched));
+    row('נתונים עד',m => when(m.cutoff));
+  }
+  const routes = [route('wa_ad'),route('site_ad')];
+  fill('routeCosts',routes);
+  fill('armCosts',arms);
+  const notes = [];
+  if (routes.every(Boolean) && Date.parse(routes[0].cutoff) !== Date.parse(routes[1].cutoff))
+    notes.push('מועדי הדיווח שונים. יש להשוות רק אחרי עדכון לאותו מועד.');
+  if (routes.some(m => m && m.spend_ils == null))
+    notes.push('חסר סכום הוצאה מאומת או מועד דיווח תקין למסלול.');
+  if (site && arms.some(m => m?.spend_ils == null))
+    notes.push('עלות לגרסת אתר דורשת הוצאה משויכת למודעות והתאמה לסכום ולמועד של דוח הקמפיין. אין חלוקה משוערת.');
+  if (site && arms.every(Boolean)) {
+    const leads = routes[1].leads - arms[0].leads - arms[1].leads;
+    const orders = routes[1].paid_orders - arms[0].paid_orders - arms[1].paid_orders;
+    if (leads || orders) notes.push('באתר ללא שיוך לגרסה · '+count(leads)+' פונים, '+count(orders)+' הזמנות ששולמו.');
+  }
+  if ([...routes,...arms].some(m => m?.unmatched))
+    notes.push('כשאין התאמה מלאה בין תשלומים לפונים, עלות הגיוס ושיעור ההמרה מפנייה מוסתרים באותה עמודה.');
+  byId('costNote').textContent = notes.join(' ');
+}
+
 function renderMarket() {
   if (!marketData) return;
   const scope=byId('marketScope').value;
@@ -357,24 +409,22 @@ function renderMarket() {
     return;
   }
   if (scope==='orders') {
-    context.textContent='נתוני הקמפיין המצטברים. שיחות ותשלומים לפי השיוך ב־FRONT.';
-    for (const [key,label] of [['site_ad','מסלול האתר'],['wa_ad','מסלול וואטסאפ ישיר']]) {
+    context.textContent='ההשוואה הכלכלית לפי מועד דיווח ההוצאה. נתוני הצ׳אט והטפסים הם ספירות נפרדות לכל התקופה.';
+    for (const [key,label] of [['wa_ad','וואטסאפ ישיר'],['site_ad','כל האתר'],['site_ad_a','גרסת אתר א׳'],['site_ad_b','גרסת אתר ב׳']]) {
       const route=marketData.routes.find(r=>r.channel===key);
       const flight=marketData.flights.find(f=>f.channel===key);
-      const cpa=metricRatio(flight?.spend_ils,route?.contacts,1);
-      const sale=metricRatio(flight?.spend_ils,route?.paid,1);
-      add(label+' · עלות לאלף חשיפות',flight?.impressions>0&&flight.spend_ils!=null?money(metricRatio(flight.spend_ils,flight.impressions,1000)):'טרם דווח');
-      add(label+' · פניות בפועל ועלות לפנייה',count(route?.contacts)+' פניות'+(cpa==null?'':' · '+money(cpa)+' לפנייה'));
-      add(label+' · הזמנות שהגיעו לתשלום',count(route?.checkout));
-      add(label+' · תשלומים ועלות לרכישה',count(route?.paid)+' תשלומים'+(sale==null?'':' · '+money(sale)+' לרכישה'));
-    }
-    const arms = [['site_ad_a','גרסה א׳'],['site_ad_b','גרסה ב׳']].map(([key,label])=>({label,route:marketData.routes.find(r=>r.channel===key)}));
-    if (arms.some(({route})=>route && ['contacts','site_openings','contact_forms','checkout','paid'].some(key=>Number(route[key])>0))) {
-      for (const {label,route} of arms) {
-        add(label+' · פניות בוואטסאפ',count(route?.contacts));
-        add(label+' · פתיחות בצ׳אט באתר',count(route?.site_openings));
-        add(label+' · בקשות קשר בטופס',count(route?.contact_forms));
-        add(label+' · הזמנות ששולמו',count(route?.paid),null,'רק כששיוך הזרוע נשמר בהזמנה. הזמנות ללא שיוך אינן נזקפות לאף גרסה.');
+      const m=route?.economics;
+      if (!m) continue;
+      if (flight) add(label+' · עלות לאלף חשיפות',amount(metricRatio(flight.spend_ils,flight.impressions,1000)));
+      add(label+' · עלות ללקוח משלם חדש',showCAC(m), 'יעד פנימי · '+money(m.target_ils),
+        verdict(m)+' · '+count(m.new_buyers)+' לקוחות חדשים מזוהים עד '+when(m.cutoff));
+      add(label+' · פניות בוואטסאפ',count(m.leads)+' · עלות לפונה '+amount(m.cpl_ils),
+        'הוצאה מדווחת · '+amount(m.spend_ils),'מפנייה לתשלום · '+percent(m.lead_to_paid_pct));
+      add(label+' · הזמנות ששולמו',count(m.paid_orders)+' · עלות להזמנה '+amount(m.cost_per_order_ils),
+        'פתיחות תשלום · '+count(m.checkouts),'מפתיחת תשלום לתשלום בפועל · '+percent(m.checkout_to_paid_pct));
+      if (!flight) {
+        add(label+' · פתיחות בצ׳אט באתר',count(route.site_openings));
+        add(label+' · בקשות קשר בטופס',count(route.contact_forms));
       }
     }
     add('המרות בדפי שירותים מקצועיים','אירועים שמוגדרים ב־FRONT מוצגים בכרטיסים למעלה','4.4% בדפי נחיתה מתנועה חברתית ממומנת','נתון הקשר בלבד. העסקים במדגם הגדירו המרות שונות, למשל מילוי טופס. שיעור זה אינו יעד לתשלומים אצל נועה.',conversionMarket);
@@ -392,7 +442,7 @@ byId('marketScope').addEventListener('change',renderMarket);
 function render(data) {
   if (!data.flights.length) {
     byId('report').hidden=true;byId('flightDates').textContent='';
-    byId('notice').textContent='עדיין אין קמפיין של נועה להצגה.';return;
+    byId('notice').textContent=data.issue==='overlap' ? 'יש קמפיינים חופפים באותו מסלול. אי אפשר לשייך את התוצאות לכל קמפיין בנפרד.' : 'עדיין אין קמפיין של נועה להצגה.';return;
   }
   const routes=['site_ad','wa_ad'];
   const flights=routes.map(k=>data.flights.find(f=>f.channel===k));
@@ -401,22 +451,25 @@ function render(data) {
   const end=Math.max(...data.flights.map(f=>Date.parse(f.ends_at)));
   const observed=flights.filter(Boolean);
   const sum = (rows,key) => rows.every(r=>r && r[key]!=null) ? rows.reduce((a,r)=>a+Number(r[key]),0) : null;
-  const spend=sum(flights,'spend_ils'), budget=sum(flights,'budget_ils');
+  const spend=sum(observed,'spend_ils'), budget=sum(observed,'budget_ils');
   const people=sum(results,'contacts'), paid=sum(results,'paid');
   byId('flightDates').textContent=(Date.now() < end ? 'דוח ביניים · ' : 'תקופת הפרסום · ')+when(begin)+' עד '+when(end)+' · שעון ישראל';
   byId('spend').textContent=spend==null?'—':money(spend);
   byId('budget').textContent=spend==null?'ממתינים לדיווח הוצאה מלא':budget==null?'הוצאה מצטברת לפי מטא':('מתוך '+money(budget)+' שהוקצו');
   byId('people').textContent=count(people);byId('orders').textContent=count(paid);
   compareFlights=flights;compareResults=results;renderRouteChart();
-  renderInsights(flights,results,data.traffic);
+  renderEconomics(data);
+  renderInsights(results,data.traffic);
   const table=byId('comparison');table.replaceChildren();
   addRow(table,'מצב המודעה',flights.map(state),true);
   addRow(table,'הוצאה',flights.map(f=>f?.spend_ils==null?'טרם דווח':money(f.spend_ils)));
   addRow(table,'פעמים שהמודעה הוצגה',flights.map(f=>count(f?.impressions)));
   addRow(table,'אנשים שפנו בוואטסאפ',results.map(r=>count(r?.contacts)));
   addRow(table,'הזמנות ששולמו',results.map(r=>count(r?.paid)));
-  addRow(table,'עלות ממוצעת לאדם שפנה',flights.map((f,i)=>f?.spend_ils == null || results[i]?.contacts == null ? 'חסר נתון' : Number(results[i].contacts) > 0 ? money(Number(f.spend_ils)/Number(results[i].contacts)) : 'אין פניות לחישוב'));
-  addRow(table,'עלות לפונה שאישר תסריט',flights.map((f,i)=>f?.spend_ils == null || results[i]?.wa_approvals == null ? 'חסר נתון' : Number(results[i].wa_approvals)>0 ? money(Number(f.spend_ils)/Number(results[i].wa_approvals)) : 'אין אישורים לחישוב'));
+  addRow(table,'עלות לפונה במועד הדוח',results.map(r=>amount(r?.economics?.cpl_ils)));
+  if (results.some(r=>r?.wa_approvals!=null)) {
+    addRow(table,'עלות לפונה שאישר תסריט במועד הדוח',results.map(r=>amount(r?.economics?.cost_per_approval_ils)));
+  }
   const times=observed.map(f=>f.metrics_at?when(f.metrics_at):'טרם דווח');
   const common=times.every(t=>t===times[0]);
   const updated=common ? 'נתוני מטא · '+times[0] : observed.map((f,i)=>(f.channel==='wa_ad'?'וואטסאפ':'אתר')+' · '+times[i]).join('  /  ');

@@ -15,6 +15,7 @@ test('private Noa dashboard counts a sender once across paid routes and preserve
     VALUES ('test','first','visitor','in',now()-interval '5 minutes','received',false,'site_ad'),
     ('test','second','visitor','in',now()-interval '4 minutes','received',false,'wa_ad'),
     ('test','check','tester','in',now()-interval '3 minutes','received',true,'site_ad')`);
+  await sql(`INSERT INTO noa_campaign_ads(environment,campaign,ad) VALUES ('test','120253469086080391','120253469089810391')`);
   await sql(`INSERT INTO noa_ad_counts(environment,day,ad,event,qa,total)
     VALUES ('test',(now() AT TIME ZONE 'Asia/Jerusalem')::date,'120253469089810391','page_visible',false,4),
     ('test',(now() AT TIME ZONE 'Asia/Jerusalem')::date,'120253469089810391','page_visible',true,9)`);
