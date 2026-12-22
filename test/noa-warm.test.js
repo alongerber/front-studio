@@ -392,6 +392,15 @@ test('two invalid drafts do not create a payable script or a generic fallback', 
   assert.equal(calls.length,2);
 });
 
+test('the last line must give the viewer a next step toward the advertiser', async () => {
+  await say(site);
+  const action='תפתחו את המגירה שלכם';
+  model=()=>({drafts:[candidate({end_card:'וילה למסיבות רווקים. ' + action + '.',action_quote:action})]});
+  assert.match(await say('תכתבי תסריט'),/נסי שוב/u);
+  assert.equal(await draftCode(),undefined);
+  assert.equal(calls.length,2);
+});
+
 test('a reader sees only the scene, and only a checked alternate becomes an approvable draft', async () => {
   await say(site);
   model=()=>({drafts:[candidate(),candidate({payoff:'החבר שמינה את עצמו לדיג׳יי מצמיד את הרמקול לכיסא שלו, כאילו זה הסיכום היחיד שהצליח לחלץ מהקבוצה.'})]});
