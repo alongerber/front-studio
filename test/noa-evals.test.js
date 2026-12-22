@@ -45,7 +45,7 @@ test('script and response validation reject generic writing, fabricated services
     ['אופניים חשמליים שלנו במשלוח תוך 20 דקות ואחריות לכל החיים. עמד בציפיות?', true, /שירות|מספר/u],
     [Array(75).fill('משהו').join(' ') + ' עמד בציפיות?', true, /גנרי/u],
     [Array(100).fill('אופניים').join(' ') + ' עמד בציפיות?', true, /אורך/u],
-    ['אופניים חשמליים. מה שלומך? עמד בציפיות?', true, /יותר משאלה/u],
+    ['אופניים חשמליים. מה שלומך? מתי מתחילים? עמד בציפיות?', true, /יותר משאלה/u],
     ['אין מה להסביר. https://example.test/order', false, /קישור/u],
     ['מאשר את התסריט AABBCCDDEE', false, /קוד אישור/u],
     ['אשמח לעזור, ברור שזה יגביר לך מכירות 😀', false, /ביטוי אסור/u],
@@ -59,6 +59,8 @@ test('script and response validation reject generic writing, fabricated services
   }
   const examples = selectExamples(state);
   assert.match(validateWarm(examples[0].text, state, examples).failures.join(' '), /העתקה/u);
+  const rhetorical = 'מי שוב מאחר? ' + Array(36).fill('אופניים חשמליים').join(' ') + ' עמד בציפיות?';
+  assert.doesNotMatch(validateWarm(rhetorical,state,[],{isScript:true}).failures.join(' '), /יותר משאלה/u);
 });
 
 test('after two distinct discovery questions, a known business receives the script immediately', () => {
