@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { EXAMPLE_BANK, NEGATIVE_EXAMPLE, EVAL_SCENARIOS, warmState, selectExamples, validateWarm, scoreEval, buildWarmPrompt, classifyObjection, detectBuyingSignal } from '../lib/noa-warm-core.js';
+import { readFileSync } from 'node:fs';
+import { EXAMPLE_BANK, NEGATIVE_EXAMPLE, EVAL_SCENARIOS, warmState, selectExamples, validateWarm, scoreEval, buildWarmPrompt, classifyObjection, detectBuyingSignal, explainsOffer } from '../lib/noa-warm-core.js';
 
 test('example bank has 30+ tagged examples', () => {
   assert.ok(EXAMPLE_BANK.length >= 30, String(EXAMPLE_BANK.length));
@@ -63,7 +64,7 @@ test('validators catch generic, copy, invented, early price, forbidden', () => {
 
 test('validators pass sharp specific replies', () => {
   const good = [
-    [[{role:'user',content:'חיתולים למבוגרים'}], 'חיתולים למבוגרים זה מוצר שאף אחד לא רוצה לדבר עליו, וכולם מחפשים אותו בשקט בלילה. בדיוק שם אני נכנסת. למי אתם מוכרים, לבית או למוסדות?', false],
+    [[{role:'user',content:'חיתולים למבוגרים'}], 'הבנתי, חיתולים למבוגרים. אני כותבת ומגישה פרסומות קצרות לעסקים, ומתחילה בתסריט בחינם לקריאה. מי קונה אצלכם בדרך כלל, בני המשפחה או מוסדות?', false],
     [[{role:'user',content:'יש לי מקסימום 350'}], 'אז לא היום. המחיר שלי 590 ולא אזיז אותו כדי לסגור. כשהתקציב יתאים, התסריט עדיין בחינם.', false],
   ];
   for (const [history, text, isScript] of good) {
@@ -89,7 +90,7 @@ test('pacing: no script fired in messages 1-2, delivered after signal', () => {
   v = validateWarm(fired, st, []);
   assert.equal(v.ok, false);
   // conversational reply passes in both
-  const chat = 'הילדים מזמינים להורים בדיסקרטיות. אז מי מתבייש פה בעצם, הקונה או מי שפותח את החבילה?';
+  const chat = 'הבנתי, הילדים מזמינים להורים בדיסקרטיות. אני כותבת ומגישה פרסומות קצרות לעסקים, ומתחילה בתסריט בחינם לקריאה. מה חשוב להם יותר, דיסקרטיות או מחיר?';
   assert.equal(validateWarm(chat, st, []).ok, true, validateWarm(chat, st, []).failures.join(','));
   // after interest + 2 exchanges: script obligation on
   st = warmState([
@@ -116,8 +117,8 @@ test('restraint: discovery examples are mostly plain, objection examples sharp',
     {role:'assistant',content:'מי מזמין אצלכם בדרך כלל?'},
     {role:'user',content:'הילדים מזמינים להורים'}]);
   const exD = selectExamples(disc);
-  assert.ok(exD.filter(e => e.mechanism === 'plain').length >= 3,
-    'discovery plain majority: ' + exD.map(e => e.mechanism).join(','));
+  assert.ok(exD.every(e => e.mechanism === 'plain'),
+    'discovery plain only: ' + exD.map(e => e.mechanism).join(','));
   const obj = warmState([{role:'user',content:'יקר לי'}]);
   const exO = selectExamples(obj);
   assert.ok(exO.filter(e => e.mechanism !== 'plain').length >= 2, 'objection sharp majority: ' + exO.map(e => e.mechanism).join(','));
@@ -135,8 +136,8 @@ test('restraint validator: wit streak in conversation fails, plain passes', () =
   const st = warmState(history);
   const witty = validateWarm('אצלי הוא נראה גדול גם כשהוא קטן. ומה הכי חשוב להם?', st, []);
   assert.equal(witty.ok, false);
-  assert.ok(witty.failures.some(f => f.includes('התחכמות ברצף')), witty.failures.join(','));
-  const plain = validateWarm('הבנתי, אז ההזמנה היא בעיקר בשביל ההורים. מה חשוב להם יותר, מהירות או דיסקרטיות?', st, []);
+  assert.ok(witty.failures.some(f => f.includes('פאנץ׳ בשלב שיחה')), witty.failures.join(','));
+  const plain = validateWarm('הבנתי, הילדים מזמינים להורים. אני כותבת ומגישה פרסומות קצרות לעסקים, ומתחילה בתסריט בחינם לקריאה. מה חשוב להם יותר, מהירות או דיסקרטיות?', st, []);
   assert.equal(plain.ok, true, plain.failures.join(','));
   // key moment: wit allowed on objection even after a witty turn
   const obj = warmState([...history, {role:'user',content:'יקר לי'}]);
@@ -191,4 +192,47 @@ test('unknown business: no invented profession, neutral examples only', () => {
   const prompt = buildWarmPrompt(st, ex);
   assert.ok(prompt.includes('לא מנחשת'), 'no-guess rule in prompt');
   assert.ok(!prompt.includes('מנעול חכם'), 'no locksmith example leaked');
+});
+
+
+test('clear conversation regression: no quoted punch, explain offer, ask one question', () => {
+  const opening = 'היי, אני נועה. אני כותבת ומגישה פרסומות קצרות לעסקים. קודם שולחת תסריט בחינם לקריאה, ורק אם מאשרים אותו מפיקים סרטון. מה העסק שלך מוכר?';
+  assert.equal(explainsOffer(opening), true);
+  const history = [
+    {role:'assistant',content:opening},
+    {role:'user',content:'חיתולים לסוסים'}];
+  const st = warmState(history);
+  assert.equal(st.stage, 'discovery');
+  assert.equal(st.offerExplained, true);
+  assert.equal(st.needsOfferExplanation, false);
+  const punch = validateWarm('"הבטחתי לטייל בטבע בלי הפתעות. אולי חוץ מאחת, אבל יש לזה חיתול."', st, selectExamples(st));
+  assert.equal(punch.ok, false);
+  assert.ok(punch.failures.some(f => f.includes('אין שאלה ברורה')), punch.failures.join(','));
+  assert.ok(punch.failures.some(f => f.includes('פאנץ׳ מצוטטת')), punch.failures.join(','));
+  const clear = validateWarm('הבנתי, חיתולים לסוסים. מי קונה אצלך בדרך כלל, בעלי סוסים פרטיים או חוות?', st, selectExamples(st));
+  assert.equal(clear.ok, true, clear.failures.join(','));
+  assert.ok(selectExamples(st).every(e => e.mechanism === 'plain'));
+
+  // Direct arrival with a business, before any opening explained the offer.
+  const direct = warmState([{role:'user',content:'חיתולים לסוסים'}]);
+  assert.equal(direct.needsOfferExplanation, true);
+  const unexplained = validateWarm('הבנתי, חיתולים לסוסים. מי קונה אצלך בדרך כלל?', direct, []);
+  assert.equal(unexplained.ok, false);
+  assert.ok(unexplained.failures.some(f => f.includes('חסר הסבר הצעה')), unexplained.failures.join(','));
+  const explained = validateWarm('הבנתי, חיתולים לסוסים. אני כותבת ומגישה פרסומות קצרות לעסקים, ומתחילה בתסריט בחינם לקריאה. מי קונה אצלך בדרך כלל, בעלי סוסים פרטיים או חוות?', direct, []);
+  assert.equal(explained.ok, true, explained.failures.join(','));
+  const prompt = buildWarmPrompt(direct, selectExamples(direct));
+  assert.ok(prompt.includes('מבנה התשובה קבוע'), 'clear structure in prompt');
+  assert.ok(prompt.includes('אין פאנץ׳, הוק, סצנה'), 'no punch in prompt');
+  assert.ok(prompt.length < 4500, 'prompt short: ' + prompt.length);
+});
+
+test('fixed openings explain the offer before asking about the business', () => {
+  const html = readFileSync(new URL('../noa-test.html', import.meta.url), 'utf8');
+  const whatsapp = readFileSync(new URL('../lib/whatsapp.js', import.meta.url), 'utf8');
+  for (const text of [html, whatsapp]) {
+    assert.ok(text.includes('אני כותבת ומגישה פרסומות קצרות לעסקים'));
+    assert.ok(text.includes('תסריט בחינם לקריאה'));
+    assert.ok(text.includes('מה העסק שלך מוכר?'));
+  }
 });
