@@ -1,7 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { EXAMPLE_BANK, NEGATIVE_EXAMPLE, EVAL_SCENARIOS, warmState, selectExamples, validateWarm, scoreEval, buildWarmPrompt, classifyObjection, detectBuyingSignal, explainsOffer } from '../lib/noa-warm-core.js';
+import { EXAMPLE_BANK, NEGATIVE_EXAMPLE, EVAL_SCENARIOS, warmState, selectExamples, validateWarm, scoreEval, buildWarmPrompt, classifyObjection, detectBuyingSignal, explainsOffer, isCompliment } from '../lib/noa-warm-core.js';
+
+const intro = 'היי, אני נועה. אני כותבת ומגישה פרסומות קצרות לעסקים. קודם שולחת תסריט בחינם לקריאה, ורק אם מאשרים אותו מפיקים סרטון. מה העסק שלך מוכר?';
 
 test('example bank has 30+ tagged examples', () => {
   assert.ok(EXAMPLE_BANK.length >= 30, String(EXAMPLE_BANK.length));
@@ -67,9 +69,9 @@ test('validators catch generic, copy, invented, early price, forbidden', () => {
   assert.ok(v.failures.some(f => f.includes('העתקה')));
 });
 
-test('validators pass sharp specific replies', () => {
+test('validators pass a clear introduction and a firm budget reply', () => {
   const good = [
-    [[{role:'user',content:'חיתולים למבוגרים'}], 'חיתולים למבוגרים. אני כותבת ומגישה פרסומות קצרות לעסקים, ומתחילה בתסריט בחינם לקריאה. מי קונה אצלכם בדרך כלל, בני המשפחה או מוסדות?', false],
+    [[{role:'user',content:'חיתולים למבוגרים'}], intro, false],
     [[{role:'user',content:'יש לי מקסימום 350'}], 'אז לא היום. המחיר שלי 590 ולא אזיז אותו כדי לסגור. כשהתקציב יתאים, התסריט עדיין בחינם.', false],
   ];
   for (const [history, text, isScript] of good) {
@@ -95,7 +97,7 @@ test('pacing: no script fired in messages 1-2, delivered after signal', () => {
   v = validateWarm(fired, st, []);
   assert.equal(v.ok, false);
   // conversational reply passes in both
-  const chat = 'הילדים מזמינים להורים בדיסקרטיות. אני כותבת ומגישה פרסומות קצרות לעסקים, ומתחילה בתסריט בחינם לקריאה. מה חשוב להם יותר, דיסקרטיות או מחיר?';
+  const chat = intro;
   assert.equal(validateWarm(chat, st, []).ok, true, validateWarm(chat, st, []).failures.join(','));
   // after interest + 2 exchanges: script obligation on
   st = warmState([
@@ -142,7 +144,7 @@ test('restraint validator: wit streak in conversation fails, plain passes', () =
   const witty = validateWarm('אצלי הוא נראה גדול גם כשהוא קטן. ומה הכי חשוב להם?', st, []);
   assert.equal(witty.ok, false);
   assert.ok(witty.failures.some(f => f.includes('פאנץ׳ בשלב שיחה')), witty.failures.join(','));
-  const plain = validateWarm('הילדים מזמינים להורים. אני כותבת ומגישה פרסומות קצרות לעסקים, ומתחילה בתסריט בחינם לקריאה. מה חשוב להם יותר, מהירות או דיסקרטיות?', st, []);
+  const plain = validateWarm(intro, st, []);
   assert.equal(plain.ok, true, plain.failures.join(','));
   // key moment: wit allowed on objection even after a witty turn
   const obj = warmState([...history, {role:'user',content:'יקר לי'}]);
@@ -192,7 +194,7 @@ test('unknown business: no invented profession, neutral examples only', () => {
   const bad = validateWarm('היי. לא יודעת אם יפיפיה זה קשור למנעולנות שלך או סתם סגנון דיבור, אבל נזרום. מה הכי הרבה שואלים אותך כשהם צריכים פריצה?', st, ex);
   assert.equal(bad.ok, false);
   assert.ok(bad.failures.some(f => f.includes('מקצוע מומצא') || f.includes('מנעולנות')), bad.failures.join(','));
-  const good = validateWarm('היי. ספר לי על העסק שלך, מה אתה מוכר?', st, ex);
+  const good = validateWarm(intro, st, ex);
   assert.equal(good.ok, true, good.failures.join(','));
   const prompt = buildWarmPrompt(st, ex);
   assert.ok(prompt.includes('לא מנחשת'), 'no-guess rule in prompt');
@@ -224,12 +226,38 @@ test('clear conversation regression: no quoted punch, explain offer, ask one que
   const unexplained = validateWarm('חיתולים לסוסים. מי קונה אצלך בדרך כלל?', direct, []);
   assert.equal(unexplained.ok, false);
   assert.ok(unexplained.failures.some(f => f.includes('חסר הסבר הצעה')), unexplained.failures.join(','));
-  const explained = validateWarm('חיתולים לסוסים. אני כותבת ומגישה פרסומות קצרות לעסקים, ומתחילה בתסריט בחינם לקריאה. מי קונה אצלך בדרך כלל, בעלי סוסים פרטיים או חוות?', direct, []);
+  const explained = validateWarm(intro, direct, []);
   assert.equal(explained.ok, true, explained.failures.join(','));
   const prompt = buildWarmPrompt(direct, selectExamples(direct));
   assert.ok(prompt.includes('מבנה התשובה קבוע'), 'clear structure in prompt');
   assert.ok(prompt.includes('אין פאנץ׳, הוק, סצנה'), 'no punch in prompt');
   assert.ok(prompt.length < 5200, 'prompt short: ' + prompt.length);
+});
+
+test('a compliment is not an answer about the business or a reason to reuse an older inquiry', () => {
+  const old = [
+    { role: 'user', content: 'יש לי חנות אופניים חשמליים' },
+    { role: 'assistant', content: 'מי קונה אצלך בדרך כלל, שליחים או רוכבים בסוף השבוע?' },
+  ];
+  const greeting = [{ role: 'user', content: 'אהלן נועה!' }, { role: 'assistant', content: intro }];
+  const compliment = { role: 'user', content: 'את אלופה ❤️' };
+  const invented = 'אופניים חשמליים זה עסק מעניין. רוצה תסריט קצר בחינם שידבר לשליחים?';
+  for (const history of [[...greeting, compliment], [...old, ...greeting, compliment]]) {
+    const state = warmState(history);
+    assert.equal(state.knows, false);
+    assert.equal(state.hasBusinessSignal, false);
+    assert.equal(state.answeredQuestion, false);
+    assert.equal(state.vagueMove, null);
+    assert.doesNotMatch(state.facts.joined, /אלופה|אופניים חשמליים/u);
+    assert.equal(validateWarm(invented, state, []).ok, false);
+  }
+  const honey = { role: 'user', content: 'את אלופה, מוכר דבש' };
+  assert.equal(isCompliment(honey.content), false);
+  const businessState = warmState([...old, ...greeting, compliment, honey]);
+  assert.equal(businessState.hasBusinessSignal, true);
+  assert.match(businessState.facts.joined, /מוכר דבש/u);
+  assert.doesNotMatch(businessState.facts.joined, /אופניים חשמליים/u);
+  assert.equal(warmState([...old, {role:'user',content:'רוצה להמשיך עם התסריט'}]).knows, true);
 });
 
 test('fixed openings explain the offer before asking about the business', () => {
@@ -285,27 +313,26 @@ test('hormozi: expensive with no known business isolates, zero risk, no ROI', ()
     {role:'assistant',content:'מובן. רק שלא תשלם שקל לפני שקראת תסריט ואישרת אותו. זה הדבר היחיד שמפריע, או שיש עוד משהו?'},
     {role:'user',content:'כן, רק זה'}]);
   assert.equal(confirmed.isolateConfirmed, true);
-  const reinforce = validateWarm('יפה, אז אין סיכון: קוראים תסריט בחינם ומשלמים רק אחרי אישור. מה העסק שלך מוכר?', confirmed, []);
+  const reinforce = validateWarm(intro, confirmed, []);
   assert.equal(reinforce.ok, true, reinforce.failures.join(','));
   const again = validateWarm('זה הדבר היחיד שמפריע?', confirmed, []);
   assert.equal(again.ok, false);
 });
 
-test('hormozi: max 2 discovery questions, then script offer (horse diapers)', () => {
-  const opening = 'היי, אני נועה. אני כותבת ומגישה פרסומות קצרות לעסקים. קודם שולחת תסריט בחינם לקריאה, ורק אם מאשרים אותו מפיקים סרטון. מה העסק שלך מוכר?';
-  let st = warmState([{role:'assistant',content:opening},{role:'user',content:'חיתולים לסוסים'}]);
+test('hormozi: max 2 discovery questions, then a script offer tied to the audience', () => {
+  const firstTurns = [{role:'assistant',content:intro},{role:'user',content:'אופניים חשמליים'}];
+  const question = 'אופניים חשמליים. מי קונה אצלך בדרך כלל, שליחים או רוכבים פרטיים?';
+  let st = warmState(firstTurns);
   assert.equal(st.budgetExhausted, false);
-  const label = validateWarm('חיתולים לסוסים. מי קונה אצלך בדרך כלל, בעלי סוסים פרטיים או חוות?', st, selectExamples(st));
+  const label = validateWarm(question, st, selectExamples(st));
   assert.equal(label.ok, true, label.failures.join(','));
-  st = warmState([{role:'assistant',content:opening},{role:'user',content:'חיתולים לסוסים'},
-    {role:'assistant',content:'חיתולים לסוסים. מי קונה אצלך בדרך כלל, בעלי סוסים פרטיים או חוות?'},
-    {role:'user',content:'בעלי סוסים פרטיים'}]);
+  st = warmState([...firstTurns, {role:'assistant',content:question}, {role:'user',content:'רוכבים פרטיים'}]);
   assert.equal(st.discoveryQs, 2);
   assert.equal(st.budgetExhausted, true);
-  const more = validateWarm('בעלי סוסים פרטיים. ומה הם שואלים לפני שהם קונים חיתולים?', st, []);
+  const more = validateWarm('רוכבים פרטיים. ומה הם שואלים לפני שהם קונים אופניים?', st, []);
   assert.equal(more.ok, false);
   assert.ok(more.failures.some(f => f.includes('תקציב הגילוי')), more.failures.join(','));
-  const offer = validateWarm('אז בעלי סוסים פרטיים שקונים חיתולים לסוסים. לכתוב לך תסריט בחינם לקריאה?', st, selectExamples(st));
+  const offer = validateWarm('לכתוב לך תסריט בחינם שידבר לרוכבים פרטיים?', st, selectExamples(st));
   assert.equal(offer.ok, true, offer.failures.join(','));
 });
 

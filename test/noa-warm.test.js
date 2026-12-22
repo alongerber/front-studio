@@ -16,6 +16,7 @@ import { campaignOverview } from '../lib/noa-overview.js';
 import { effectiveStage, setStage, deliverNoa, recordNoaRevision, recordNoaDocument } from '../lib/production.js';
 
 const site='היי נועה, הגעתי מהמודעה דרך האתר (ב). העסק שלי: וילה למסיבות רווקים';
+const opening='היי, אני נועה. אני כותבת ומגישה פרסומות קצרות לעסקים. קודם שולחת תסריט בחינם לקריאה, ורק אם מאשרים אותו מפיקים סרטון. מה העסק שלך מוכר?';
 const a='972500008001', b='972500008002';
 const script='בקבוצת הרווקים כולם מוכנים לדאוג למוזיקה, לאלכוהול ולמצב רוח ממש טוב. אף אחד לא מוכן לכתוב את ההודעה שמתחילה בשאלה של מי הרכב הגדול ומי מביא את כולם. זה בדיוק הרגע שבו מישהו שולח תמונה של וילה למסיבות רווקים, וכל הקבוצה סוף סוף מדברת על אותו מקום. תראו אם זה המקום שבא לכם לבלות בו, ואם כן שלחו הודעה עם התאריך שלכם. על השאר תחליטו בקבוצה, או שתפתחו עוד קבוצה. עמד בציפיות?';
 const req=(handler,path,body)=>call(handler,'POST',path,{body});
@@ -25,7 +26,7 @@ beforeEach(async () => {
   Object.assign(process.env,{NOA_WARM_FLOW:'true',AI_GATEWAY_API_KEY:'mock-only',WA_MODE:'live',WA_PHONE_ID:'12345',WA_CONNECTION_ID:'connection-1',
     WA_META_TOKEN:'fake-meta',WA_FORWARD_SECRET:'forward-test',WA_ELEVENLABS_REPLY_SECRET:'test-only-secret'});
   sent=[];calls=[];seq=0;original=globalThis.fetch;
-  model = () => ({reply:'בווילה הזאת, מה חשוב לך: למלא תאריכים או לקבל בקשות לשישי?',script:'',brief_quote:''});
+  model = () => ({reply:opening,script:'',brief_quote:''});
   globalThis.fetch=async(url,opts)=>{
     const u=new URL(String(url));
     if (u.hostname==='ai-gateway.vercel.sh') {
@@ -292,7 +293,6 @@ test('opening never echoes the customer: clear intro, offer, one question', asyn
 test('compliment after a fresh greeting never drags the old business back', async () => {
   const { warmState, validateWarm, selectExamples, currentConversation } = await import('../lib/noa-warm-core.js');
   const { warmFallback } = await import('../lib/noa-agent.js');
-  const opening = 'היי, אני נועה. אני כותבת ומגישה פרסומות קצרות לעסקים. קודם שולחת תסריט בחינם לקריאה, ורק אם מאשרים אותו מפיקים סרטון. מה העסק שלך מוכר?';
   const history = [
     {role:'user',content:'חיתולים לסוסים'},
     {role:'assistant',content:'חיתולים לסוסים, מי קונה אצלך?'},
@@ -309,4 +309,23 @@ test('compliment after a fresh greeting never drags the old business back', asyn
   assert.equal(warmFallback(state), 'תודה. מה העסק שלך מוכר?');
   assert.equal(validateWarm('תודה. מה העסק שלך מוכר?', state, selectExamples(state)).ok, true);
   assert.equal(validateWarm('חיתולים לסוסים זה לא משהו שרואים כל יום. רוצה תסריט קצר בחינם שיפתיע גם את הרוכבים הכי ותיקים?', state, selectExamples(state)).ok, false);
+});
+
+test('WhatsApp answers a personal compliment and a compound price question without generating a draft or checkout', async () => {
+  await say(site);
+  const callsBefore = calls.length;
+  assert.equal(await say('את אלופה'), 'תודה, כיף לשמוע.');
+  const price = await say('את אלופה, מה המחיר?');
+  assert.match(price, /^590 ₪/u);
+  assert.doesNotMatch(price, /וילה|רווקים|https?:/u);
+  assert.equal(calls.length, callsBefore);
+
+  await say('שלום נועה');
+  const callsAfterGreeting = calls.length;
+  await sql(`UPDATE wa_messages SET message_at = date_trunc('second',now()) - INTERVAL '1 second' +
+    CASE WHEN direction='out' THEN INTERVAL '500 milliseconds' ELSE INTERVAL '0 seconds' END`);
+  assert.equal(await say('את אלופה'), 'תודה. מה העסק שלך מוכר?');
+  assert.equal(calls.length, callsAfterGreeting);
+  assert.equal((await sql('SELECT count(*)::int AS n FROM wa_messages WHERE noa_draft_code IS NOT NULL'))[0].n, 0);
+  assert.equal((await sql('SELECT count(*)::int AS n FROM wa_checkout_links'))[0].n, 0);
 });
