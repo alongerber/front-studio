@@ -17,7 +17,7 @@ import { effectiveStage, setStage, deliverNoa, recordNoaRevision, recordNoaDocum
 
 const site='היי נועה, הגעתי מהמודעה דרך האתר (ב). העסק שלי: וילה למסיבות רווקים';
 const a='972500008001', b='972500008002';
-const script='בקבוצת הרווקים כולם מוכנים לדאוג למוזיקה. אף אחד לא מוכן לכתוב את ההודעה שמתחילה ב״של מי הרכב הגדול״. זה הרגע שבו שולחים תמונה של הווילה למסיבת הרווקים. תראו אם זה המקום שבא לכם לבלות בו יחד, ואם כן שלחו הודעה עם התאריך שלכם. על השאר תחליטו בקבוצה. או שתפתחו עוד קבוצה.';
+const script='בקבוצת הרווקים כולם מוכנים לדאוג למוזיקה, לאלכוהול ולמצב רוח ממש טוב. אף אחד לא מוכן לכתוב את ההודעה שמתחילה בשאלה של מי הרכב הגדול ומי מביא את כולם. זה בדיוק הרגע שבו שולחים תמונה אחת של הווילה למסיבת הרווקים, עם הבריכה והחצר והמקום לכולם יחד. תראו אם זה המקום שבא לכם לבלות בו, ואם כן שלחו הודעה עם התאריך שלכם. על השאר תחליטו בקבוצה, או שתפתחו עוד קבוצה. עמד בציפיות?';
 const req=(handler,path,body)=>call(handler,'POST',path,{body});
 let sent, calls, model, original, seq;
 beforeEach(async () => {
@@ -113,7 +113,7 @@ test('end-to-end: tagged WhatsApp → revised free draft → exact approval → 
   const delivered=sent.length;
   await say('מאשרת את התסריט '+secondCode,a,null,'unit-in-100');
   assert.equal(delivered,metaCalls+1);assert.equal(sent.length,delivered);
-  assert.ok(calls.every(c=>c.model!=='openai/gpt-4.1'));
+  assert.ok(calls.every(c=>c.model!=='openai/gpt-6.2-sol')); // sol is blocked on the free tier; 4.1/mini/gemini only
 });
 
 test('a new draft closes an already open checkout in both the buyer and provider approval paths',async()=>{
@@ -215,11 +215,11 @@ test('price, lost buyer, competitor, ChatGPT and failed model have bounded respo
   last=await say('כמה עולה',b,ref);
   assert.match(last,/590 ₪/);
   assert.equal((await sql('SELECT noa_channel FROM wa_chats WHERE contact_id=$1',[b]))[0].noa_channel,'wa_ad');
-  model=p=>({reply:p.messages.at(-1).content.includes('ChatGPT')?'ChatGPT יכול לכתוב. אצלי את הטקסט גם מגישים לעדשה ומקבלים קובץ ערוך.':
-    'אם שתי ההצעות כוללות אותו דבר, 400 ₪ זו הצעה אמיתית. בתסריט שלי תוכל לראות מה עשיתי עם הווילה לפני שאתה משלם.',
+  model=p=>({reply:p.messages.at(-1).content.includes('ChatGPT')?'AI, וגם אני. אלון מנהל את ההפקה, ובסוף מקבלים קובץ ערוך. זה הדבר היחיד שמפריע, או שיש עוד משהו?':
+    'ב־400 אולי תקבל בדיוק את זה. אצלי קוראים תסריט בחינם לפני שמחליטים. זה הדבר היחיד שמפריע, או שיש עוד משהו?',
     script,brief_quote:'וילה למסיבות רווקים'});
   assert.match(await say('יקר, מתחרים נותנים בדיוק אותו דבר ב־400'),/400/);
-  assert.match(await say('יש לי ChatGPT'),/קובץ ערוך/);
+  assert.match(await say('יש לי ChatGPT'),/עוצרת כאן/); // second objection after we already asked once: parting
   assert.doesNotMatch(sent.at(-1).text.body,/טיוטה לתסריט|https?:/);
   const n=calls.length;
   model=null;
@@ -235,7 +235,7 @@ test('draft validator rejects contextless script and accepts explicit opt-in; un
   const history=[{role:'user',content:site},{role:'assistant',content:'רוצה שאכתוב לך תסריט?'},{role:'user',content:'כן'}];
   assert.equal(unpackWarmReply(JSON.stringify(studio()),history).script,true);
   assert.equal(unpackWarmReply(JSON.stringify({...studio(),brief_quote:'יש בריכה אולימפית'}),history),null);
-  assert.equal(unpackWarmReply(JSON.stringify({reply:'https://front.test/noa-order',script:'',brief_quote:''}),history),null);
+  assert.equal(unpackWarmReply(JSON.stringify({reply:'https://front.test/noa-order',script:'',brief_quote:'',action_quote:''}),history)?.invalid,true);
   assert.equal(approvedDraftCode('כן, תביאי קישור'),null);
   assert.equal(approvedDraftCode('מאשר את התסריט AABBCCDDEE אבל רק אם יורידו מחיר'),null);
 });
@@ -259,4 +259,14 @@ test('dashboard preserves missing warm measurements; live registration enables d
   assert.deepEqual([route.wa_drafts,route.wa_approvals],[1,1]);
   assert.equal(Number(ready.traffic[0].scroll_90),4);
   assert.equal(ready.routes.find(r=>r.channel==='wa_ad').wa_approvals,0);
+});
+
+test('media gets an honest words-please reply, never silence; tester phone is pilot-eligible',async()=>{
+  process.env.WA_TESTER_PHONES='050-000-8001';
+  await say(site);
+  await forward((key,t)=>({messages:[{id:key,from:a,type:'image',timestamp:t,image:{id:'img-1'}}]}));
+  assert.match(sent.at(-1).text.body,/לא רואה תמונות/);
+  const [chat]=await sql('SELECT is_test,noa_pilot_eligible,handoff_at FROM wa_chats WHERE contact_id=$1',[a]);
+  assert.deepEqual([chat.is_test,chat.noa_pilot_eligible,chat.handoff_at],[true,true,null]);
+  delete process.env.WA_TESTER_PHONES;
 });
