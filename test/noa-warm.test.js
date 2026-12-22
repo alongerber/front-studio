@@ -357,6 +357,19 @@ test('a direct question pauses the sale and a later yes cannot approve a prior d
   assert.match(await say('מאשר את התסריט ' + code), /#w=/u);
 });
 
+test('a short draft uses a generated scene line before its single call to action', async () => {
+  await say(site);
+  const action = 'שלחו הודעה עם התאריך שלכם.';
+  const extra = 'עד שהקבוצה תחליט על השאר, לפחות יש לה מקום לדבר עליו.';
+  const story = script.split(/\s+/u).slice(0,56).join(' ').replace(/[.,!?]$/u,'') + '.';
+  model=()=>({script:story + ' ' + action,action_quote:action,extra_line:extra});
+  const draft = await say('תכתבי תסריט');
+  assert.match(draft,/עמד בציפיות\?$/u);
+  assert.ok(draft.includes(extra + ' ' + action));
+  assert.ok(draft.split(/\s+/u).length >= 70);
+  assert.equal(calls.length,1);
+});
+
 test('the tenth launch place is held by an approved link, while prior test sales do not take a place', async () => {
   await say(site);
   await sql(`INSERT INTO wa_chats(environment,contact_id,is_test)
