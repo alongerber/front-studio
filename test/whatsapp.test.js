@@ -255,8 +255,8 @@ test('a click-to-WhatsApp referral selects Noa in an existing perfume conversati
   assert.equal((await sql('SELECT noa_channel FROM wa_chats'))[0].noa_channel,'wa_ad');
   await send(inbound,incoming('pay-now','איך משלמים?',who));
   const link=metaCalls().at(-1).body.text.body;
-  assert.doesNotMatch(link,/\/noa-order#w=/); // no payment link before an approved script
-  assert.equal((await sql('SELECT count(*)::int AS n FROM wa_checkout_links'))[0].n,0);
+  assert.match(link,/\/noa-order#w=/);
+  assert.deepEqual((await sql('SELECT product,noa_channel FROM wa_checkout_links'))[0],{product:'noa_590',noa_channel:'wa_ad'});
   const perfume=incoming('back','כמה עולה?',who);
   perfume.value.messages[0].referral={source_type:'ad',source_id:'120253427719820391'};
   await send(inbound,perfume);
@@ -264,16 +264,17 @@ test('a click-to-WhatsApp referral selects Noa in an existing perfume conversati
   assert.equal(agentCalls().at(-1).body.user_message_id,'back');
 });
 
-test('website experiment arm survives an explicitly tagged WhatsApp request, no checkout before script approval',async()=>{
+test('website experiment arm survives an explicitly tagged WhatsApp request and checkout',async()=>{
   process.env.WA_MODE='live';
   for (const [marker,channel,who] of [['א','site_ad_a','972500008001'],['ב','site_ad_b','972500008002']]) {
     const source='היי נועה, הגעתי מהמודעה דרך האתר ('+marker+'). העסק שלי: איך משלמים?';
     const res=await send(inbound,incoming('ab-'+marker,source,who));
     assert.equal(res.status,200);
-    assert.doesNotMatch(metaCalls().at(-1).body.text.body,/\/noa-order#w=/);
+    assert.match(metaCalls().at(-1).body.text.body,/\/noa-order#w=/);
     const [chat]=await sql('SELECT noa_channel FROM wa_chats WHERE contact_id=$1',[who]);
+    const [link]=await sql('SELECT noa_channel FROM wa_checkout_links WHERE contact_id=$1',[who]);
     assert.equal(chat.noa_channel,channel);
-    assert.equal((await sql('SELECT count(*)::int AS n FROM wa_checkout_links WHERE contact_id=$1',[who]))[0].n,0);
+    assert.equal(link.noa_channel,channel);
   }
 });
 
