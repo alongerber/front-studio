@@ -376,7 +376,7 @@ test('a direct question pauses the sale and a later yes cannot approve a prior d
 test('a short draft uses a generated beat before the payoff and its single call to action', async () => {
   await say(site);
   const extra = 'עד שהקבוצה תחליט על השאר, לפחות יש לה מקום לדבר עליו.';
-  const story = 'בקבוצת הרווקים אף אחד לא מחליט איפה נפגשים. כל פעם שעולה מקום חדש מישהו מחזיר את הדיון למוזיקה.';
+  const story = 'בקבוצת הרווקים אף אחד לא מחליט איפה נפגשים. כל פעם שעולה מקום חדש מישהו מחזיר את הדיון למוזיקה. המארגן מצמיד לקבוצה הודעה שאף אחד לא קורא.';
   model=()=>({drafts:[candidate({scene:story,extra_beat:extra})]});
   const draft = await say('תכתבי תסריט');
   assert.match(draft,/עמד בציפיות\?$/u);
