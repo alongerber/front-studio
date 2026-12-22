@@ -65,3 +65,7 @@
 #work-log { max-height: 19rem; overflow-y: auto; }
 #work-log p, #work-draft { white-space: pre-wrap; overflow-wrap: anywhere; padding: 10px 14px; background: #fffaf2; border-radius: 8px; margin: 10px 0; }
 #work-status { margin-top: 10px; }
+#approved-script { margin-block:1rem; padding:12px 16px; border:1px solid #dfd4c7; border-radius:8px; }
+#approved-script p { white-space:pre-wrap; overflow-wrap:anywhere; }
+#return-to-noa { margin-block-start:1rem; }
+.order-layout [hidden] { display:none !important; }

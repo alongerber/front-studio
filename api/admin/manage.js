@@ -6,7 +6,7 @@ import { requireAdmin } from '../../lib/admin.js';
 import { rateLimit } from '../../lib/store.js';
 import { linkWebhookEvents } from '../../lib/webhook-link.js';
 import { closeSupport } from '../../lib/support.js';
-import { setStage, addDelay, endDelay, cancelDelay, setDueOverride, issueLink, revokeLinks } from '../../lib/production.js';
+import { setStage, addDelay, endDelay, cancelDelay, setDueOverride, issueLink, revokeLinks, deliverNoa, recordNoaRevision, recordNoaDocument } from '../../lib/production.js';
 
 export const POST = handle(async (request) => {
   const admin = await requireAdmin(request);
@@ -18,6 +18,9 @@ export const POST = handle(async (request) => {
     case 'issue_link':   return json({ ok: true, ...(await issueLink(id, b.request_id, admin)) });
     case 'revoke_links': return json({ ok: true, ...(await revokeLinks(id, admin)) });
     case 'set_stage':    return json({ ok: true, ...(await setStage(id, b.to, b.from, admin)) });
+    case 'noa_deliver':   return json({ ok: true, ...(await deliverNoa(id, b, admin)) });
+    case 'noa_revision':  return json({ ok: true, ...(await recordNoaRevision(id, b.notes, admin)) });
+    case 'noa_document':  return json({ ok: true, ...(await recordNoaDocument(id, b.reference, admin)) });
     case 'add_delay':    return json({ ok: true, ...(await addDelay(id, b, admin)) });
     case 'end_delay':    return json({ ok: true, ...(await endDelay(id, Number(b.delay_id), b.ended_on, admin)) });
     case 'cancel_delay': return json({ ok: true, ...(await cancelDelay(id, Number(b.delay_id), admin)) });

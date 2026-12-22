@@ -590,6 +590,12 @@
   // ui: {box, buttons, msg, where}
   F.renderCheckout = function (ui) {
     var say = function (t, cls) { ui.msg.hidden = !t; ui.msg.className = 'paymsg' + (cls ? ' ' + cls : ''); ui.msg.textContent = t || ''; };
+    var blockedMessage = function (e) {
+      if (!noaOrder) return '';
+      if (e && e.message === 'draft_superseded') return 'טיוטה חדשה מחכה בשיחה עם נועה. אשרו אותה כדי לקבל קישור תשלום עדכני.';
+      if (e && e.message === 'noa_paused') return 'התשלום להזמנות של נועה כרגע בהשהיה. אפשר לכתוב לנועה כדי להמשיך עם אלון.';
+      return '';
+    };
     if (rendered) return;
     say('טוענים את אפשרויות התשלום…');
     F.config().then(function (c) {
@@ -597,7 +603,7 @@
       if (ui.delivery) ui.delivery.textContent = c.delivery_time ? 'זמן אספקה: ' + c.delivery_time
         : 'זמן אספקה: חסר בהגדרות' + (c.test_mode ? ' (בסביבת הבדיקה התשלום פתוח)' : '');
       if (noaOrder && (c.product !== CFG.product || Number(c.amount) !== CFG.price || c.currency !== 'ILS')) throw new Error('offer_mismatch');
-      if (c.checkout_open === false) { var e = new Error('checkout_closed'); e.closed = true; throw e; }
+      if (c.checkout_open === false) { var e = new Error(c.test_mode ? 'paypal_not_configured' : 'checkout_closed'); e.closed = !c.test_mode; throw e; }
       return loadPaypal();
     }).then(function (paypal) {
       say('');
@@ -619,6 +625,8 @@
             if (r.status === 'APPROVED' && actions && actions.restart) return actions.restart();   // e.g. card declined → choose another
             say('התשלום טרם אושר אצלנו. בדקו את מצב ההזמנה לפני ניסיון תשלום נוסף.', 'err');
           }, function (e) {
+            var blocking = blockedMessage(e);
+            if (blocking) { say(blocking,'err'); return; }
             report('capture', e);
             // The webhook still captures an approved payment even if this call failed.
             say('לא הצלחנו לאמת כרגע. אם אישרתם בפייפאל, התשלום ייקלט אצלנו גם בלי לעשות דבר. אפשר לבדוק בקישור ההזמנה.', 'err');
@@ -626,7 +634,7 @@
           });
         },
         onCancel: function () { track('payment_cancelled', { method: 'paypal' }); say('החלון נסגר בלי תשלום. אפשר לנסות שוב.'); },
-        onError: function (err) { report('paypal', err); say('לא הצלחנו לוודא את מצב התשלום. אם אישרתם בפייפאל, בדקו את קישור ההזמנה לפני ניסיון נוסף. אפשר לפנות דרך עזרה בהזמנה.', 'err'); }
+        onError: function (err) { report('paypal', err); say(blockedMessage(err) || 'לא הצלחנו לוודא את מצב התשלום. אם אישרתם בפייפאל, בדקו את קישור ההזמנה לפני ניסיון נוסף. אפשר לפנות דרך עזרה בהזמנה.', 'err'); }
       }).render(ui.buttons).then(function () {
         if (!('IntersectionObserver' in window)) return track('checkout_presented', { method: 'paypal' });
         var t = 0, io = new IntersectionObserver(function (es) {

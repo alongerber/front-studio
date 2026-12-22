@@ -1,0 +1,272 @@
+import { beforeEach, afterEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
+import { freshDb, sql, call, pg, mock, uuid4 } from './helpers.js';
+import { POST as inbound } from '../api/whatsapp/inbound.js';
+import { POST as redeem } from '../api/whatsapp/checkout.js';
+import { POST as anonymousOrder } from '../api/order.js';
+import { POST as prepare } from '../api/noa/prepare.js';
+import { POST as checkout } from '../api/paypal/create.js';
+import { POST as capture } from '../api/paypal/capture.js';
+import { POST as paypalHook } from '../api/paypal/webhook.js';
+import { GET as storefrontConfig } from '../api/config.js';
+import { unpackWarmReply } from '../lib/noa-agent.js';
+import { approvedDraftCode } from '../lib/noa-warm.js';
+import { campaignOverview } from '../lib/noa-overview.js';
+import { effectiveStage, setStage, deliverNoa, recordNoaRevision, recordNoaDocument } from '../lib/production.js';
+
+const site='היי נועה, הגעתי מהמודעה דרך האתר (ב). העסק שלי: וילה למסיבות רווקים';
+const a='972500008001', b='972500008002';
+const script='בקבוצת הרווקים כולם מוכנים לדאוג למוזיקה, לאלכוהול ולמצב רוח ממש טוב. אף אחד לא מוכן לכתוב את ההודעה שמתחילה בשאלה של מי הרכב הגדול ומי מביא את כולם. זה בדיוק הרגע שבו שולחים תמונה אחת של הווילה למסיבת הרווקים, עם הבריכה והחצר והמקום לכולם יחד. תראו אם זה המקום שבא לכם לבלות בו, ואם כן שלחו הודעה עם התאריך שלכם. על השאר תחליטו בקבוצה, או שתפתחו עוד קבוצה. עמד בציפיות?';
+const req=(handler,path,body)=>call(handler,'POST',path,{body});
+let sent, calls, model, original, seq;
+beforeEach(async () => {
+  await freshDb();
+  Object.assign(process.env,{NOA_WARM_FLOW:'true',AI_GATEWAY_API_KEY:'mock-only',WA_MODE:'live',WA_PHONE_ID:'12345',WA_CONNECTION_ID:'connection-1',
+    WA_META_TOKEN:'fake-meta',WA_FORWARD_SECRET:'forward-test',WA_ELEVENLABS_REPLY_SECRET:'test-only-secret'});
+  sent=[];calls=[];seq=0;original=globalThis.fetch;
+  model = () => ({reply:'בווילה הזאת, מה חשוב לך: למלא תאריכים או לקבל בקשות לשישי?',script:'',brief_quote:''});
+  globalThis.fetch=async(url,opts)=>{
+    const u=new URL(String(url));
+    if (u.hostname==='ai-gateway.vercel.sh') {
+      const payload=JSON.parse(opts.body);calls.push(payload);
+      if (model===null) return Response.json({error:{type:'quota'}},{status:402});
+      return Response.json({choices:[{message:{content:JSON.stringify(model(payload))},finish_reason:'stop'}]});
+    }
+    if (u.hostname==='graph.facebook.com' && u.pathname.endsWith('/messages')) {
+      const payload=JSON.parse(opts.body);sent.push(payload);
+      return Response.json({messages:[{id:'mock-out-'+sent.length}]});
+    }
+    return original(url,opts);
+  };
+});
+afterEach(async()=>{
+  globalThis.fetch=original;
+  for(const key of ['NOA_WARM_FLOW','AI_GATEWAY_API_KEY','WA_MODE','WA_PHONE_ID','WA_FORWARD_SECRET','WA_META_TOKEN',
+    'WA_CONNECTION_ID','WA_ELEVENLABS_REPLY_SECRET','WA_QA_START_CODE','NOA_WARM_METRICS_START','NOA_SITE_ADS_BY_CAMPAIGN','NOTIFY_TEST_RECIPIENTS','NOA_LAUNCH_PAUSED']) delete process.env[key];
+  await pg.close();
+});
+async function forward(fields,id='unit-in-'+(++seq)) {
+  const t=String(Math.floor(Date.now()/1000));
+  const raw=JSON.stringify({id,event:'messages',connection:{id:'connection-1'},value:{metadata:{phone_number_id:'12345'},
+    ...fields(id,t)}});
+  const signature=createHmac('sha256','forward-test').update(t+'.'+raw).digest('hex');
+  const res=await call(inbound,'POST','/api/whatsapp/inbound',{raw,headers:{'x-ec-signature':'t='+t+',v1='+signature}});
+  assert.equal(res.status,200,JSON.stringify(res.data));
+}
+async function say(text,from=a,referral=null,id) {
+  await forward((key,t)=>({messages:[{id:key,from,type:'text',timestamp:t,text:{body:text},...(referral?{referral}:{})}]}),id);
+  return sent.at(-1)?.text.body;
+}
+const studio=()=>({reply:'',script,brief_quote:'וילה למסיבות רווקים',action_quote:'שלחו הודעה עם התאריך שלכם'});
+
+test('end-to-end: tagged WhatsApp → revised free draft → exact approval → same checkout → verified capture and fulfillment',async()=>{
+  await say(site);
+  assert.equal((await sql('SELECT noa_channel FROM wa_chats'))[0].noa_channel,'site_ad_b');
+  assert.match(await say('מה המחיר?'),/^590 ₪/);
+  assert.equal(calls.length,1);
+  model=studio;
+  const first = await say('תכתבי לי תסריט מלא');
+  const firstCode=first.match(/התסריט ([A-F0-9]{10})/u)[1];
+  assert.match(first,/טיוטה לתסריט/);
+  assert.doesNotMatch(first,/https?:/);
+  model=()=>({reply:'מחמאה לא עולה כסף. אם תרצה להפיק, השורה לאישור מחכה בטיוטה.',script:'',brief_quote:''});
+  assert.doesNotMatch(await say('אהבתי, כן'),/https?:/);
+  assert.doesNotMatch(await say('שלחי לי קישור לתשלום'),/https?:/);
+  model=()=>({...studio(),script:script.replace('מוזיקה','פלייליסט')});
+  const second=await say('תכתבי טיוטה חדשה');
+  const secondCode=second.match(/התסריט ([A-F0-9]{10})/u)[1];
+  assert.notEqual(secondCode,firstCode);
+  assert.doesNotMatch(await say('מאשר את התסריט '+firstCode),/https?:/);
+  await say('היי נועה, גם אני רוצה להזמין',b);
+  assert.doesNotMatch(await say('מאשר את התסריט '+secondCode,b),/https?:/);
+  assert.equal((await sql('SELECT count(*)::int AS n FROM wa_checkout_links'))[0].n,0);
+  const approved=await say('מאשרת את התסריט '+secondCode);
+  const token=approved.split('#w=')[1];
+  assert.ok(token);
+  assert.equal((await say('מאשר את התסריט '+secondCode)).split('#w=')[1],token);
+  const firstOpen=(await req(redeem,'/api/whatsapp/checkout',{token,product:'noa_590'})).data;
+  const opened=(await req(redeem,'/api/whatsapp/checkout',{token,product:'noa_590'})).data;
+  assert.equal(opened.order_id, firstOpen.order_id);
+  assert.equal(opened.order.noa_draft_approved,true);
+  assert.match(opened.order.brief.approved_script,/פלייליסט/);
+  assert.equal(opened.order.brief.call_to_action,studio().action_quote);
+  assert.doesNotMatch(opened.order.brief.approved_script,/590 ₪/);
+  const own={order_id:opened.order_id,token:opened.token};
+  assert.equal((await req(checkout,'/api/paypal/create',own)).status,409);
+  assert.equal((await req(prepare,'/api/noa/prepare',{...own,name:'בדיקה',email:'unit@example.test',
+    business:'בדיקת אתר',direction:'אסור לשנות',accepted:true})).data.saved,true);
+  const pp=(await req(checkout,'/api/paypal/create',own)).data;
+  assert.deepEqual([pp.amount,pp.currency],['590.00','ILS']);
+  mock.approve(pp.id);mock.amount='590.00';
+  const p={...own,paypal_order_id:pp.id};
+  assert.equal((await req(capture,'/api/paypal/capture',p)).data.paid,true);
+  assert.equal((await req(capture,'/api/paypal/capture',p)).data.paid,true);
+  const [o]=await sql("SELECT noa_channel,brief,brief_done_at,paid_at FROM orders WHERE order_id=$1",[own.order_id]);
+  assert.equal(o.noa_channel,'site_ad_b');assert.ok(o.paid_at && o.brief_done_at);
+  assert.equal(o.brief.promote, script.replace('מוזיקה','פלייליסט'));
+  assert.equal((await sql("SELECT count(*)::int AS n FROM events WHERE event_name='purchase_verified'"))[0].n,1);
+  assert.equal((await sql("SELECT count(*)::int AS n FROM notify_outbox WHERE action='finish'"))[0].n,1);
+  assert.match(await say('מאשר את התסריט '+secondCode),/כבר נקלט/);
+  const metaCalls=sent.length;
+  await say('מאשרת את התסריט '+secondCode,a,null,'unit-in-100');
+  const delivered=sent.length;
+  await say('מאשרת את התסריט '+secondCode,a,null,'unit-in-100');
+  assert.equal(delivered,metaCalls+1);assert.equal(sent.length,delivered);
+  assert.ok(calls.every(c=>c.model!=='openai/gpt-6.2-sol')); // sol is blocked on the free tier; 4.1/mini/gemini only
+});
+
+test('a new draft closes an already open checkout in both the buyer and provider approval paths',async()=>{
+  await say(site);
+  model=studio;
+  const first=(await say('תכתבי תסריט')).match(/התסריט ([A-F0-9]{10})/u)[1];
+  const token=(await say('מאשרת את התסריט '+first)).split('#w=')[1];
+  const opened=(await req(redeem,'/api/whatsapp/checkout',{token,product:'noa_590'})).data;
+  const own={order_id:opened.order_id,token:opened.token};
+  const details={...own,name:'בדיקה',email:'unit@example.test',business:'וילה',accepted:true};
+  assert.equal((await req(prepare,'/api/noa/prepare',details)).status,200);
+  const pp=(await req(checkout,'/api/paypal/create',own)).data;
+  assert.ok(pp.id);
+  mock.approve(pp.id);
+  await say('תכתבי טיוטה חדשה');
+  assert.equal((await req(redeem,'/api/whatsapp/checkout',{token,product:'noa_590'})).data.error,'draft_superseded');
+  assert.equal((await req(prepare,'/api/noa/prepare',details)).data.error,'draft_superseded');
+  assert.equal((await req(checkout,'/api/paypal/create',own)).data.error,'draft_superseded');
+  assert.equal((await req(capture,'/api/paypal/capture',{...own,paypal_order_id:pp.id})).data.error,'draft_superseded');
+  const evt={id:'stale-draft-1',event_type:'CHECKOUT.ORDER.APPROVED',resource:mock.pp.get(pp.id)};
+  const signed=await call(paypalHook,'POST','/api/paypal/webhook',{body:evt,headers:{'paypal-transmission-sig':'good','paypal-cert-url':'https://api.paypal.com/cert'}});
+  assert.equal(signed.status,200);
+  assert.equal(mock.count(/\/capture$/u),0);
+  assert.equal((await sql(`SELECT error FROM webhook_events WHERE event_id=$1`,[evt.id]))[0].error,'draft_superseded');
+});
+
+test('direct ad route keeps the draft and receipt; a pending capture enters production only after verification',async()=>{
+  process.env.NOTIFY_TEST_RECIPIENTS='unit@example.test';
+  const referral={source_type:'ad',source_id:'120253469095480391'};
+  await say('היי, ראיתי את הסרטון של נועה. העסק שלי: וילה למסיבות רווקים',a,referral);
+  model=studio;
+  const first=(await say('תכתבי תסריט')).match(/התסריט ([A-F0-9]{10})/u)[1];
+  await forward(()=>({statuses:[{status:'delivered',id:'mock-out-2'}]}));
+  const [draft]=await sql(`SELECT noa_draft_code,delivery_status FROM wa_messages WHERE provider_id='mock-out-2'`);
+  assert.deepEqual(draft,{noa_draft_code:first,delivery_status:'delivered'});
+  const token=(await say('מאשר את התסריט '+first)).split('#w=')[1];
+  const opened=(await req(redeem,'/api/whatsapp/checkout',{token,product:'noa_590'})).data;
+  const own={order_id:opened.order_id,token:opened.token};
+  assert.equal((await req(prepare,'/api/noa/prepare',{...own,name:'בדיקה',email:'unit@example.test',business:'וילה',accepted:true})).status,200);
+  const pp=(await req(checkout,'/api/paypal/create',own)).data;
+  mock.approve(pp.id);mock.amount='590.00';mock.captureStatus='PENDING';
+  const pay={...own,paypal_order_id:pp.id};
+  assert.equal((await req(capture,'/api/paypal/capture',pay)).data.pending,true);
+  const order=async()=>(await sql('SELECT * FROM orders WHERE order_id=$1',[own.order_id]))[0];
+  assert.equal(effectiveStage(await order()).stage,null);
+  mock.pp.get(pp.id).purchase_units[0].payments.captures[0].status='COMPLETED';
+  await Promise.all([req(capture,'/api/paypal/capture',pay),req(capture,'/api/paypal/capture',pay)]).then(results=>{
+    assert.ok(results.every(r=>r.data.paid));
+  });
+  const paid=await order();
+  assert.equal(paid.noa_channel,'wa_ad');
+  assert.equal(effectiveStage(paid).stage,'ready_for_production');
+  assert.deepEqual((await sql('SELECT status FROM payments')),[{status:'COMPLETED'}]);
+  assert.deepEqual((await sql(`SELECT status FROM notify_outbox WHERE action='receipt'`)),[{status:'sent'}]);
+  const { data: offer } = await call(storefrontConfig,'GET','/api/config?product=noa_590');
+  const receipt = mock.calls.find(request => request.url.startsWith('https://hook.make.test/') && new URLSearchParams(request.body).get('a') === 'receipt');
+  assert.match(offer.delivery_time,/ביום העסקים שאחרי התשלום המאומת/);
+  assert.equal(new URLSearchParams(receipt.body).get('delivery'),offer.delivery_time);
+  assert.equal((await sql("SELECT count(*)::int n FROM events WHERE event_name='purchase_verified'"))[0].n,1);
+  await recordNoaDocument(own.order_id,'QA-590','test');
+  await setStage(own.order_id,'in_production','ready_for_production','test');
+  await assert.rejects(deliverNoa(own.order_id,{url:'https://front.test/order.html',from:'in_production',checked:true},'test'),{message:'direct_mp4_required'});
+  await deliverNoa(own.order_id,{url:'https://front.test/final.mp4',from:'in_production',checked:true},'test');
+  await recordNoaRevision(own.order_id,'הערות מרוכזות','test');
+  await assert.rejects(recordNoaRevision(own.order_id,'סבב נוסף','test'),{message:'revision_closed'});
+  assert.equal((await order()).noa_accounting_ref,'QA-590');
+  assert.equal((await order()).noa_delivery_url,'https://front.test/final.mp4');
+});
+
+test('handoff persists outside the message that requested it and explicit opt-out survives manual resumption',async()=>{
+  await say(site);
+  const before=sent.length;
+  await say('אני רוצה לדבר עם אלון בבקשה');
+  await say('מה המחיר');
+  let chat=(await sql('SELECT * FROM wa_chats WHERE contact_id=$1',[a]))[0];
+  assert.ok(chat.handoff_at);
+  assert.equal(chat.handoff_reason,'requested_human');
+  assert.equal(sent.length,before);
+  await say('הסר אותי בבקשה');
+  await sql('UPDATE wa_chats SET handoff_at=NULL,paused_until=NULL WHERE contact_id=$1',[a]);
+  await say('מה המחיר');
+  chat=(await sql('SELECT * FROM wa_chats WHERE contact_id=$1',[a]))[0];
+  assert.ok(chat.opted_out_at);
+  assert.equal(sent.length,before);
+});
+
+test('no public-pay path: URL or opening a legacy API order cannot send or create a PayPal order',async()=>{
+  const o=(await req(anonymousOrder,'/api/order',{product:'noa_590',client_ref:uuid4()})).data;
+  const own={order_id:o.order_id,token:o.token};
+  assert.equal((await req(prepare,'/api/noa/prepare',{...own,name:'בדיקה',email:'x@example.test',
+    business:'מוצר דמה',direction:'תסריט דמה',accepted:true})).data.error,'draft_approval_required');
+  assert.equal((await req(checkout,'/api/paypal/create',own)).data.error,'draft_approval_required');
+  assert.equal(mock.pp.size,0);
+});
+
+test('price, lost buyer, competitor, ChatGPT and failed model have bounded responses without unsolicited payment',async()=>{
+  let last=await say(site);
+  const ref={source_type:'ad',source_id:'111111111',headline:'נועה · פרסומת ב־590 ₪'};
+  last=await say('כמה עולה',b,ref);
+  assert.match(last,/590 ₪/);
+  assert.equal((await sql('SELECT noa_channel FROM wa_chats WHERE contact_id=$1',[b]))[0].noa_channel,'wa_ad');
+  model=p=>({reply:p.messages.at(-1).content.includes('ChatGPT')?'AI, וגם אני. אלון מנהל את ההפקה, ובסוף מקבלים קובץ ערוך. זה הדבר היחיד שמפריע, או שיש עוד משהו?':
+    'ב־400 אולי תקבל בדיוק את זה. אצלי קוראים תסריט בחינם לפני שמחליטים. זה הדבר היחיד שמפריע, או שיש עוד משהו?',
+    script,brief_quote:'וילה למסיבות רווקים'});
+  assert.match(await say('יקר, מתחרים נותנים בדיוק אותו דבר ב־400'),/400/);
+  assert.match(await say('יש לי ChatGPT'),/עוצרת כאן/); // second objection after we already asked once: parting
+  assert.doesNotMatch(sent.at(-1).text.body,/טיוטה לתסריט|https?:/);
+  const n=calls.length;
+  model=null;
+  assert.match(await say('מה את מציעה עכשיו?'),/נסי שוב/);
+  assert.equal(calls.length,n+1);
+  assert.match(await say('לא תודה'),/לא אשלח/);
+  assert.equal(calls.length,n+1);
+  assert.equal((await sql('SELECT count(*)::int AS n FROM wa_checkout_links'))[0].n,0);
+  assert.equal((await sql("SELECT count(*)::int AS n FROM wa_messages WHERE status='dispatching'"))[0].n,0);
+});
+
+test('draft validator rejects contextless script and accepts explicit opt-in; unrecognized payment text is not approval',()=>{
+  const history=[{role:'user',content:site},{role:'assistant',content:'רוצה שאכתוב לך תסריט?'},{role:'user',content:'כן'}];
+  assert.equal(unpackWarmReply(JSON.stringify(studio()),history).script,true);
+  assert.equal(unpackWarmReply(JSON.stringify({...studio(),brief_quote:'יש בריכה אולימפית'}),history),null);
+  assert.equal(unpackWarmReply(JSON.stringify({reply:'https://front.test/noa-order',script:'',brief_quote:'',action_quote:''}),history)?.invalid,true);
+  assert.equal(approvedDraftCode('כן, תביאי קישור'),null);
+  assert.equal(approvedDraftCode('מאשר את התסריט AABBCCDDEE אבל רק אם יורידו מחיר'),null);
+});
+
+test('dashboard preserves missing warm measurements; live registration enables dated journey rows',async()=>{
+  await say(site);
+  model=studio;
+  const msg=await say('תכתבי לי טיוטה מלאה');
+  await say('מאשר את התסריט '+msg.match(/התסריט ([A-F0-9]{10})/u)[1]);
+  await sql(`INSERT INTO noa_media_flights(environment,campaign,channel,starts_at,ends_at,budget_ils,delivery,checked_at)
+    VALUES ('test','543210987','site_ad',now()-interval '1 hour',now()+interval '1 hour',98,'ACTIVE',now()),
+     ('test','543210988','wa_ad',now()-interval '1 hour',now()+interval '1 hour',98,'ACTIVE',now())`);
+  await sql("INSERT INTO noa_ad_counts(environment,day,ad,event,qa,total) VALUES('test',(now() AT TIME ZONE 'Asia/Jerusalem')::date,'123456789','scroll_90',false,4)");
+  process.env.NOA_SITE_ADS_BY_CAMPAIGN='{"543210987":["123456789","wrong-id"]}';
+  const prior=await campaignOverview();
+  assert.equal(prior.routes.find(r=>r.channel==='site_ad').wa_drafts,null);
+  assert.equal(prior.traffic[0].landing,null);
+  process.env.NOA_WARM_METRICS_START=new Date(Date.now()-7200000).toISOString();
+  const ready=await campaignOverview();
+  const route=ready.routes.find(r=>r.channel==='site_ad');
+  assert.deepEqual([route.wa_drafts,route.wa_approvals],[1,1]);
+  assert.equal(Number(ready.traffic[0].scroll_90),4);
+  assert.equal(ready.routes.find(r=>r.channel==='wa_ad').wa_approvals,0);
+});
+
+test('media gets an honest words-please reply, never silence; tester phone is pilot-eligible',async()=>{
+  process.env.WA_TESTER_PHONES='050-000-8001';
+  await say(site);
+  await forward((key,t)=>({messages:[{id:key,from:a,type:'image',timestamp:t,image:{id:'img-1'}}]}));
+  assert.match(sent.at(-1).text.body,/לא רואה תמונות/);
+  const [chat]=await sql('SELECT is_test,noa_pilot_eligible,handoff_at FROM wa_chats WHERE contact_id=$1',[a]);
+  assert.deepEqual([chat.is_test,chat.noa_pilot_eligible,chat.handoff_at],[true,true,null]);
+  delete process.env.WA_TESTER_PHONES;
+});

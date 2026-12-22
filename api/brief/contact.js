@@ -8,6 +8,7 @@ import { flushNotify } from '../../lib/notify.js';
 export const POST = handle(async (request) => {
   const b = await readJson(request, 4 * 1024);
   const o = await ownedOrder(b.order_id, b.token);
+  if (o.noa_draft_approved_at) throw httpError(409, 'use_noa_checkout');
   await rateLimit('contact:' + o.order_id, 20);
   const name = clip(String(b.name || '').trim(), 80), phone = clip(String(b.phone || '').trim(), 20), email = clip(String(b.email || '').trim(), 120);
   if (!name || phone.replace(/\D/g, '').length < 9) throw httpError(400, 'name_and_phone_required');

@@ -4,7 +4,7 @@ import { call, mock } from './helpers.js';
 import * as config from '../api/config.js';
 import * as create from '../api/paypal/create.js';
 import { checkoutStatus } from '../lib/readiness.js';
-import { cfg } from '../lib/config.js';
+import { cfg, orderLink } from '../lib/config.js';
 
 async function withEnv(vars, run) {
   const before = Object.fromEntries(Object.keys(vars).map(k => [k, process.env[k]]));
@@ -19,10 +19,16 @@ const READY = { VERCEL_ENV: 'production', CHECKOUT_ENABLED: 'true', DATABASE_URL
   CRON_SECRET: 'secret-not-public', NOTIFY_TEST_RECIPIENTS: undefined };
 
 test('LG1. deployed previews cannot be turned into real-money production by FRONT_ENV', () => withEnv({
-  VERCEL_ENV: 'preview', FRONT_ENV: 'production', PAYPAL_ENV: 'live', CHECKOUT_ENABLED: 'true'
+  VERCEL_ENV: 'preview', VERCEL_URL: 'front-qa.vercel.app', SITE_URL: undefined,
+  FRONT_ENV: 'production', PAYPAL_ENV: 'live', CHECKOUT_ENABLED: 'true'
 }, async () => {
   const { data } = await call(config.GET, 'GET', '/api/config');
   assert.equal(cfg.environment, 'preview'); assert.equal(data.paypal_env, 'sandbox'); assert.equal(data.test_mode, true);
+  assert.equal(orderLink({order_id:'FR-QA',product:'noa_590'},'test-token'), 'https://front-qa.vercel.app/noa-order#o=FR-QA&t=test-token');
+  await withEnv({PAYPAL_CLIENT_SECRET:undefined}, async () => {
+    const closed = await call(config.GET, 'GET', '/api/config');
+    assert.equal(closed.data.checkout_open,false);
+  });
 }));
 
 test('LG2. production requires release activation and every payment/delivery dependency; a direct API call cannot bypass it', async () => {

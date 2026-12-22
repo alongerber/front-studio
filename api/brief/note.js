@@ -9,6 +9,7 @@ export const POST = handle(async (request) => {
   if (Number(request.headers.get('x-front-proto') || 0) < PAGE_PROTOCOL) throw httpError(409, 'page_outdated');
   const b = await readJson(request, 4 * 1024);
   const o = await ownedOrder(b.order_id, b.token);
+  if (o.noa_draft_approved_at) throw httpError(409, 'approved_script_locked');
   // A sales conversation never writes onto an order that is already paid (that brief belongs to the paid ad).
   if (b.phase === 'sales' && isPaid(o)) throw httpError(409, 'paid_order');
   await rateLimit('note:' + o.order_id, 60);

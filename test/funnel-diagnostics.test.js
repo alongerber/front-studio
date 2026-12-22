@@ -70,7 +70,10 @@ test('WhatsApp link clicks count without consent, visitor identifiers or navigat
     runInNewContext(source,{window:{},document:{readyState:'complete',visibilityState:'hidden',addEventListener:(n,f)=>{listeners[n]=f;}},
       URLSearchParams,location:{search:'?utm_source=qa'},navigator:{userAgent:ua},requestAnimationFrame:f=>f(),
       fetch:(url,opts)=>{requests.push({url,opts,body:JSON.parse(opts.body)});return Promise.resolve();}});
-    for(let i=0;i<2;i++) listeners.click({target:{closest:s=>s==='a[data-wa]'?{}:null},preventDefault:()=>{throw Error('must navigate immediately');}});
+    const link = { hasAttribute:k=>k==='href',getAttribute:()=>null };
+    for(let i=0;i<2;i++) listeners.click({target:{closest:s=>s==='a[data-wa]'?link:null},preventDefault:()=>{throw Error('must navigate immediately');}});
+    const previewLink = { hasAttribute:()=>false,getAttribute:k=>k==='aria-disabled'?'true':null };
+    listeners.click({target:{closest:()=>previewLink}}); // QA previews never open WhatsApp or count synthetic CTA activations.
     const clicks=requests.filter(r=>r.body.event==='whatsapp_click');
     assert.equal(clicks.length,2);
     for(const r of clicks){

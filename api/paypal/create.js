@@ -5,6 +5,7 @@ import { ownedOrder, serverEvent, rateLimit, briefMissing } from '../../lib/stor
 import { createPaypalOrder } from '../../lib/paypal.js';
 import { cfg, orderProduct } from '../../lib/config.js';
 import { checkoutStatus } from '../../lib/readiness.js';
+import { noaPaymentBlock } from '../../lib/noa-checkout.js';
 
 export const config = { maxDuration: 15 };
 
@@ -15,7 +16,9 @@ export const POST = handle(async (request) => {
   const o = await ownedOrder(b.order_id, b.token);
   const product = orderProduct(o);
   if (!product) throw httpError(409, 'order_product_mismatch');
-  if (product.id === cfg.noa.id && (!o.contact?.name || !o.contact?.phone || briefMissing(o.brief).length)) throw httpError(409, 'brief_required');
+  const blocked = await noaPaymentBlock(o);
+  if (blocked) throw httpError(409, blocked);
+  if (product.id === cfg.noa.id && (!o.contact?.name || !(o.noa_draft_approved_at ? o.contact?.email : o.contact?.phone) || briefMissing(o.brief).length)) throw httpError(409, 'brief_required');
   if (o.paid_at) throw httpError(409, 'already_paid');
   await rateLimit('ppcreate:' + o.order_id, 10);
   // Re-use the PayPal order if we already created one and it was never paid.

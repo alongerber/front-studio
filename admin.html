@@ -393,6 +393,7 @@ function nextAction(r){
     awaiting_brief: r.brief_done_at?{t:'האפיון הושלם — לעבור לכתיבת תסריט',task:true}:h>=24?{t:'להזכיר ללקוח להשלים את האפיון',task:true}:{t:'לחכות שהלקוח ישלים את האפיון',task:false},
     script_writing:{t:'לכתוב תסריט ולשלוח ללקוח לאישור',task:true},
     awaiting_script_approval:{t:'ממתין לאישור התסריט מהלקוח',task:false},
+    ready_for_production:{t:'לפתוח את התסריט המאושר ולהתחיל בהפקה',task:true},
     in_production:{t:'להפיק את הפרסומת ולמסור',task:true},
     delivered:{t:'נמסר · לחכות להערות, ואז לסמן "הושלם" או "בתיקונים"',task:false},
     revisions:{t:'לבצע את סבב התיקונים ולמסור שוב',task:true},
@@ -472,6 +473,7 @@ function openOrder(id){
     var NOTE={paid:'הודעה לאלון: תשלום מאומת',receipt:test?'ללקוח: אישור תשלום + קישור (בבדיקה נשלח רק לכתובת הבדיקה)':'ללקוח: אישור תשלום + קישור',
       finish:test?'אפיון הושלם: הודעה לאלון בלבד (בסביבת בדיקה אין הודעת לקוח)':(c.email?'אפיון הושלם: הודעה לאלון + הודעה נפרדת ללקוח':'אפיון הושלם: הודעה לאלון (ללקוח אין אימייל)')};
     var SL={}; (d.stages||[]).forEach(function(x){ SL[x.key]=x.label; });
+    var noaFulfillment=active&&o.noa_draft_approved_at;
     var today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jerusalem',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()),   // Israel date, as the server checks it
         liveLinks=(d.links||[]).filter(function(l){ return !l.revoked_at&&new Date(l.expires_at)>new Date(); });
     var html='<div class="bar"><h1 dir="ltr">'+esc(o.order_id)+'</h1><button id="dclose">סגירה</button></div>'+
@@ -487,7 +489,7 @@ function openOrder(id){
         '<p>'+esc(w.stage_label)+(w.stage_inferred?' <span class="muted">(מוסק ממצב האפיון; עוד לא עודכן ידנית)</span>':'')+
         (w.first_delivered_at?' · נמסר לראשונה '+esc(dt(w.first_delivered_at))+(w.last_delivered_at&&w.last_delivered_at!==w.first_delivered_at?' · מסירה אחרונה '+esc(dt(w.last_delivered_at)):''):'')+'</p>'+
         '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><label for="stSel" class="muted">שלב חדש</label><select id="stSel" style="width:auto">'+
-        (d.stages||[]).map(function(x){ return '<option value="'+x.key+'"'+(x.key===w.stage?' selected':'')+'>'+esc(x.label)+(x.key==='revisions'?' (לא חובה)':'')+'</option>'; }).join('')+
+        (d.stages||[]).filter(function(x){return !noaFulfillment||x.key===w.stage||!['delivered','revisions'].includes(x.key);}).map(function(x){ return '<option value="'+x.key+'"'+(x.key===w.stage?' selected':'')+'>'+esc(x.label)+'</option>'; }).join('')+
         '</select><button class="p" id="stGo">עדכון שלב</button><span class="muted" id="stMsg" role="status">שינוי שלב לא שולח הודעה ללקוח.</span></div>'+
         ((d.stage_log||[]).length?'<details><summary>היסטוריית שלבים ('+d.stage_log.length+')</summary><div class="tr">'+d.stage_log.map(function(l){ return '<p>'+esc(dt(l.changed_at))+' · '+esc(SL[l.from_stage]||l.from_stage||'—')+' ← '+esc(SL[l.to_stage]||l.to_stage)+' · '+esc(l.changed_by)+'</p>'; }).join('')+'</div></details>':'')
         :'<p class="muted">'+(o.status==='refunded'?'ההזמנה הוחזרה, ולכן אין שלב הפקה.':'ההזמנה לא שולמה, ולכן אי אפשר להעביר אותה להפקה.')+'</p>')+
@@ -510,12 +512,17 @@ function openOrder(id){
           '<label for="dlE" class="muted">סיום (אם כבר הסתיים)</label><input id="dlE" type="date">'+
           '<label for="dlR" class="muted">סיבה</label><select id="dlR"><option>מחכים לחומרים מהלקוח</option><option>מחכים להשלמת האפיון</option><option>מחכים לאישור התסריט</option><option>אחר (מצד הלקוח)</option></select>'+
           '<input id="dlN" placeholder="פירוט (לא חובה)"><button id="dlGo">הוספת עיכוב</button><p id="dlMsg" class="muted" role="status"></p></div></details>':'')+
+      (noaFulfillment?'<h2 style="margin-top:16px">מסירה והזמנה</h2>'+
+        (o.noa_delivery_url?'<p>הקובץ מופיע בקישור האישי של הלקוח.</p>':'')+
+        (['in_production','revisions'].includes(w.stage)?'<div style="display:grid;gap:8px;max-width:540px"><label for="noaMp4">קישור HTTPS ישיר ל־MP4</label><input id="noaMp4" type="url" dir="ltr" maxlength="1800"><label><input type="checkbox" id="noaMobile" style="width:auto"> בדקתי בטלפון שהקובץ נפתח ושסאונד, כתוביות והקריאה לפעולה תואמים לתסריט.</label><button id="noaDeliver">פרסום הקובץ בהזמנה וסימון מסירה</button><p id="noaDeliveryMsg" role="status"></p></div>':'')+
+        (o.noa_revision_notes?'<p><b>סבב ההערות שנקלט</b> '+esc(o.noa_revision_notes)+'</p>':w.stage==='delivered'?'<label for="noaNotes">הערות מרוכזות מהלקוח</label><textarea id="noaNotes" maxlength="1600" rows="3"></textarea><button id="noaRev">רישום סבב תיקונים</button><p id="noaRevMsg" role="status"></p>':'')+
+        '<label for="noaRef">מספר המסמך החשבונאי שנשלח</label><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><input id="noaRef" value="'+esc(o.noa_accounting_ref||'')+'" maxlength="80" style="max-width:240px"><button id="noaDoc">שמירת אסמכתה</button><span id="noaDocMsg" role="status"></span></div>':'')+
       // continuation link
       '<h2 style="margin-top:16px">קישור המשך ללקוח</h2><p class="muted">קישור אישי להזמנה הזו בלבד, תקף '+esc(d.link_days||30)+' יום. הפקת קישור לא שולחת מייל, לא משנה תשלום, אפיון או שלב, ולא מבטלת את הקישור המקורי של הלקוח או קישורים קודמים. '+
         'קישורים שהופקו ופעילים: '+liveLinks.length+'.</p>'+
       '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><button class="p" id="lkGo">יצירת קישור המשך ללקוח</button>'+(liveLinks.length?'<button id="lkRev">ביטול הקישורים שהופקו</button>':'')+'<span class="muted" id="lkMsg" role="status"></span></div>'+
       '<div id="lkOut" hidden style="margin-top:8px;display:grid;gap:6px"><input id="lkUrl" readonly dir="ltr"><div style="display:flex;gap:8px;align-items:center"><button id="lkCopy">העתקה</button><a id="lkOpen" target="_blank" rel="noopener noreferrer"><button type="button">פתיחה בחלון חדש</button></a><span class="muted" id="lkCopied" role="status"></span></div></div>'+
-      '<h2 style="margin-top:16px">מה הלקוח סיפר (אפיון)</h2><div class="kv">'+(Object.keys(b).length?Object.keys(b).map(function(key){return '<b>'+esc(BRIEF_LABEL[key]||key)+'</b><span>'+esc(b[key])+'</span>';}).join(''):'<span class="muted">עוד לא נשמרו פרטים</span>')+'</div>'+
+      '<h2 style="margin-top:16px">'+(o.noa_draft_approved_at?'בריף ותסריט מאושר':'מה הלקוח סיפר (אפיון)')+'</h2><div class="kv">'+(Object.keys(b).length?Object.keys(b).filter(function(key){return !o.noa_draft_approved_at||key!=='promote'||b.promote!==b.approved_script;}).map(function(key){return '<b>'+esc(key==='approved_script'?'התסריט שאושר':BRIEF_LABEL[key]||key)+'</b><span style="white-space:pre-wrap">'+esc(b[key])+'</span>';}).join(''):'<span class="muted">עוד לא נשמרו פרטים</span>')+'</div>'+
       '<h2 style="margin-top:14px">שיחות עם מיטל</h2>'+(d.awaiting_conversation_data?'<p class="warn">ממתין לנתוני שיחה</p>':'')+(d.conversation_data_missing?'<p class="err">נפתחה שיחה אבל נתוני השיחה לא הגיעו מעל שעה. הפירוט באבחון הטכני.</p>':'')+
       (d.conversations.length?d.conversations.map(function(cv){
         return '<div style="margin-top:8px"><span class="muted">'+esc(dt(cv.started_at||cv.received_at))+' · '+esc(cv.duration_secs)+' שנ׳ · '+esc(cv.user_turns)+' הודעות לקוח</span>'+
@@ -554,6 +561,9 @@ function openOrder(id){
       before_payment:'תחילת העיכוב לפני התשלום.',end_before_start:'הסיום לפני ההתחלה.',start_in_future:'תאריך ההתחלה בעתיד. רושמים עיכוב כשהוא קורה.',end_in_future:'תאריך הסיום בעתיד. סוגרים עיכוב ביום שהלקוח מסר.',delay_not_open:'העיכוב כבר נסגר.',not_active:'ההזמנה לא פעילה.'};
     if($('stGo')) $('stGo').onclick=function(){ var to=$('stSel').value; if(to===w.stage&&!w.stage_inferred){ $('stMsg').textContent='זה כבר השלב הנוכחי.'; return; }
       run(this,$('stMsg'),{action:'set_stage',from:w.stage,to:to},'השלב עודכן.',ERR).catch(function(e){ if(e.message==='stage_changed') openOrder(o.order_id).catch(function(){}); }); };
+    if($('noaDeliver')) $('noaDeliver').onclick=function(){run(this,$('noaDeliveryMsg'),{action:'noa_deliver',from:w.stage,url:$('noaMp4').value.trim(),checked:$('noaMobile').checked},'הקובץ זמין בהזמנה. שלחו ללקוח את קישור ההמשך.',{direct_mp4_required:'נדרש קישור HTTPS ישיר שמסתיים ב־MP4.',mobile_check_required:'צריך לסמן שהקובץ נבדק בטלפון.'}).catch(function(){});};
+    if($('noaRev')) $('noaRev').onclick=function(){run(this,$('noaRevMsg'),{action:'noa_revision',notes:$('noaNotes').value},'סבב התיקונים נרשם.',{revision_notes_required:'צריך להוסיף הערות.',revision_closed:'כבר נרשם סבב תיקונים.'}).catch(function(){});};
+    if($('noaDoc')) $('noaDoc').onclick=function(){run(this,$('noaDocMsg'),{action:'noa_document',reference:$('noaRef').value},'האסמכתה נשמרה.',{document_reference_required:'צריך להזין מספר מסמך.'}).catch(function(){});};
     if($('dueGo')) $('dueGo').onclick=function(){ var dd=$('dueD').value, rr=$('dueR').value.trim(); if(!dd){ $('dueMsg').textContent='בחרו תאריך.'; return; } if(!rr){ $('dueMsg').textContent='צריך סיבה.'; return; }
       run(this,$('dueMsg'),{action:'set_due',date:dd,reason:rr},'היעד עודכן.',ERR).catch(function(){}); };
     if($('dueClr')) $('dueClr').onclick=function(){ var rr=$('dueR').value.trim(); if(!rr){ $('dueMsg').textContent='צריך סיבה גם לחזרה ליעד המחושב.'; return; }
