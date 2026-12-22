@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#f5f5f2"><title>הקמפיינים של נועה · FRONT</title>
-<link rel="stylesheet" href="/assets/noa/dashboard.css?v=7"><script src="/assets/noa/dashboard.js?v=10" defer></script>
+<link rel="stylesheet" href="/assets/noa/dashboard.css?v=8"><script src="/assets/noa/dashboard.js?v=11" defer></script>
 </head>
 <body>
 <header class="top"><div class="wrap topline"><span class="brand" lang="en">FRONT<span>.</span></span><nav aria-label="פעולות בלוח"><button id="refresh" type="button">רענון נתונים</button><a href="/admin">ניהול FRONT</a></nav></div></header>
@@ -33,6 +33,16 @@
       </details>
       <p class="source" id="costNote"></p>
       <p class="source">החישוב נעצר במועד דיווח ההוצאה או בסיום הקמפיין, המוקדם מביניהם. ללא דוח הוצאה מוצגות הספירות הזמינות. מקף מציין שחסר נתון או שאין בסיס לחישוב.</p>
+      <details class="comparison-detail"><summary>תקרת רכישה לפי 30 הימים הראשונים</summary>
+        <p class="source">הזן נתוני אמת של אותה קבוצת לקוחות חדשים, בלי בדיקות. התקבולים אחרי מע״מ והחזרים. העלויות כוללות סליקה, הפקה, תיקונים וטיוטות חינם.</p>
+        <div class="selectors acquisition-inputs" id="acquisitionInputs">
+          <label>לקוחות משלמים חדשים<input id="acqCustomers" type="number" min="1" step="1" inputmode="numeric"></label>
+          <label>תקבולים נטו בש״ח<input id="acqRevenue" type="number" step="0.01" inputmode="decimal"></label>
+          <label>עלויות לפני מדיה בש״ח<input id="acqCosts" type="number" min="0" step="0.01" inputmode="decimal"></label>
+          <label>הוצאות מדיה בש״ח<input id="acqSpend" type="number" min="0" step="0.01" inputmode="decimal"></label>
+        </div>
+        <p id="acquisitionResult" role="status">אין תקרה עד שיש מספר לקוחות, תקבולים ועלויות בפועל.</p>
+      </details>
       <details class="comparison-detail"><summary>מי נחשב לקוח חדש?</summary>
         <p>פונה נספר פעם אחת בוואטסאפ, לפי הפנייה הראשונה בתקופה. תשלום משויך לפונה דרך קישור ההזמנה באותו מסלול. רק התשלום הראשון של אותו איש קשר לנועה שנשאר בתוקף נספר לגיוס. רכישות חוזרות נכללות במספר ההזמנות.</p>
         <p>שיעור ההמרה מפנייה הוא אחוז הפונים המזוהים ששילמו. ההמרה מפתיחת תשלום נמדדת רק בהזמנות שנפתח להן תשלום בתקופה. צ׳אט וטפסים נספרים בנפרד. שתי גרסאות האתר כלולות בסך האתר.</p>

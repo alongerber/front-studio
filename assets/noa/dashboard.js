@@ -302,6 +302,33 @@ function marketCard(label, observed, reference, explanation, source) {
   return card;
 }
 const amount = value => value == null ? '—' : money(value);
+
+byId('acquisitionInputs').addEventListener('input', () => {
+  const value = id => {
+    const field = byId(id);
+    return field.validity.valid && Number.isFinite(field.valueAsNumber) ? field.valueAsNumber : null;
+  };
+  const customers = value('acqCustomers');
+  const revenue = value('acqRevenue');
+  const costs = value('acqCosts');
+  const spend = value('acqSpend');
+  const result = byId('acquisitionResult');
+  if ([customers,revenue,costs].includes(null)) {
+    result.textContent = 'אין תקרה עד שיש מספר לקוחות, תקבולים ועלויות בפועל.';
+    return;
+  }
+  const contribution = Math.round(revenue * 100) - Math.round(costs * 100);
+  const ceiling = Math.max(0, Math.floor(contribution / customers)) / 100;
+  const basis = 'תקרת עלות רכישה ללקוח חדש ' + money(ceiling) + '.';
+  if (spend === null) {
+    result.textContent = basis + ' הזן הוצאות מדיה כדי לבדוק כיסוי בפועל.';
+    return;
+  }
+  const balance = contribution - Math.round(spend * 100);
+  result.textContent = basis + ' עלות גיוס בפועל ' + money(spend / customers) + '. ' +
+    (balance < 0 ? 'חסר לאיזון ' + money(-balance / 100) : 'יתרה אחרי רכישה והפקה ' + money(balance / 100)) + '.';
+});
+
 // A sub-agora difference may change the verdict even when the displayed average rounds to 60.
 function showCAC(m) {
   if (m.cac_ils == null) return '—';
