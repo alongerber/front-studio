@@ -31,5 +31,5 @@ export const POST = handle(async request => {
   if (isPlainYes(latest.content) && state.brief.lastDraft >= 0 && state.brief.lastDraft === state.history.length - 2)
     return paced(launchPriceText + '. בהדגמה השלב הבא הוא קישור לתשלום. התסריט שאישרת הוא זה שנפיק.', false);
   const result = await warmNoaReply(history);
-  return paced(result.text, result.script, result.reason ? { fallback:true, reason:result.reason } : {});
+  return paced(result.text, result.script, result.reason ? { fallback:true, reason:result.reason, checks:result.checks } : {});
 });
