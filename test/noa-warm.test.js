@@ -134,7 +134,7 @@ test('a reviewer cannot change the offer, add a link or stop the normal fallback
   assert.doesNotMatch(price,/490|https?:/u);
   assert.equal((await sql(`SELECT noa_sales_review->>'outcome' AS outcome FROM wa_messages WHERE provider_id='mock-out-2'`))[0].outcome,'flagged');
   judge=()=>null;
-  assert.match(await say('מה זה ייתן לי?'),/מסר אחד ופעולה ברורה/u);
+  assert.match(await say('מה זה ייתן לי?'),/אי אפשר להבטיח פניות.*מה היית רוצה/u);
   assert.equal((await sql(`SELECT noa_sales_review->>'outcome' AS outcome FROM wa_messages WHERE provider_id='mock-out-3'`))[0].outcome,'unavailable');
   assert.equal((await sql('SELECT count(*)::int AS n FROM wa_checkout_links'))[0].n,0);
 });
@@ -209,7 +209,9 @@ test('the recorded clinic exchange does not infer a treatment, quote three video
   const scope = await say('3 תסריטים');
   assert.match(scope,/שלושה תסריטים.*גיל/u);
   assert.doesNotMatch(scope,/1,?770|590|https?:/u);
-  assert.doesNotMatch(await say('חושב על זה'),/\?|תשלום|הנחה/u);
+  const hesitation=await say('חושב על זה');
+  assert.match(hesitation,/עלות.*לכל גיל.*\?/u);
+  assert.doesNotMatch(hesitation,/תשלום|הנחה|איך קוראים/u);
   assert.doesNotMatch(await say('טוב'),/\?|590|https?:/u);
   const dental=await say('מרפאת שיניים');
   assert.match(dental,/מרפאת שיניים.*קבוצות גיל/u);
@@ -400,10 +402,10 @@ test('price, lost buyer, competitor, ChatGPT and failed model have bounded respo
   assert.match(last,/590 ₪/);
   assert.equal((await sql('SELECT noa_channel FROM wa_chats WHERE contact_id=$1',[b]))[0].noa_channel,'wa_ad');
   const competitor = await say('יקר, מתחרים נותנים בדיוק אותו דבר ב־400');
-  assert.match(competitor,/תסריט שנכתב לעסק שלך/u);
+  assert.match(competitor,/מה כלול בהצעה שקיבלת\?/u);
   assert.doesNotMatch(competitor,/400|590|https?:/u);
-  assert.match(await say('יש לי ChatGPT'),/דוגמת המאפייה של FRONT/u);
-  assert.doesNotMatch(sent.at(-1).text.body,/\?/u);
+  assert.match(await say('יש לי ChatGPT'),/טקסט.*AI.*סרטון ערוך/u);
+  assert.doesNotMatch(sent.at(-1).text.body,/מאפייה|https?:/u);
   assert.match(await say('לא'),/עוצרת כאן/);
   assert.equal(calls.length,0);
   model=null;
@@ -532,7 +534,7 @@ test('compliment after a fresh greeting never drags the old business back', asyn
   assert.equal(state.knows, false);
   assert.equal(state.hasBusinessSignal, false);
   assert.doesNotMatch(state.facts.joined, /חיתולים|סוסים/);
-  assert.match(warmFallback(state), /^תודה[^?]+איך קוראים לעסק\?$/u);
+  assert.match(warmFallback(state), /^תודה[^?]*על העסק\.$/u);
   assert.equal(validateWarm(warmFallback(state), state, selectExamples(state)).ok, true);
   assert.equal(validateWarm('חיתולים לסוסים זה לא משהו שרואים כל יום. רוצה תסריט קצר בחינם שיפתיע גם את הרוכבים הכי ותיקים?', state, selectExamples(state)).ok, false);
 });
@@ -550,7 +552,7 @@ test('WhatsApp answers a personal compliment and a compound price question witho
   const callsAfterGreeting = calls.length;
   await sql(`UPDATE wa_messages SET message_at = date_trunc('second',now()) - INTERVAL '1 second' +
     CASE WHEN direction='out' THEN INTERVAL '500 milliseconds' ELSE INTERVAL '0 seconds' END`);
-  assert.match(await say('את אלופה'), /^תודה[^?]+איך קוראים לעסק\?$/u);
+  assert.match(await say('את אלופה'), /^תודה[^?]*על העסק\.$/u);
   assert.equal(calls.length, callsAfterGreeting);
   assert.equal((await sql('SELECT count(*)::int AS n FROM wa_messages WHERE noa_draft_code IS NOT NULL'))[0].n, 0);
   assert.equal((await sql('SELECT count(*)::int AS n FROM wa_checkout_links'))[0].n, 0);
@@ -558,9 +560,9 @@ test('WhatsApp answers a personal compliment and a compound price question witho
 
 test('a direct question pauses the sale and a later yes cannot approve a prior draft', async () => {
   assert.match(await say('היי נועה'), /מה העסק שלך מוכר\?$/u);
-  assert.match(await say('אני משכיר וילה למסיבות רווקים'), /איך קוראים לעסק\?$/u);
+  assert.match(await say('אני משכיר וילה למסיבות רווקים'), /רגע לפני.*לקנות אצלך\?$/u);
   model=studio;
-  assert.equal(await say('מקום לשישי'), script);
+  assert.equal(await say('שם העסק מקום לשישי. תכתבי תסריט'), script);
   assert.equal(calls.length,2);
   assert.match(calls[1].messages[0].content,/ערכי את הפרסומת לפני מסירה/u);
 
@@ -636,7 +638,7 @@ test('the tenth launch place is held by an approved link, while prior test sales
   model=studio;
   assert.match(await say('תכתבי תסריט'),/עמד בציפיות\?$/u);
   assert.match(await say('כן'),/#w=/u);
-  assert.match(await say(site,b),/איך קוראים לעסק\?$/u);
+  assert.match(await say(site,b),/מה קורה רגע לפני/u);
   assert.match(await say('מה המחיר?',b),/כל מקומות ההשקה תפוסים/u);
   assert.match(await say('תכתבי תסריט',b),/עמד בציפיות\?$/u);
   const full=await say('כן',b);
@@ -731,10 +733,13 @@ test('a rejected creative gets one bounded repair, a redundant name question is 
   assert.equal(reviews.length-seen,2);
   assert.match(sample,/החברים כבר אישרו/u);
   assert.doesNotMatch(sample,/892|איך קוראים/u);
-  const pause=await say('אני רוצה לחשוב על זה');
-  assert.match(pause,/קח את הזמן/u);
+  const thought=await say('אני רוצה לחשוב על זה');
+  assert.match(thought,/התלבטות.*מחיר.*\?/u);
+  assert.doesNotMatch(thought,/שולחת|איך קוראים|892|שכנים/u);
+  const after=reviews.length;
+  const pause=await say('תני לי זמן לחשוב.');
   assert.doesNotMatch(pause,/שולחת|איך קוראים|\?/u);
-  assert.equal(reviews.length-seen,2);
+  assert.equal(reviews.length,after);
 });
 
 test('a stalled hourly check has bounded retries and does not send anything',async()=>{
@@ -767,9 +772,62 @@ test('a learned scope correction prevents a proposed repeat of the unanswered sp
   await say('היי נועה, הגעתי מהמודעה דרך האתר (ב). העסק שלי: מעונין בפרסום למרפאה');
   await sql("INSERT INTO wa_messages (environment,id,contact_id,direction,message_at,status,noa_sales_review) VALUES ('test','scope-lesson','scope-src','out',now(),'accepted',$1::jsonb)",
     [JSON.stringify({stage:'scope',outcome:'historical_flag',issues:['mixed_scope']})]);
-  judge=()=>({issues:[],replacement:'איזה סוג מרפאה זו?'});
+  judge=()=>({issues:[],replacement:'כתבו לי למשל ״זו מרפאת ___, ונתחיל עם גילאי ___״.'});
   assert.match(await say('כל תסריט לגיל אחר'),/קבוצות גיל/u);
+  judge=payload=>payload.messages[0].content.includes('ניסיון נוסף.')
+    ? {issues:[],replacement:'איזה סוג מרפאה זו?'} : {issues:[],replacement:'הנה תסריט ב־892 שקלים.'};
   const answer=await say('3 תסריטים');
   assert.match(answer,/שלושה תסריטים.*להורה.*למבוגר/u);
   assert.doesNotMatch(answer,/סוג מרפאה|590|1,770/u);
+});
+
+test('the scheduled auditor catches a silent close on hesitation without changing the transcript or sending messages', async()=>{
+  await say(site);
+  await say('חושב על זה');
+  const prior='קח את הזמן. אם תעלה שאלה, אני כאן.';
+  await sql("UPDATE wa_messages SET body=$1,noa_sales_review=NULL WHERE provider_id='mock-out-2'",[prior]);
+  const before=sent.length;
+  const audit=await auditOlderNoaReplies();
+  const [row]=await sql("SELECT body,noa_sales_review AS review FROM wa_messages WHERE provider_id='mock-out-2'");
+  assert.equal(row.body,prior);
+  assert.equal(row.review.stage,'objection:delay');
+  assert.equal(row.review.outcome,'historical_flag');
+  assert.ok(row.review.lessons.includes('missed_objection'));
+  assert.equal(audit.errors,0);
+  assert.equal(sent.length,before);
+  assert.equal((await sql("SELECT count(*)::int AS n FROM wa_checkout_links"))[0].n,0);
+});
+
+test('a reviewer cannot turn a product into an unsolicited pitch or dismiss unexplained hesitation',async()=>{
+  await say(site);
+  await sql("UPDATE wa_chats SET is_test=true,noa_pilot_eligible=true,noa_pilot_active=true WHERE phone=$1",[a]);
+  assert.equal(await say('בדיקת נועה'),opening);
+  judge=()=>({issues:[],replacement:'לעץ כבר מצאתם פינה. עכשיו תור הנרות. איך קוראים לעסק?'});
+  const answer=await say('חנוכיות לנוצרים');
+  assert.doesNotMatch(answer,/עץ|שם העסק|איך קוראים/u);
+  assert.equal((answer.match(/\?/gu)||[]).length,1);
+  judge=()=>({issues:[],replacement:'קח את הזמן. אני כאן.'});
+  const response=await say('אני רוצה לחשוב');
+  assert.match(response,/מחיר.*\?/u);
+  assert.doesNotMatch(await say('אחשוב על זה'),/\?|תסריט|מחיר/u);
+  assert.equal(calls.length,0);
+  assert.equal((await sql("SELECT count(*)::int AS n FROM wa_checkout_links"))[0].n,0);
+});
+
+test('a brand risk can be answered without repeating AI disclosure, while the initial disclosure is protected',async()=>{
+  await say(site);
+  judge=()=>({issues:[],replacement:'הנה דוגמה להתרשמות.'});
+  const ai=await say('זה נראה AI');
+  assert.match(ai,/אני דמות AI/u);
+  const risk='אם ההגשה בדוגמה פוגעת באמון שלך, כדאי להתייחס לזה לפני שמחליטים אם להפיק.';
+  judge=()=>({issues:['missed_objection'],replacement:risk});
+  assert.equal(await say('אם הסרטון נראה מלאכותי זה יפגע בי'),risk);
+  assert.equal(await say('את בוט?'),'AI, וגם אני. אלון מנהל את ההפקה.');
+  const details='ההפקה כוללת הגשה שלי, עריכה, כתוביות וסבב תיקון אחד.';
+  judge=()=>({issues:[],replacement:details});
+  assert.equal(await say('מה כלול במחיר?'),details);
+  assert.match(await say('מי אתם?'),/FRONT/);
+  judge=()=>({issues:[],replacement:'أنا نועה من FRONT. شو نوع الورود اللي بتبيعها؟'});
+  assert.equal(await say('مرحبا، عندي محل ورد'),'أنا نوعا من FRONT. شو نوع الورود اللي بتبيعها؟');
+  assert.equal((await sql("SELECT count(*)::int AS n FROM wa_checkout_links"))[0].n,0);
 });

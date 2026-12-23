@@ -5,6 +5,8 @@ import { EVAL_SCENARIOS, EXAMPLE_BANK, buildWarmPrompt, currentConversation, isC
 import { unpackWarmReply, warmFallback, warmNoaReply } from '../lib/noa-agent.js';
 import { aiDisclosure, noaIntroduction, offerText } from '../lib/noa-warm.js';
 
+import { conversationIssues } from '../lib/noa-sales-review.js';
+
 const user = content => ({role:'user', content});
 const noa = content => ({role:'assistant', content});
 const opening = noa(noaIntroduction + ' מה העסק שלך מוכר?');
@@ -103,8 +105,8 @@ test('script and response validation reject generic writing, fabricated services
   assert.doesNotMatch(validateWarm(rhetorical,state,[],{isScript:true}).failures.join(' '), /יותר משאלה/u);
 });
 
-test('after two distinct discovery questions, a known business receives the script immediately', () => {
-  assert.equal(warmState([opening,business]).nextQuestion, 'name');
+test('a product alone invites a buying situation, a previously requested name can complete the brief', () => {
+  assert.equal(warmState([opening,business]).nextQuestion, 'angle');
   assert.equal(warmState([opening,business]).mustScript, false);
   assert.equal(warmState(ready).mustScript, true);
   assert.equal(warmState(ready).discoveryQs, 2);
@@ -147,12 +149,12 @@ test('details and tools are answered even when discovery is interrupted or lacks
   assert.doesNotMatch(details.text,/אופניים|מניחה|\?|590/u);
   assert.equal((await warmNoaReply([...history,noa(details.text),user('באילו כלים אתם משתמשים?')])).text, aiDisclosure);
   const brief = await warmNoaReply([opening,business,user('חסרים פרטים לא?')]);
-  assert.match(brief.text,/יש לי מה העסק מוכר.*איך קוראים לעסק\?/u);
+  assert.match(brief.text,/יש לי את התחום.*כשפונים אליך\?/u);
 });
 
 test('money, trust, effort and delay receive separate replies and no second solicitation', async () => {
   const expensive = await warmNoaReply([user('מוגזם')]);
-  assert.match(expensive.text,/תסריט קוראים בחינם/u);
+  assert.match(expensive.text,/תקציב.*מצדיק את המחיר/u);
   assert.doesNotMatch(expensive.text,/590|990|חצי לקוח/u);
   assert.equal((expensive.text.match(/\?/g) || []).length,1);
   const time = await warmNoaReply([user('אין לי זמן')]);
@@ -179,4 +181,90 @@ test('availability is checked before stating launch price', async () => {
   const price = await warmNoaReply([user('מה המחיר?')], {offerAvailable: async () => false});
   assert.match(price.text,/כל מקומות ההשקה תפוסים/u);
   assert.doesNotMatch(price.text,/590|990/u);
+});
+
+test('a sparse product sparks one concrete question before a preview, no compulsory brand name',async()=>{
+  const h=[user('בדיקת נועה'),opening,user('חנוכיות לנוצרים')];
+  const state=warmState(h);
+  assert.equal(state.stage,'discovery');
+  assert.equal(state.needsAngle,true);
+  assert.equal(state.nextQuestion,'angle');
+  assert.equal(state.mustScript,false);
+  assert.deepEqual(conversationIssues(state,'לעץ כבר מצאתם פינה. עכשיו תור הנרות. איך קוראים לעסק?'),['redundant_question']);
+  assert.deepEqual(conversationIssues(state,'רגע, למי נותנים את החנוכייה?'),[]);
+  assert.doesNotMatch((await warmNoaReply(h)).text,/איך קוראים|חג המולד|עץ|לכתוב תסריט/u);
+  const response=warmState([...h,noa('רגע, מי קונה למי את החנוכייה?'),user('מתנה לזוגות שחוגגים ביחד את שני החגים')]);
+  assert.equal(response.stage,'sample');
+  assert.equal(response.brief.offer,'חנוכיות לנוצרים');
+  assert.match(response.facts.joined,/מתנה/u);
+  const direct=warmState([...h,noa('מי קונה את זה?'),user('תני לי פתיח חצוף')]);
+  assert.equal(direct.stage,'sample');
+  assert.equal(warmState([...h,noa('מי קונה את זה?'),user('תכתבי תסריט')]).mustScript,true);
+});
+
+test('vague, specific, repeated and changed objections do not share a closing rule',async()=>{
+  const h=[opening,business,nameQuestion,user('יקר')];
+  const price=warmState(h);
+  assert.equal(price.brief.name,'');
+  assert.equal(price.objection,'price');
+  assert.equal(warmState([business,noa('מי קונה אצלך?'),user('יקר')]).objection,'price');
+  assert.equal(warmState([user('אני צריך להראות את זה לאשתי')]).objection,'partner');
+  assert.equal(price.move,'clarify');
+  const diagnostic=warmFallback(price);
+  assert.equal(validateWarm(diagnostic,price).ok,true);
+  assert.deepEqual(conversationIssues(price,'תסריט חינם. רוצה שאכתוב לך?'),['missed_objection']);
+  const follow=[...h,noa(diagnostic)];
+  assert.equal(warmState([...follow,user('יקר')]).stage,'pause');
+  assert.equal(warmState([...follow,user('יש לי ChatGPT')]).objection,'chatgpt-ai');
+  const mixed=warmState([...follow,user('מתחרה מציע בחצי מחיר ואני צריך לחשוב')]);
+  assert.equal(mixed.move,'resolve');
+  assert.deepEqual(mixed.topics,['competitor','think']);
+  const partner=warmState([...follow,user('צריך להתייעץ עם השותף')]);
+  assert.equal(partner.objection,'partner');
+  assert.match(warmFallback(partner),/לשניכם.*\?/u);
+  for(const msg of ['תני לי זמן לחשוב.', 'לא עכשיו!', 'אני אחזור אלייך', 'אני צריך לחשוב על זה, תחזרי אליי מחר', 'אחשוב על זה, אל תלחצי', 'אז לא מתאים לי.']){
+    const stop=warmState([...follow,user(msg)]);
+    assert.equal(stop.move,'respect',msg);
+    assert.doesNotMatch(warmFallback(stop),/[?؟]|הפקה|590|בחינם/u);
+    assert.ok(conversationIssues(stop,'רוצה להתקדם?').includes('pressure'));
+  }
+});
+
+test('a reason after a diagnostic is answered instead of re-qualified as a product or a payment',async()=>{
+  const h=[opening,business,user('חושב על זה')];
+  const first=warmState(h);
+  assert.equal(first.move,'clarify');
+  assert.ok(conversationIssues(first,'קח את הזמן. אם תעלה שאלה, אני כאן.').includes('missed_objection'));
+  const next=[...h,noa(warmFallback(first))];
+  for (const [msg,kind] of [['המחיר','price'],['ההתאמה','fit'],['שזה לא יעבוד','result'],['איך אדע אם זה יעבוד?','result']]) {
+    const s=warmState([...next,user(msg)]);
+    assert.equal(s.objection,kind,msg);
+    assert.equal(s.move,'resolve',msg);
+    assert.equal(s.brief.name,'');
+    assert.equal(s.mustScript,false);
+  }
+  const budget=await warmNoaReply([...next,user('אין לי תקציב')]);
+  assert.doesNotMatch(budget.text,/[?₪]|להפיק|תסריט/u);
+  const arabic=warmState([user('بدي أفكر')]);
+  assert.equal(arabic.move,'clarify');
+  assert.match(warmFallback(arabic),/؟/u);
+  assert.equal(warmState([user('خليني أفكر')]).move,'respect');
+});
+
+test('business, direct question and concern can coexist without inventing facts',async()=>{
+  const h=[user('אני מנעולן ואין לי זמן להצטלם')];
+  const s=warmState(h);
+  assert.equal(s.objection,'time-camera');
+  assert.equal(s.brief.offer,'אני מנעולן');
+  assert.equal(validateWarm('לא צריך להצטלם. אני מגישה את הסרטון על מנעולנות.',s).ok,true);
+  const brief=await warmNoaReply([...h,noa(warmFallback(s)),user('מה את צריכה ממני?')]);
+  assert.doesNotMatch(brief.text,/מה העסק שלך מוכר|שם העסק/u);
+  assert.equal(warmState([user('היא צריכה את הסרטון עד מחר')]).objection,'delivery-time');
+  assert.match((await warmNoaReply([user('את יכולה להבטיח לי פניות?')])).text,/אי אפשר להבטיח/u);
+  assert.equal(warmState([user('יש לי מקסימום 300')]).brief.offer,'');
+  assert.equal(warmState([user('יש לי ChatGPT')]).brief.offer,'');
+  const cake=warmState([user('אנחנו מוכרים עוגות גירושים')]);
+  assert.equal(validateWarm('מי בדרך כלל מזמין עוגת גירושים?',cake).ok,true);
+  assert.equal(validateWarm('אפשר להזמין אצלכם משלוח עד הבית.',cake).ok,false);
+  assert.equal(validateWarm('המחיר גבוה או שעדיין לא ברור אם הסרטון מתאים?',cake).ok,true);
 });
