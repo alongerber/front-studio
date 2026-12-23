@@ -70,7 +70,8 @@
     try {
       fetch('/api/consent', { method: 'POST', keepalive: true, headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ order_id: o.order_id, token: o.token, consent: F.consentForServer(), fbc: fbc(), fbp: AD() ? cookie('_fbp') : null,
-          anonymous_id: ids.anonymous_id || null, session_id: ids.session_id || null }) }).catch(function () {});
+          anonymous_id: ids.anonymous_id || null, session_id: ids.session_id || null,
+          first_touch: A() ? touches().first : null, last_touch: A() ? touches().last : null }) }).catch(function () {});
     } catch (e) {}
   }
   F.syncConsent = syncConsent;
@@ -96,6 +97,7 @@
         if (!f._fbq) f._fbq = n; n.push = n; n.loaded = !0; n.version = '2.0'; n.queue = []; t = b.createElement(e); t.async = !0;
         t.src = v; s = b.getElementsByTagName(e)[0]; s.parentNode.insertBefore(t, s); }(window, document, 'script', 'https://connect.facebook.net/en_US/fbevents.js');
       fbq('init', CFG.pixel); fbq('track', 'PageView');
+      fbq('track', 'ViewContent', { value: CFG.price, currency: 'ILS', content_ids: [CFG.product], content_type: 'product' }, { eventID: uuid() });
     }
   }
   // Meta standard events: only with ads consent. Purchase is NOT here on purpose (server CAPI only).
@@ -145,7 +147,7 @@
   var touchNow = (function () {
     var t = {}, got = false;
     ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term'].forEach(function (k) { var v = qs.get(k); if (v) { t[k] = v.slice(0, 500); got = true; } });
-    [['fb_campaign_id', 'campaign_id'], ['fb_adset_id', 'adset_id'], ['fb_ad_id', 'ad_id']].forEach(function (p) { var v = qs.get(p[0]); if (v) { t[p[1]] = v.slice(0, 64); got = true; } });
+    [['fb_campaign_id', 'campaign_id'], ['campaign_id', 'campaign_id'], ['fb_adset_id', 'adset_id'], ['adset_id', 'adset_id'], ['fb_ad_id', 'ad_id'], ['ad_id', 'ad_id']].forEach(function (p) { var v = qs.get(p[0]); if (v) { t[p[1]] = v.slice(0, 64); got = true; } });
     var fbclid = qs.get('fbclid'); if (fbclid) { t.fbclid = fbclid.slice(0, 1000); got = true; }          // never cut short
     try { var r = document.referrer && new URL(document.referrer); if (r && r.host !== location.host) { t.referrer_host = r.host; got = true; } } catch (e) {}
     if (!got) return null;
@@ -270,7 +272,10 @@
   /* ── orders (created by the server; we only keep id + token) ── */
   var OK = noaOffer ? 'front_noa_order_v1' : 'front_order_v5';
   F.order = rd(L, OK);
-  F.saveOrder = function (o) { F.order = o; wr(L, OK, o); };
+  // A WhatsApp order is created server-side with consent denied and no attribution.
+  // Saving it here is the moment the browser's decided consent (and touches) can reach it;
+  // without this, a granted choice made on the landing page never unblocks the CAPI Purchase.
+  F.saveOrder = function (o) { F.order = o; wr(L, OK, o); if (o) syncConsent(); };
   F.orderStatus = function () {
     var o = F.order; if (!o) return Promise.resolve(null);
     return api('/api/order?order_id=' + encodeURIComponent(o.order_id), null, { token: o.token }).then(function (j) {

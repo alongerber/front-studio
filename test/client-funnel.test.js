@@ -66,3 +66,10 @@ test('anonymous browser signals omit credentials, referrer, identifiers and dupl
   assert.equal(calls.length,2);assert.equal(calls[0].credentials,'omit');assert.equal(calls[0].referrerPolicy,'no-referrer');
   assert.deepEqual(JSON.parse(calls[0].body),{event:'page_shell',context:'facebook',qa:true,campaign:'other'});
 });
+
+test('Meta measurement: ViewContent on pixel load, ad_id alias, WhatsApp order consent sync',()=>{
+  assert.match(source,/fbq\('track', 'ViewContent', \{ value: CFG\.price, currency: 'ILS', content_ids: \[CFG\.product\]/);
+  assert.match(source,/\['ad_id', 'ad_id'\]/);
+  assert.match(source,/F\.saveOrder = function \(o\) \{ F\.order = o; wr\(L, OK, o\); if \(o\) syncConsent\(\); \};/);
+  assert.match(source,/first_touch: A\(\) \? touches\(\)\.first : null/);
+});
