@@ -114,13 +114,18 @@ test('after two distinct discovery questions, a known business receives the scri
   assert.equal(both.brief.name, 'דו גלגל');
 });
 
-test('two hollow answers close discovery and an absurd offer is checked once before parting', async () => {
+test('vague answers receive clarification and unusual offers receive a neutral question', async () => {
   const empty = await warmNoaReply([opening,user('הכול'),nameQuestion,user('שהוא טוב')]);
-  assert.equal(empty.text,'בלי עסק אין לי על מה לכתוב. כשיהיה שם ומה מוכרים, אני פה.');
+  assert.match(empty.text,/למשל/u);
+  assert.doesNotMatch(empty.text,/בלי עסק|עוצרת כאן/u);
   const idea = [opening,user('עננים בצנצנת')];
   const check = await warmNoaReply(idea);
   assert.equal(check.script, false);
-  assert.match(check.text,/עסק פעיל/u);
+  assert.match(check.text,/מה מקבלים בפועל/u);
+  assert.doesNotMatch(check.text,/מערכון|עסק פעיל/u);
+  const clarification=await warmNoaReply([...idea,noa(check.text),user('מה הכוונה?')]);
+  assert.match(clarification.text,/דוגמה/u);
+  assert.doesNotMatch(clarification.text,/מערכון|עוצרת כאן/u);
   const no = await warmNoaReply([...idea,noa(check.text),user('לא')]);
   assert.doesNotMatch(no.text,/תסריט|\?/u);
   assert.match((await warmNoaReply([...idea,noa(check.text),user('לא'),noa(no.text),user('מי אתם?')])).text,/FRONT/u);
@@ -151,9 +156,9 @@ test('money, trust, effort and delay receive separate replies and no second soli
   assert.doesNotMatch(expensive.text,/590|990|חצי לקוח/u);
   assert.equal((expensive.text.match(/\?/g) || []).length,1);
   const time = await warmNoaReply([user('אין לי זמן')]);
-  assert.match(time.text,/אני עושה הכול, אתה רק מאשר/u);
+  assert.match(time.text,/אין צורך להצטלם.*אלון מפיק/u);
   const ai = await warmNoaReply([user('זה נראה AI')]);
-  assert.match(ai.text,/AI, וגם אני\. אלון מנהל את ההפקה.*https:\/\//u);
+  assert.match(ai.text,/אני דמות AI\. אלון מנהל את ההפקה.*https:\/\//u);
   assert.doesNotMatch(ai.text,/מצלמת בעצמי|לקוחות אומרים/u);
   const after = await warmNoaReply([user('מוגזם'),noa(expensive.text),user('לא')]);
   assert.match(after.text,/עוצרת כאן/u);
