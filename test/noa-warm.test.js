@@ -32,8 +32,9 @@ beforeEach(async () => {
     const u=new URL(String(url));
     if (u.hostname==='ai-gateway.vercel.sh') {
       const payload=JSON.parse(opts.body);calls.push(payload);
-      if (model===null) return Response.json({error:{type:'quota'}},{status:402});
-      return Response.json({choices:[{message:{content:JSON.stringify(model(payload))},finish_reason:'stop'}]});
+      const draft=model?.(payload);
+      if (draft===null || model===null) return Response.json({error:{type:'quota'}},{status:402});
+      return Response.json({choices:[{message:{content:JSON.stringify(draft)},finish_reason:'stop'}]});
     }
     if (u.hostname==='graph.facebook.com' && u.pathname.endsWith('/messages')) {
       const payload=JSON.parse(opts.body);sent.push(payload);
@@ -131,7 +132,7 @@ test('end-to-end: tagged WhatsApp → revised free draft → exact approval → 
   const delivered=sent.length;
   await say('מאשרת את התסריט '+secondCode,a,null,'unit-in-100');
   assert.equal(delivered,metaCalls+1);assert.equal(sent.length,delivered);
-  assert.ok(calls.every(c=>c.model!=='openai/gpt-6.2-sol')); // sol is blocked on the free tier; 4.1/mini/gemini only
+  assert.deepEqual(calls.map(call=>call.model),Array(4).fill('openai/gpt-6.2-sol'));
 });
 
 test('a new draft closes an already open checkout in both the buyer and provider approval paths',async()=>{
@@ -247,12 +248,20 @@ test('price, lost buyer, competitor, ChatGPT and failed model have bounded respo
   assert.equal(calls.length,0);
   model=null;
   assert.match(await say('תכתבי תסריט'),/נסי שוב/);
-  assert.equal(calls.length,1);
+  assert.deepEqual(calls.map(call=>call.model),['openai/gpt-6.2-sol','openai/gpt-4.1']);
   assert.match(await say('מה את מציעה עכשיו?'),/אנחנו FRONT/);
   assert.match(await say('לא תודה'),/לא אשלח/);
-  assert.equal(calls.length,1);
+  assert.equal(calls.length,2);
   assert.equal((await sql('SELECT count(*)::int AS n FROM wa_checkout_links'))[0].n,0);
   assert.equal((await sql("SELECT count(*)::int AS n FROM wa_messages WHERE status='dispatching'"))[0].n,0);
+});
+
+test('a provider that blocks the creative model can still serve a valid draft on the configured backup', async () => {
+  await say(site);
+  model=payload=>payload.model==='openai/gpt-6.2-sol' ? null : studio();
+  assert.equal(await say('תכתבי תסריט'),script);
+  assert.deepEqual(calls.map(call=>call.model),['openai/gpt-6.2-sol','openai/gpt-4.1']);
+  assert.ok(await draftCode());
 });
 
 test('draft validator rejects contextless script and accepts explicit opt-in; unrecognized payment text is not approval',()=>{
