@@ -62,8 +62,14 @@ async function say(text,from=a,referral=null,id) {
 }
 const draftCode = async (phone = a) => (await sql(
   'SELECT noa_draft_code FROM wa_messages WHERE contact_id=(SELECT contact_id FROM wa_chats WHERE phone=$1) AND noa_draft_code IS NOT NULL ORDER BY created_at DESC LIMIT 1',[phone]))[0]?.noa_draft_code;
-const studio=()=>({reply:'',script,brief_quote:'וילה למסיבות רווקים',
-  buyer_quote:buyerMoment,action_quote:'שלחו הודעה עם התאריך שלכם'});
+const draftAction = 'שלחו הודעה עם התאריך שלכם';
+function fixtureDraft(text, action = draftAction) {
+  const beforeAction = text.slice(0,text.lastIndexOf(action));
+  const [hook,reveal,...scene] = beforeAction.match(/[^.!?…]+[.!?…]*/gu).map(line=>line.trim());
+  return {reply:'',script:text,brief_quote:'וילה למסיבות רווקים',hook,reveal,scene:scene.join(' '),
+    buyer_quote:buyerMoment,action_quote:action};
+}
+const studio=()=>fixtureDraft(script);
 
 test('end-to-end: tagged WhatsApp → revised free draft → exact approval → same checkout → verified capture and fulfillment',async()=>{
   await say(site);
@@ -80,7 +86,7 @@ test('end-to-end: tagged WhatsApp → revised free draft → exact approval → 
   model=()=>({reply:'מחמאה לא עולה כסף. אם תרצה להפיק, השורה לאישור מחכה בטיוטה.',script:'',brief_quote:''});
   assert.doesNotMatch(await say('אהבתי, כן'),/https?:/);
   assert.doesNotMatch(await say('שלחי לי קישור לתשלום'),/https?:/);
-  model=()=>({...studio(),script:script.replace('מוזיקה','פלייליסט')});
+  model=()=>fixtureDraft(script.replace('מוזיקה','פלייליסט'));
   const second=await say('תכתבי טיוטה חדשה');
   assert.match(second,/עמד בציפיות\?$/u);
   const secondCode=await draftCode();
@@ -364,7 +370,7 @@ test('a short draft uses a generated scene line before its single call to action
   const action = 'שלחו הודעה עם התאריך שלכם.';
   const extra = 'עד שהקבוצה תחליט על השאר, לפחות יש לה מקום לדבר עליו.';
   const story = script.split(/\s+/u).slice(0,56).join(' ').replace(/[.,!?]$/u,'') + '.';
-  model=()=>({...studio(),script:story + ' ' + action,action_quote:action,extra_line:extra});
+  model=()=>({...fixtureDraft(story + ' ' + action,action),extra_line:extra});
   const draft = await say('תכתבי תסריט');
   assert.match(draft,/עמד בציפיות\?$/u);
   assert.ok(draft.includes(extra + ' ' + action));
@@ -377,7 +383,7 @@ test('a duplicate extra line cannot fill out a draft', async () => {
   const action = studio().action_quote + '.';
   const repeat = 'וילה למסיבות רווקים ' + buyerMoment + '.';
   const short = script.split(/\s+/u).slice(0,53).join(' ').replace(/[.,!?]$/u,'') + '.';
-  model=()=>calls.length===1 ? {...studio(),script:short + ' ' + action,extra_line:repeat} : studio();
+  model=()=>calls.length===1 ? {...fixtureDraft(short + ' ' + action,action),extra_line:repeat} : studio();
   assert.equal(await say('תכתבי תסריט'),script);
   assert.equal(calls.length,2);
   assert.match(calls[1].messages[0].content,/אורך תסריט/u);
@@ -385,7 +391,7 @@ test('a duplicate extra line cannot fill out a draft', async () => {
 
 test('a late reveal is rewritten before a draft becomes available for approval', async () => {
   await say(site);
-  model=()=>calls.length===1 ? {...studio(),script:'בואו נעשה סדר. כולם הגיעו מוקדם. ' + script} : studio();
+  model=()=>calls.length===1 ? fixtureDraft('בואו נעשה סדר. כולם הגיעו מוקדם. ' + script) : studio();
   assert.equal(await say('שם העסק שלי מקום לשישי'),script);
   assert.equal(calls.length,2);
   assert.match(calls[1].messages[0].content,/הצעה בפתיחה/u);
@@ -394,7 +400,7 @@ test('a late reveal is rewritten before a draft becomes available for approval',
 
 test('two rejected drafts offer a retry and never create an approvable draft', async () => {
   await say(site);
-  model=()=>({...studio(),script:script.replace('לאלכוהול','למשלוח מהיר')});
+  model=()=>fixtureDraft(script.replace('לאלכוהול','למשלוח מהיר'));
   const text=await say('שם העסק שלי מקום לשישי');
   assert.match(text,/נסי שוב/u);
   assert.doesNotMatch(text,/משלוח|https?:|עמד בציפיות/u);

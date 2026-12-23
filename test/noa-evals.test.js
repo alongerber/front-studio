@@ -36,7 +36,7 @@ test('script examples cover different industries and moves without leaking their
   assert.ok(prompt.length < 5200);
   assert.match(prompt, /70–100 מילים/u);
   assert.match(prompt, /במשפט הבא נקבי במוצר או בשירות/u);
-  assert.match(prompt, /בלי ויכוח מחיר/u);
+  assert.match(prompt, /מקום מכירה או שריון רק מה שהלקוח כתב/u);
   assert.doesNotMatch(prompt, /CLOSER|תקן אותי אם לא/u);
 });
 
@@ -69,6 +69,7 @@ test('the first two sentences ground the offer and buying moment across differen
     assert.match(read({script:'רגע. בואו תראו. ' + script}).failures.join(' '),/הצעה בפתיחה/u,name);
     assert.match(read({buyer_quote:'עמד בציפיות'}).failures.join(' '),/רלוונטיות בפתיחה/u,name);
     assert.match(read({script:`גבירותיי ורבותיי, ${name}. תראו מה יש לי בשבילכם. ${script}`}).failures.join(' '),/הצעה בפתיחה/u,name);
+    if (name === 'תריס חוזר') assert.match(read({script:script.replace('תיקון תריסים חשמליים','תריסים חשמליים')}).failures.join(' '),/הצעה בפתיחה/u);
   }
 });
 
@@ -78,6 +79,8 @@ test('script and response validation reject generic writing, fabricated services
     ['אופניים חשמליים שלנו במשלוח תוך 20 דקות ואחריות לכל החיים. עמד בציפיות?', true, /שירות|מספר/u],
     ['האופניים מתקפלים בשנייה ואפשר להטעין אותם בלי שקע. עמד בציפיות?', true, /מפרט חשמל.*זמן פעולה/u],
     ['מכינים לחמים קריספיים שמגיעים טריים. עמד בציפיות?', true, /טריות.*מרקם/u],
+    ['חפשו סמרטוקדו בכל סופר. עמד בציפיות?', true, /מקום מכירה/u],
+    ['כתבו לנו ונשמור לכם חלה. עמד בציפיות?', true, /שריון/u],
     [Array(75).fill('משהו').join(' ') + ' עמד בציפיות?', true, /גנרי/u],
     [Array(100).fill('אופניים').join(' ') + ' עמד בציפיות?', true, /אורך/u],
     ['מה העסק מוכר? ואיך קוראים לו?', false, /יותר משאלה/u],
