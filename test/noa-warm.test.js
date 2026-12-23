@@ -12,7 +12,7 @@ import { POST as checkout } from '../api/paypal/create.js';
 import { POST as capture } from '../api/paypal/capture.js';
 import { POST as paypalHook } from '../api/paypal/webhook.js';
 import { GET as storefrontConfig } from '../api/config.js';
-import { unpackWarmReply } from '../lib/noa-agent.js';
+import { unpackWarmReply, warmNoaReply } from '../lib/noa-agent.js';
 import { approvedDraftCode, noaIntroduction } from '../lib/noa-warm.js';
 import { campaignOverview } from '../lib/noa-overview.js';
 import { effectiveStage, setStage, deliverNoa, recordNoaRevision, recordNoaDocument } from '../lib/production.js';
@@ -24,8 +24,16 @@ const buyerMoment='כשכל הקבוצה רוצה לחגוג ואתם עדיין
 const script='מי מכם הסכים לארח ואז נזכר שיש לו שכנים? השכרת וילה למסיבות רווקים ' + buyerMoment + '. בקבוצה כבר מינו מישהו למוזיקה, מישהו לאלכוהול ומישהו שישלח סקר ואף פעם לא יחזור עם תוצאה. החתן עשה את הדבר החכם היחיד וכתב ״מה שתחליטו״. כדאי לסגור על מקום לפני שהחתן יתחיל מתוך ייאוש להציע את הסלון שלו. תראו אם זה המקום שמתאים למסיבה שלכם. שלחו הודעה עם התאריך שלכם. עמד בציפיות?';
 const req=(handler,path,body)=>call(handler,'POST',path,{body});
 let sent, calls, reviews, model, judge, original, seq;
-beforeEach(async () => {
+beforeEach(async t => {
   await freshDb();
+  for (const key of ['NOA_MODEL','NOA_DAILY_MODEL_CALLS']) {
+    const previous=process.env[key];
+    delete process.env[key];
+    t.after(()=>{
+      if (previous===undefined) delete process.env[key];
+      else process.env[key]=previous;
+    });
+  }
   Object.assign(process.env,{NOA_WARM_FLOW:'true',AI_GATEWAY_API_KEY:'mock-only',WA_MODE:'live',WA_PHONE_ID:'12345',WA_CONNECTION_ID:'connection-1',
     WA_META_TOKEN:'fake-meta',WA_FORWARD_SECRET:'forward-test',WA_ELEVENLABS_REPLY_SECRET:'test-only-secret'});
   sent=[];calls=[];reviews=[];seq=0;original=globalThis.fetch;
@@ -38,6 +46,7 @@ beforeEach(async () => {
       const review=payload.response_format.json_schema.name==='noa_sales_review';
       (review?reviews:calls).push(payload);
       const draft=review?judge(payload):model?.(payload);
+      if (draft instanceof Response) return draft;
       if (draft==null) return Response.json({error:{type:'quota'}},{status:402});
       return Response.json({choices:[{message:{content:JSON.stringify(draft)},finish_reason:'stop'}]});
     }
@@ -76,6 +85,7 @@ function fixtureDraft(text, action = draftAction) {
     buyer_quote:buyerMoment,action_quote:action};
 }
 const studio=()=>fixtureDraft(script);
+const draftHistory=[{role:'user',content:site},{role:'assistant',content:'רוצה שאכתוב לך תסריט?'},{role:'user',content:'כן'}];
 
 test('direct campaign attribution prefers the registered Meta ad and preserves the creative through checkout',async()=>{
   await say(site);
@@ -407,8 +417,46 @@ test('a provider that blocks the creative model can still serve a valid draft on
   assert.ok(await draftCode());
 });
 
+test('402 during polish preserves the valid creative draft without a third call', async () => {
+  await say(site);
+  model=()=>calls.length===1 ? studio() : null;
+  assert.equal(await say('תכתבי תסריט'),script);
+  assert.deepEqual(calls.map(c=>c.model),['openai/gpt-6.2-sol','openai/gpt-6.2-sol']);
+  assert.ok(await draftCode());
+});
+
+test('402 on repair keeps the rejection private and counts both attempts', async () => {
+  model=()=>calls.length===1 ? {...studio(),hook:'יש לך קטן?'} : null;
+  const reply=await warmNoaReply(draftHistory);
+  assert.equal(reply.script,false);
+  assert.equal(reply.reason,'gateway_credit');
+  assert.ok(reply.checks.includes('פתיח גנרי'));
+  assert.match(reply.text,/נסי שוב/u);
+  assert.doesNotMatch(reply.text,/יש לך קטן|עמד בציפיות/u);
+  assert.deepEqual(calls.map(c=>c.model),['openai/gpt-6.2-sol','openai/gpt-4.1']);
+  assert.equal((await sql('SELECT requests FROM noa_model_usage'))[0].requests,2);
+});
+
+test('402 with a null JSON body still reports gateway credit after both models fail', async () => {
+  model=()=>Response.json(null,{status:402});
+  const reply=await warmNoaReply(draftHistory);
+  assert.equal(reply.script,false);
+  assert.equal(reply.reason,'gateway_credit');
+  assert.deepEqual(calls.map(c=>c.model),['openai/gpt-6.2-sol','openai/gpt-4.1']);
+});
+
+test('a 402 consumes the last daily slot and cannot bypass the limit for a backup', async () => {
+  process.env.NOA_DAILY_MODEL_CALLS='1';
+  model=()=>calls.length===1 ? null : studio();
+  const reply=await warmNoaReply(draftHistory);
+  assert.equal(reply.script,false);
+  assert.equal(reply.reason,'generation_limit');
+  assert.deepEqual(calls.map(c=>c.model),['openai/gpt-6.2-sol']);
+  assert.equal((await sql('SELECT requests FROM noa_model_usage'))[0].requests,1);
+});
+
 test('draft validator rejects contextless script and accepts explicit opt-in; unrecognized payment text is not approval',()=>{
-  const history=[{role:'user',content:site},{role:'assistant',content:'רוצה שאכתוב לך תסריט?'},{role:'user',content:'כן'}];
+  const history=draftHistory;
   assert.equal(unpackWarmReply(JSON.stringify(studio()),history).script,true);
   assert.equal(unpackWarmReply(JSON.stringify({...studio(),brief_quote:'יש בריכה אולימפית'}),history),null);
   assert.equal(unpackWarmReply(JSON.stringify({reply:'https://front.test/noa-order',script:'',brief_quote:'',action_quote:''}),history),null);
@@ -543,11 +591,15 @@ test('a duplicate extra line cannot fill out a draft', async () => {
   assert.match(calls[1].messages.at(-1).content,/אורך תסריט/u);
 });
 
-test('a late reveal is rewritten before a draft becomes available for approval', async () => {
+test('a late reveal is rewritten by the configured backup before approval', async () => {
+  process.env.NOA_MODEL='openai/gpt-4.1-mini';
   await say(site);
-  model=()=>calls.length===1 ? fixtureDraft('בואו נעשה סדר. כולם הגיעו מוקדם. ' + script) : studio();
+  model=payload=>calls.length===1 ? fixtureDraft('בואו נעשה סדר. כולם הגיעו מוקדם. ' + script)
+    : payload.model==='openai/gpt-6.2-sol' ? null : studio();
   assert.equal(await say('שם העסק שלי מקום לשישי'),script);
-  assert.equal(calls.length,2);
+  assert.deepEqual(calls.map(c=>c.model),['openai/gpt-6.2-sol','openai/gpt-4.1-mini']);
+  assert.equal(calls[1].temperature,0.35);
+  assert.match(calls[1].messages.at(-1).content,/כולם הגיעו מוקדם/u);
   assert.match(calls[1].messages.at(-1).content,/הצעה בפתיחה/u);
   assert.ok(await draftCode());
 });
