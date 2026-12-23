@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { freshDb, sql, call, pg, mock, uuid4 } from './helpers.js';
 import { POST as inbound } from '../api/whatsapp/inbound.js';
+import { GET as hourlyNoaReview } from '../api/cron/noa-review.js';
 import { auditOlderNoaReplies } from '../lib/whatsapp.js';
 import { POST as redeem } from '../api/whatsapp/checkout.js';
 import { POST as anonymousOrder } from '../api/order.js';
@@ -104,14 +105,13 @@ test('a reviewer cannot change the offer, add a link or stop the normal fallback
   assert.equal((await sql('SELECT count(*)::int AS n FROM wa_checkout_links'))[0].n,0);
 });
 
-test('learning uses independent sent conversations, excludes tests and applies to the matching objection',async()=>{
+test('the first verified issue guides the matching stage within the three-day campaign window',async()=>{
   await say(site);
   const signal=JSON.stringify({stage:'objection:fit',outcome:'corrected',issues:['missed_objection']});
-  await sql(`INSERT INTO wa_messages (environment,id,contact_id,direction,message_at,status,is_test,noa_sales_review)
-    VALUES ('test','signal-one','one','out',now(),'accepted',false,$1::jsonb),
-           ('test','signal-duplicate','one','out',now(),'accepted',false,$1::jsonb),
-           ('test','signal-qa','qa','out',now(),'accepted',true,$1::jsonb),
-           ('production','signal-other-env','two','out',now(),'accepted',false,$1::jsonb)`,[signal]);
+  await sql(`INSERT INTO wa_messages (environment,id,contact_id,direction,created_at,message_at,status,is_test,noa_sales_review)
+    VALUES ('test','signal-expired','one','out',now()-interval '73 hours',now(),'accepted',false,$1::jsonb),
+           ('test','signal-qa','qa','out',now(),now(),'accepted',true,$1::jsonb),
+           ('production','signal-other-env','two','out',now(),now(),'accepted',false,$1::jsonb)`,[signal]);
   await say('שרפתי כסף על פרסום');
   assert.deepEqual(JSON.parse(reviews.at(-1).messages.at(-1).content).observedPatterns,[]);
   await sql(`INSERT INTO wa_messages (environment,id,contact_id,direction,message_at,status,noa_sales_review)
@@ -121,6 +121,32 @@ test('learning uses independent sent conversations, excludes tests and applies t
   const context=JSON.parse(reviews.at(-1).messages.at(-1).content);
   assert.equal(context.observedPatterns.length,1);
   assert.match(context.observedPatterns[0],/החשש/u);
+});
+
+test('the protected hourly review retries an unavailable live review and coalesces overlapping invocations',async t=>{
+  const originalEnv=process.env.VERCEL_ENV;
+  const originalSecret=process.env.CRON_SECRET;
+  process.env.VERCEL_ENV='production';
+  process.env.CRON_SECRET='hourly-test-secret';
+  t.after(()=>{
+    if (originalEnv===undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV=originalEnv;
+    if (originalSecret===undefined) delete process.env.CRON_SECRET; else process.env.CRON_SECRET=originalSecret;
+  });
+  await say(site);
+  judge=()=>null;
+  const originalReply=await say('שרפתי כסף על פרסום');
+  const route='/api/cron/noa-review';
+  assert.equal((await call(hourlyNoaReview,'GET',route)).status,401);
+  judge=()=>({issues:['missed_objection'],replacement:'אחרי שהפרסום הקודם אכזב, אפשר לקרוא תסריט חינם לעסק שלך ולראות אם המסר מתאים.'});
+  const authorized=()=>call(hourlyNoaReview,'GET',route,{headers:{authorization:'Bearer hourly-test-secret'}});
+  const replies=await Promise.all([authorized(),authorized()]);
+  assert.equal(replies.filter(x=>x.status===200&&x.data.ran).length,1);
+  assert.equal(replies.find(x=>x.data.ran).data.reviewed,1);
+  assert.equal(sent.length,2);
+  const [reply]=await sql(`SELECT body,noa_sales_review FROM wa_messages WHERE provider_id='mock-out-2'`);
+  assert.equal(reply.body,originalReply);
+  assert.equal(reply.noa_sales_review.outcome,'historical_flag');
+  assert.equal((await sql('SELECT result FROM noa_sales_review_runs'))[0].result.flagged,1);
 });
 
 test('the history audit flags an earlier reply without sending a new message or replacing the transcript',async()=>{
