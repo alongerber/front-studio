@@ -389,7 +389,8 @@ test('F7. scripts/migrate.js applies all migrations, is idempotent, and fails cl
   const expected = ['001_init', '002_agent_link', '003_durable_queues', '004_receipt', '005_admin_login', '006_webhook_order',
     '007_operations', '008_support', '009_summary', '010_funnel_diagnostics', '011_contact_requests', '012_campaign_load_counts',
     '013_whatsapp_bridge', '014_whatsapp_sales', '015_noa_meital', '016_noa_voice', '017_noa_checkout_product', '018_noa_pilot',
-    '019_noa_workshop', '020_noa_media_flights', '021_noa_clarity_reports', '022_noa_warm_whatsapp', '023_noa_launch', '024_noa_campaign_ads'];
+    '019_noa_workshop', '020_noa_media_flights', '021_noa_clarity_reports', '022_noa_warm_whatsapp', '023_noa_launch', '024_noa_campaign_ads',
+    '025_noa_sales_review'];
   assert.deepEqual(first.all, expected);
   assert.deepEqual(first.applied, expected);
   setDb(async (t, p) => (await db.query(t, p)).rows);                     // a new process

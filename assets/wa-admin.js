@@ -2,6 +2,8 @@
   var $=function(id){return document.getElementById(id);}, selected=null, serial=0;
   var labels={name:'שם',business_name:'שם העסק',business_type:'תחום',promote:'מה מפרסמים',goal:'מטרה',audience:'קהל',advantage:'בידול',past_experience:'ניסיון קודם',concern:'חשש',avoid:'מה להימנע',liked_direction:'כיוון מועדף',timing:'מועד',decision_maker:'מי מחליט',budget:'תקציב שנמסר'};
   var stages={discovery:'היכרות',considering:'בוחן התאמה',ready:'עניין בהתקדמות — לא מכירה',not_now:'לא עכשיו',human_requested:'ביקש את אלון'};
+  var reviewStates={rule:'נבדק לפי כללי השלב',passed:'עבר בדיקת שיחה',corrected:'תוקן לפני השליחה',flagged:'סומן לבדיקה',unavailable:'בדיקת שיחה לא זמינה',historical_pass:'עבר בדיקה בדיעבד',historical_flag:'נמצא ליקוי בדיעבד'};
+  var reviewIssues={missed_intent:'בקשת הלקוח',redundant_question:'שאלה מיותרת',missed_objection:'מענה להתנגדות',abstract_value:'תועלת קונקרטית',unclear_step:'הצעד הבא',premature_close:'סגירה מוקדמת',pressure:'לחץ מיותר',unverified_claim:'טענה שלא אומתה'};
   function el(tag,text,parent){var x=document.createElement(tag);if(text!=null)x.textContent=text;if(parent)parent.appendChild(x);return x;}
   function api(query,body){return fetch('/api/admin/wa-customers'+query,{method:body?'POST':'GET',credentials:'same-origin',headers:body?{'content-type':'application/json'}:{},body:body?JSON.stringify(body):undefined}).then(function(r){return r.json().then(function(j){if(!r.ok)throw Error(r.status===401?'נדרשת כניסה מחדש.':'הבקשה לא הושלמה.');return j;});});}
   function date(x){return x?new Date(x).toLocaleString('he-IL'):'לא ידוע';}
@@ -24,7 +26,22 @@
     var facts=el('details',null,box);el('summary','פרטים שנמסרו והציטוטים התומכים',facts);
     Object.entries(c.facts||{}).forEach(function(p){el('p',(labels[p[0]]||p[0])+': '+p[1].value,facts);var quote=el('blockquote','״'+p[1].quote+'״ · '+date(p[1].source_at),facts);quote.style.whiteSpace='pre-wrap';});
     var transcript=el('details',null,box);el('summary','השיחה — עד 300 הודעות אחרונות',transcript);
-    messages.forEach(function(m){var row=el('div',null,transcript);row.style.cssText='padding:12px 0;border-bottom:1px solid #ddd';el('strong',({in:'לקוח',out:'מיטל',owner:'אלון'}[m.direction]||m.direction)+' · '+date(m.message_at),row);var text=el('p',m.body||'['+(m.message_type||'מדיה')+']',row);text.style.whiteSpace='pre-wrap';if(m.direction==='out')el('small','מצב: '+({accepted:'התקבל במטא',held:'לא נשלח — מושהה',failed:'נכשל',uncertain:'שליחה לא ודאית',sending:'בשליחה'}[m.status]||m.status)+(m.delivery_status?' · '+({delivered:'נמסר',read:'נקרא',sent:'נשלח',failed:'מסירה נכשלה'}[m.delivery_status]||m.delivery_status):''),row);});
+    messages.forEach(function(m){
+      var row=el('div',null,transcript);row.style.cssText='padding:12px 0;border-bottom:1px solid #ddd';
+      var speaker={in:'לקוח',out:m.is_noa?'נועה':'מיטל',owner:'אלון'}[m.direction]||m.direction;
+      el('strong',speaker+' · '+date(m.message_at),row);
+      var text=el('p',m.body||'['+(m.message_type||'מדיה')+']',row);text.style.whiteSpace='pre-wrap';
+      if(m.direction!=='out')return;
+      var delivery={accepted:'התקבל במטא',held:'לא נשלח — מושהה',failed:'נכשל',uncertain:'שליחה לא ודאית',sending:'בשליחה'}[m.status]||m.status;
+      if(m.delivery_status)delivery+=' · '+({delivered:'נמסר',read:'נקרא',sent:'נשלח',failed:'מסירה נכשלה'}[m.delivery_status]||m.delivery_status);
+      var review=m.noa_sales_review;
+      if(review&&reviewStates[review.outcome]){
+        delivery+=' · '+reviewStates[review.outcome];
+        var issues=(review.issues||[]).map(function(issue){return reviewIssues[issue];}).filter(Boolean);
+        if(issues.length)delivery+=' ('+issues.join(', ')+')';
+      }else if(m.is_noa&&m.status==='accepted')delivery+=' · ממתין לבדיקה';
+      el('small','מצב: '+delivery,row);
+    });
   }
   function detail(contact){selected=contact;return api('?contact='+encodeURIComponent(contact)+'&tests='+($('waTests').checked?'1':'0')).then(function(r){if(selected!==contact)return;if(r.cards[0])draw(r.cards[0],r.messages);});}
   window.loadWaCustomers=function(){var n=++serial;$('waStatus').textContent='טוען כרטיסים…';return api('?tests='+($('waTests').checked?'1':'0')).then(function(r){if(n!==serial)return;var box=$('waCards');box.replaceChildren();$('waStatus').textContent=r.cards.length?r.cards.length+' שיחות מוצגות (עד 100 האחרונות).':'אין עדיין שיחות בטווח התצוגה.';

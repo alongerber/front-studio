@@ -1,5 +1,5 @@
 import { handle, json, httpError } from '../lib/util.js';
-import { warmNoaReply } from '../lib/noa-agent.js';
+import { warmNoaReply, reviewWarmSalesReply } from '../lib/noa-agent.js';
 import { isNoContact, isOptOut, handoffReason, isPlainYes, launchPriceText } from '../lib/noa-warm.js';
 import { warmState } from '../lib/noa-warm-core.js';
 import { pacingPlan } from '../lib/noa-delay.js';
@@ -30,6 +30,7 @@ export const POST = handle(async request => {
   const state = warmState(history);
   if (isPlainYes(latest.content) && state.brief.lastDraft >= 0 && state.brief.lastDraft === state.history.length - 2)
     return paced(launchPriceText + '. בהדגמה השלב הבא הוא קישור לתשלום. התסריט שאישרת הוא זה שנפיק.', false);
-  const result = await warmNoaReply(history);
-  return paced(result.text, result.script, result.reason ? { fallback:true, reason:result.reason, checks:result.checks } : {});
+  const result = await reviewWarmSalesReply(history,await warmNoaReply(history),{isTest:true});
+  return paced(result.text, result.script, { review:result.review,
+    ...(result.reason ? { fallback:true, reason:result.reason, checks:result.checks } : {}) });
 });

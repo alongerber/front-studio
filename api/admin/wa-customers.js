@@ -13,7 +13,8 @@ export const GET=handle(async request=>{
     LEFT JOIN orders o ON o.order_id=l.order_id
     WHERE c.environment=$1 AND ($2 OR NOT c.is_test) AND ($3::text IS NULL OR c.contact_id=$3)
     ORDER BY c.last_inbound_at DESC NULLS LAST LIMIT 100`,[cfg.environment,tests,contact]);
-  const messages=contact?await q(`SELECT direction,body,message_at,status,delivery_status,message_type,asset_id FROM wa_messages
+  const messages=contact?await q(`SELECT direction,body,message_at,status,delivery_status,message_type,asset_id,noa_sales_review,
+    COALESCE(conversation_id LIKE 'noa-%',false) OR noa_sales_review IS NOT NULL AS is_noa FROM wa_messages
     WHERE environment=$1 AND contact_id=$2 ORDER BY message_at DESC,created_at DESC LIMIT 300`,[cfg.environment,contact]):[];
   messages.reverse();
   return json({ok:true,cards,messages});

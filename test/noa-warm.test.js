@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { freshDb, sql, call, pg, mock, uuid4 } from './helpers.js';
 import { POST as inbound } from '../api/whatsapp/inbound.js';
+import { auditOlderNoaReplies } from '../lib/whatsapp.js';
 import { POST as redeem } from '../api/whatsapp/checkout.js';
 import { POST as anonymousOrder } from '../api/order.js';
 import { POST as prepare } from '../api/noa/prepare.js';
@@ -21,19 +22,22 @@ const a='972500008001', b='972500008002';
 const buyerMoment='כשכל הקבוצה רוצה לחגוג ואתם עדיין רבים על מי יכניס אותה הביתה';
 const script='מי מכם הסכים לארח ואז נזכר שיש לו שכנים? השכרת וילה למסיבות רווקים ' + buyerMoment + '. בקבוצה כבר מינו מישהו למוזיקה, מישהו לאלכוהול ומישהו שישלח סקר ואף פעם לא יחזור עם תוצאה. החתן עשה את הדבר החכם היחיד וכתב ״מה שתחליטו״. כדאי לסגור על מקום לפני שהחתן יתחיל מתוך ייאוש להציע את הסלון שלו. תראו אם זה המקום שמתאים למסיבה שלכם. שלחו הודעה עם התאריך שלכם. עמד בציפיות?';
 const req=(handler,path,body)=>call(handler,'POST',path,{body});
-let sent, calls, model, original, seq;
+let sent, calls, reviews, model, judge, original, seq;
 beforeEach(async () => {
   await freshDb();
   Object.assign(process.env,{NOA_WARM_FLOW:'true',AI_GATEWAY_API_KEY:'mock-only',WA_MODE:'live',WA_PHONE_ID:'12345',WA_CONNECTION_ID:'connection-1',
     WA_META_TOKEN:'fake-meta',WA_FORWARD_SECRET:'forward-test',WA_ELEVENLABS_REPLY_SECRET:'test-only-secret'});
-  sent=[];calls=[];seq=0;original=globalThis.fetch;
+  sent=[];calls=[];reviews=[];seq=0;original=globalThis.fetch;
   model = () => ({reply:opening,script:'',brief_quote:''});
+  judge = () => ({issues:[],replacement:''});
   globalThis.fetch=async(url,opts)=>{
     const u=new URL(String(url));
     if (u.hostname==='ai-gateway.vercel.sh') {
-      const payload=JSON.parse(opts.body);calls.push(payload);
-      const draft=model?.(payload);
-      if (draft===null || model===null) return Response.json({error:{type:'quota'}},{status:402});
+      const payload=JSON.parse(opts.body);
+      const review=payload.response_format.json_schema.name==='noa_sales_review';
+      (review?reviews:calls).push(payload);
+      const draft=review?judge(payload):model?.(payload);
+      if (draft==null) return Response.json({error:{type:'quota'}},{status:402});
       return Response.json({choices:[{message:{content:JSON.stringify(draft)},finish_reason:'stop'}]});
     }
     if (u.hostname==='graph.facebook.com' && u.pathname.endsWith('/messages')) {
@@ -71,6 +75,82 @@ function fixtureDraft(text, action = draftAction) {
     buyer_quote:buyerMoment,action_quote:action};
 }
 const studio=()=>fixtureDraft(script);
+
+test('sales review corrects a missed objection before WhatsApp sends and stores the audit with the reply',async()=>{
+  await say(site);
+  const replacement='אם כבר שילמת על לייקים במקום פניות, קודם כדאי לראות אם המסר מתאים לוילה שלך. את התסריט קוראים בחינם ומחליטים אחרי שקוראים.';
+  judge=()=>({issues:['missed_objection'],replacement});
+  const customer='שרפתי כסף על מודעות וקיבלתי רק לייקים. אין לי עניין בעוד אחד כזה. המייל שלי test@example.test';
+  assert.equal(await say(customer),replacement);
+  const reviewInput=JSON.parse(reviews.at(-1).messages.at(-1).content);
+  assert.match(reviewInput.conversation.at(-1).content,/שרפתי כסף/u);
+  assert.doesNotMatch(reviewInput.conversation.at(-1).content,/test@example/u);
+  const [saved]=await sql(`SELECT body,noa_sales_review FROM wa_messages WHERE provider_id='mock-out-2'`);
+  assert.equal(saved.body,replacement);
+  assert.deepEqual(saved.noa_sales_review,{stage:'objection:fit',outcome:'corrected',issues:['missed_objection']});
+  assert.deepEqual(await sql('SELECT requests,sales_reviews FROM noa_model_usage'),[{requests:0,sales_reviews:2}]);
+});
+
+test('a reviewer cannot change the offer, add a link or stop the normal fallback when unavailable',async()=>{
+  await say(site);
+  judge=()=>({issues:['missed_intent'],replacement:'490 ₪. הנה קישור לתשלום https://example.test/order'});
+  const price=await say('כמה זה עולה ומה כלול בסרטון?');
+  assert.match(price,/^590 ₪/u);
+  assert.doesNotMatch(price,/490|https?:/u);
+  assert.equal((await sql(`SELECT noa_sales_review->>'outcome' AS outcome FROM wa_messages WHERE provider_id='mock-out-2'`))[0].outcome,'flagged');
+  judge=()=>null;
+  assert.match(await say('מה זה ייתן לי?'),/מסר אחד ופעולה ברורה/u);
+  assert.equal((await sql(`SELECT noa_sales_review->>'outcome' AS outcome FROM wa_messages WHERE provider_id='mock-out-3'`))[0].outcome,'unavailable');
+  assert.equal((await sql('SELECT count(*)::int AS n FROM wa_checkout_links'))[0].n,0);
+});
+
+test('learning uses independent sent conversations, excludes tests and applies to the matching objection',async()=>{
+  await say(site);
+  const signal=JSON.stringify({stage:'objection:fit',outcome:'corrected',issues:['missed_objection']});
+  await sql(`INSERT INTO wa_messages (environment,id,contact_id,direction,message_at,status,is_test,noa_sales_review)
+    VALUES ('test','signal-one','one','out',now(),'accepted',false,$1::jsonb),
+           ('test','signal-duplicate','one','out',now(),'accepted',false,$1::jsonb),
+           ('test','signal-qa','qa','out',now(),'accepted',true,$1::jsonb),
+           ('production','signal-other-env','two','out',now(),'accepted',false,$1::jsonb)`,[signal]);
+  await say('שרפתי כסף על פרסום');
+  assert.deepEqual(JSON.parse(reviews.at(-1).messages.at(-1).content).observedPatterns,[]);
+  await sql(`INSERT INTO wa_messages (environment,id,contact_id,direction,message_at,status,noa_sales_review)
+    VALUES ('test','signal-two','two','out',now(),'accepted',$1::jsonb)`,[signal]);
+  await say(site,b);
+  await say('שרפתי כסף על פרסום',b);
+  const context=JSON.parse(reviews.at(-1).messages.at(-1).content);
+  assert.equal(context.observedPatterns.length,1);
+  assert.match(context.observedPatterns[0],/החשש/u);
+});
+
+test('the history audit flags an earlier reply without sending a new message or replacing the transcript',async()=>{
+  await say(site);
+  const oldReply=await say('שרפתי כסף על פרסום');
+  await sql(`UPDATE wa_messages SET noa_sales_review=NULL WHERE provider_id='mock-out-2'`);
+  judge=()=>({issues:['missed_objection'],replacement:'אם קיבלת רק לייקים, אפשר לראות בתסריט איך הלקוח יגיע לפעולה אחת שמתאימה לעסק. קוראים אותו בחינם.'});
+  const before=sent.length;
+  await auditOlderNoaReplies();
+  const [saved]=await sql(`SELECT body,noa_sales_review FROM wa_messages WHERE provider_id='mock-out-2'`);
+  assert.equal(saved.body,oldReply);
+  assert.equal(saved.noa_sales_review.outcome,'historical_flag');
+  assert.equal(saved.noa_sales_review.source,'history');
+  assert.equal(sent.length,before);
+  const checks=reviews.length;
+  await auditOlderNoaReplies();
+  assert.equal(reviews.length,checks);
+});
+
+test('the recorded clinic exchange does not infer a treatment, quote three videos or resume selling after a pause',async()=>{
+  const first = await say('היי נועה, הגעתי מהמודעה דרך האתר (ב). העסק שלי: מעונין בפרסום למרפאה');
+  assert.match(first,/איזה טיפול במרפאה תרצה לקדם\?/u);
+  assert.doesNotMatch(first,/ברך|גב|מרדימים|השתלות/u);
+  const scope = await say('3 תסריטים');
+  assert.match(scope,/לסרטון אחד, או לסרטון נפרד לכל קהל/u);
+  assert.doesNotMatch(scope,/1,?770|590|https?:/u);
+  assert.equal(await say('חושב על זה'),'קח את הזמן. אם תעלה שאלה, אני כאן.');
+  assert.doesNotMatch(await say('טוב'),/\?|590|https?:/u);
+  assert.equal(calls.length,0);
+});
 
 test('end-to-end: tagged WhatsApp → revised free draft → exact approval → same checkout → verified capture and fulfillment',async()=>{
   await say(site);
