@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { EVAL_SCENARIOS, EXAMPLE_BANK, buildWarmPrompt, currentConversation, isCompliment,
   scoreEval, selectExamples, validateWarm, warmState } from '../lib/noa-warm-core.js';
-import { warmFallback, warmNoaReply } from '../lib/noa-agent.js';
+import { unpackWarmReply, warmFallback, warmNoaReply } from '../lib/noa-agent.js';
 import { aiDisclosure, noaIntroduction, offerText } from '../lib/noa-warm.js';
 
 const user = content => ({role:'user', content});
@@ -35,8 +35,41 @@ test('script examples cover different industries and moves without leaking their
   const prompt = buildWarmPrompt(state, examples);
   assert.ok(prompt.length < 5200);
   assert.match(prompt, /70–100 מילים/u);
+  assert.match(prompt, /במשפט הבא נקבי במוצר או בשירות/u);
   assert.match(prompt, /בלי ויכוח מחיר/u);
   assert.doesNotMatch(prompt, /CLOSER|תקן אותי אם לא/u);
+});
+
+test('the first two sentences ground the offer and buying moment across different businesses', () => {
+  const cases = [
+    {
+      name:'סמרטוקדו', offer:'סמרטוטים בריח אבוקדו', buyer:'סמרטוט מסריח בבית',
+      opening:'יש לך סמרטוט מסריח בבית? לספונג׳ה הזאת יש לי סמרטוט בריח אבוקדו של סמרטוקדו.',
+      body:'זה הסמרטוט שבדלי, כן? תפסיקי להסתכל על בעלך. לי לקח רגע להבין למה אני מקרבת סמרטוט לאף מרצוני. בדרך כלל אני מרחיקה את הראש עוד כשאני פותחת את הארון שמתחת לכיור. עכשיו אני מנגבת את השולחן ונזכרת שלפחות כשאני מנקה אני יכולה לבחור איזה ריח בא לי. בפעם הבאה שבא לכם ספונג׳ה בריח אבוקדו, חפשו סמרטוקדו.'
+    },
+    {
+      name:'תריס חוזר', offer:'תיקון תריסים חשמליים', buyer:'התריס תקוע פתוח',
+      opening:'גם השכן ממול מכיר אותך בפיג׳מה? תיקון תריסים חשמליים בשביל הרגע שבו התריס תקוע פתוח והסלון נהיה שידור חי.',
+      body:'ניסיתי ללחוץ על הכפתור עוד פעם, כאילו בפעם הקודמת הוא פשוט היה עסוק. אחר כך עמדתי עם שמיכה מול החלון וחישבתי אם יותר קל להחליף תריס או להחליף את השכנים. הספיק לי רגע אחד שבו השכנה נופפה לי מהמטבח שלה, עוד לפני הקפה. אם התריס שלכם תקוע, פנו לתריס חוזר לתיקון.'
+    },
+    {
+      name:'מסודר', offer:'הנהלת חשבונות לעסקים קטנים', buyer:'התיקייה שלך בנויה מכיסים של מכנסיים',
+      opening:'כמה קבלות יש לך במכנסיים? הנהלת חשבונות לעסקים קטנים כשכל התיקייה שלך בנויה מכיסים של מכנסיים.',
+      body:'הכנסתי יד לכיס ומצאתי קבלה על חניה, חשבונית מקופלת ומסטיק ששילם את המחיר על שניהם. צילמתי הכול ושלחתי לעצמי, ועכשיו יש לי עוד תיקייה שקוראים לה תמונות. עוד רגע גם האלבום מהחופשה ייחשב אצלי הוצאה משרדית. בשלב מסוים תוותרי על התפקיד החשוב של מיון לפי המכנסיים שלבשת ביום העסקה. לפרטים על הנהלת חשבונות לעסק, פנו למסודר.'
+    }
+  ];
+  for (const {name, offer, buyer, opening, body} of cases) {
+    const history = [user(`שם העסק שלי ${name}, אנחנו מוכרים ${offer}`)];
+    const fields = {reply:'',brief_quote:offer,offer_quote:offer,buyer_quote:buyer};
+    const script = `${opening} ${body} עמד בציפיות?`;
+    const read = (overrides = {}) => unpackWarmReply(JSON.stringify({...fields,script,...overrides}),history,[]);
+    const draft = read();
+    assert.equal(draft?.invalid,undefined,`${name}: ${draft?.failures}`);
+    assert.equal(draft?.text,script,name);
+    assert.match(read({script:'רגע. בואו תראו. ' + script}).failures.join(' '),/הצעה בפתיחה/u,name);
+    assert.match(read({buyer_quote:'עמד בציפיות'}).failures.join(' '),/רלוונטיות בפתיחה/u,name);
+    assert.match(read({offer_quote:name}).failures.join(' '),/הצעה בפתיחה/u,name);
+  }
 });
 
 test('script and response validation reject generic writing, fabricated services, claims and false approval', () => {

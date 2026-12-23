@@ -18,7 +18,8 @@ import { effectiveStage, setStage, deliverNoa, recordNoaRevision, recordNoaDocum
 const site='היי נועה, הגעתי מהמודעה דרך האתר (ב). העסק שלי: וילה למסיבות רווקים';
 const opening=noaIntroduction + ' מה העסק שלך מוכר?';
 const a='972500008001', b='972500008002';
-const script='בקבוצת הרווקים כולם מוכנים לדאוג למוזיקה, לאלכוהול ולמצב רוח ממש טוב. אף אחד לא מוכן לכתוב את ההודעה שמתחילה בשאלה של מי הרכב הגדול ומי מביא את כולם. זה בדיוק הרגע שבו מישהו שולח תמונה של וילה למסיבות רווקים, וכל הקבוצה סוף סוף מדברת על אותו מקום. תראו אם זה המקום שבא לכם לבלות בו, ואם כן שלחו הודעה עם התאריך שלכם. על השאר תחליטו בקבוצה, או שתפתחו עוד קבוצה. עמד בציפיות?';
+const buyerMoment='כשכל הקבוצה רוצה לחגוג ואתם עדיין רבים על מי יכניס אותה הביתה';
+const script='מי מכם הסכים לארח ואז נזכר שיש לו שכנים? וילה למסיבות רווקים ' + buyerMoment + '. בקבוצה כבר מינו מישהו למוזיקה, מישהו לאלכוהול ומישהו שישלח סקר ואף פעם לא יחזור עם תוצאה. החתן עשה את הדבר החכם היחיד וכתב ״מה שתחליטו״. כדאי לסגור על מקום לפני שהחתן יתחיל מתוך ייאוש להציע את הסלון שלו. תראו אם זה המקום שמתאים למסיבה שלכם. שלחו הודעה עם התאריך שלכם. עמד בציפיות?';
 const req=(handler,path,body)=>call(handler,'POST',path,{body});
 let sent, calls, model, original, seq;
 beforeEach(async () => {
@@ -61,7 +62,8 @@ async function say(text,from=a,referral=null,id) {
 }
 const draftCode = async (phone = a) => (await sql(
   'SELECT noa_draft_code FROM wa_messages WHERE contact_id=(SELECT contact_id FROM wa_chats WHERE phone=$1) AND noa_draft_code IS NOT NULL ORDER BY created_at DESC LIMIT 1',[phone]))[0]?.noa_draft_code;
-const studio=()=>({reply:'',script,brief_quote:'וילה למסיבות רווקים',action_quote:'שלחו הודעה עם התאריך שלכם'});
+const studio=()=>({reply:'',script,brief_quote:'וילה למסיבות רווקים',offer_quote:'וילה למסיבות רווקים',
+  buyer_quote:buyerMoment,action_quote:'שלחו הודעה עם התאריך שלכם'});
 
 test('end-to-end: tagged WhatsApp → revised free draft → exact approval → same checkout → verified capture and fulfillment',async()=>{
   await say(site);
@@ -362,7 +364,7 @@ test('a short draft uses a generated scene line before its single call to action
   const action = 'שלחו הודעה עם התאריך שלכם.';
   const extra = 'עד שהקבוצה תחליט על השאר, לפחות יש לה מקום לדבר עליו.';
   const story = script.split(/\s+/u).slice(0,56).join(' ').replace(/[.,!?]$/u,'') + '.';
-  model=()=>({script:story + ' ' + action,action_quote:action,extra_line:extra});
+  model=()=>({...studio(),script:story + ' ' + action,action_quote:action,extra_line:extra});
   const draft = await say('תכתבי תסריט');
   assert.match(draft,/עמד בציפיות\?$/u);
   assert.ok(draft.includes(extra + ' ' + action));
@@ -370,14 +372,26 @@ test('a short draft uses a generated scene line before its single call to action
   assert.equal(calls.length,1);
 });
 
-test('two rejected drafts fall back to a script grounded in the completed brief', async () => {
+test('a late reveal is rewritten before a draft becomes available for approval', async () => {
   await say(site);
-  model=()=>({script:script.replace('לאלכוהול','למשלוח מהיר'),action_quote:studio().action_quote});
-  const text=await say('שם העסק שלי מקום לשישי');
-  assert.match(text,/וילה למסיבות רווקים.*עמד בציפיות\?$/u);
-  assert.doesNotMatch(text,/משלוח|590|https?:/u);
-  assert.ok(text.split(/\s+/u).length >= 70 && text.split(/\s+/u).length <= 100);
+  model=()=>calls.length===1 ? {...studio(),script:'בואו נעשה סדר. כולם הגיעו מוקדם. ' + script} : studio();
+  assert.equal(await say('שם העסק שלי מקום לשישי'),script);
   assert.equal(calls.length,2);
+  assert.match(calls[1].messages[0].content,/הצעה בפתיחה/u);
+  assert.ok(await draftCode());
+});
+
+test('two rejected drafts offer a retry and never create an approvable draft', async () => {
+  await say(site);
+  model=()=>({...studio(),script:script.replace('לאלכוהול','למשלוח מהיר')});
+  const text=await say('שם העסק שלי מקום לשישי');
+  assert.match(text,/נסי שוב/u);
+  assert.doesNotMatch(text,/משלוח|https?:|עמד בציפיות/u);
+  assert.equal(await draftCode(),undefined);
+  assert.equal(calls.length,2);
+  model=studio;
+  assert.equal(await say('נסי שוב'),script);
+  assert.ok(await draftCode());
 });
 
 test('the tenth launch place is held by an approved link, while prior test sales do not take a place', async () => {

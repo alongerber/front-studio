@@ -51,6 +51,7 @@ test('an explicitly enabled Sol workshop can fall back to the available default'
   assert.deepEqual(calls.map(call=>call.model),['openai/gpt-6.2-sol','openai/gpt-4.1']);
   assert.equal(calls[0].reasoning_effort,'low');
   assert.equal(calls[1].reasoning_effort,undefined);
+  assert.match(calls[1].messages[0].content,/במשפט הבא נקבי במוצר או בשירות/u);
 });
 test('a bare product gets the grounded version when the suggested teaser misses the product', async () => {
   const alternative = 'מה יש לך בתיק? גם חיתולים למבוגרים הם עניין פרטי.';
@@ -58,6 +59,8 @@ test('a bare product gets the grounded version when the suggested teaser misses 
   assert.equal((await generateNoaReply([user('חיתולים למבוגרים לנסיעות')])).reply, alternative);
   assert.equal(calls.length, 3);
   assert.equal(calls[0].response_format.type, 'json_schema');
+  assert.match(calls[0].messages[0].content,/במשפט הבא נקבי במוצר או בשירות/u);
+  assert.match(calls[1].messages[0].content,/במשפט הבא נקבי במוצר או בשירות/u);
 });
 test('a subject absent from the customer brief is discarded and a grounded retry is used', async () => {
   const calls = modelReturns(
@@ -91,7 +94,7 @@ test('only the grounded editorial revision is exposed to the customer', async ()
 test('a repeated category cannot rescue a hook about a prop the viewer has never seen', async () => {
   const subject = 'עתיקות';
   const vague = 'ביקשת שאחזיק את הקטן הזה. עתיקות ומזכרות הולנדיות לא עוברות דירה לבד.';
-  const clear = 'עוד מגנט מאמסטרדם? המקרר כבר ראה עולם. הפעם נחפש בשבילך עתיקות מהולנד.';
+  const clear = 'עוד מגנט מאמסטרדם? הפעם קחו הביתה עתיקות מהולנד שהמקרר כבר לא מסוגל לסחוב.';
   modelReturns({kind:'opening',subject,reply:vague,alternative:clear},
     {subject,choice:'rewrite',heard:'עתיקות',rewrite:'ביקשת שאחזיק את הקטן הזה. יש כאן עתיקות.'});
   const result = await generateNoaReply([user('עתיקות ומזכרות הולנדיות. עבור אנשים שאוהבים לעצב את הבית')]);
@@ -134,7 +137,7 @@ test('the pilot quota queues one owner warning and still quotes the price when e
 
 test('the editor compares audible product details with the actual brief, even without a verbatim category in the line',async()=>{
   const brief='תיקון מכונות כתיבה ישנות';
-  const implied='הקשת על א. יצא ב. גם למקלדת בת חמישים מותר להתבלבל?';
+  const implied='הקשת על א וקיבלת ב? אני מתקנת גם מקלדת בת חמישים עם מקש שהתרגל לחיים משלו.';
   const literal='מכונות כתיבה ישנות יודעות לשמור סוד. לפעמים גם את האות א.';
   const calls=modelReturns({kind:'opening',subject:'מכונות כתיבה',reply:literal,alternative:implied,third:'איך היה היום?'},
     {choice:'2',subject:'מכונות כתיבה',heard:'למקלדת בת חמישים',rewrite:''});
