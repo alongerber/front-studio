@@ -25,7 +25,11 @@ export const POST = handle(async (request) => {
   if (order.product !== cfg.noa.id) throw httpError(409, 'wrong_offer');
   if (order.paid_at) {
     const meta = await flushOutbox({ orderId: order.order_id });
-    const outbox = await q('SELECT event_id,status,attempts,last_error,sent_at FROM meta_outbox WHERE order_id=$1', [order.order_id]);
+    const outbox = await q(`SELECT event_id,status,attempts,last_error,sent_at,
+      payload->'data'->0->>'event_name' AS payload_event,
+      payload->'data'->0->'custom_data' AS payload_custom,
+      (payload ? 'test_event_code') AS payload_has_test_code
+      FROM meta_outbox WHERE order_id=$1`, [order.order_id]);
     return json({ ok: true, already_paid: true, order_id: order.order_id, amount: order.amount, currency: order.currency, meta, outbox });
   }
   const email = cfg.make.testRecipients[0];
