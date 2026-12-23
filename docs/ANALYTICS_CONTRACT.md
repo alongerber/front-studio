@@ -126,7 +126,8 @@
 | אירוע Meta | מקור | event_id | תנאי הסכמה | הערה |
 |---|---|---|---|---|
 | PageView | Pixel | אוטומטי | ads | |
-| InitiateCheckout | Pixel, ב-`checkout_clicked` | event_id של checkout_clicked | ads | value=1290, currency=ILS |
+| ViewContent | Pixel, בטעינת הפיקסל בעמוד הנחיתה | UUID | ads | value=590/1290 לפי המוצר, currency=ILS, content_ids=[noa_590/ad_1290]. לא בעמוד ההזמנה (הפיקסל לא נטען שם) |
+| InitiateCheckout | Pixel, ב-`checkout_clicked` | event_id של checkout_clicked | ads | value לפי המוצר, currency=ILS. **בעמוד הזמנת נועה הפיקסל לא נטען, לכן האירוע לא יוצא שם** — ראו הערה למטה |
 | Contact | Pixel, ב-`whatsapp_click` | event_id | ads | **לחיצה בלבד. לא כמטרת אופטימיזציה** |
 | Purchase | **CAPI בלבד**, ב-`purchase_verified` | `order_id` | ads, לפי ההסכמה שנשמרה בהזמנה | ‏`user_data`: ‏em ו-ph (SHA-256 אחרי נרמול), fbc, fbp, IP ו-User-Agent מרגע יצירת ההזמנה. Purchase מהדפדפן **לא נשלח** |
 | Lead | Pixel אחרי שמירת בקשת חזרה | `callback:<client_ref>` שמוחזר מהשרת | ads | בקשה עם פרטי קשר והסכמה לפנייה; לא בדיקה, תמיכה, פתיחת צ׳אט או ליד מסונן |
