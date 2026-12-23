@@ -152,6 +152,19 @@ test('the recorded clinic exchange does not infer a treatment, quote three video
   assert.equal(calls.length,0);
 });
 
+test('compound price questions preserve approved facts and Arabic offer questions get an Arabic answer',async()=>{
+  await say(site);
+  const price=await say('כמה זה עולה, אני חייב להצטלם ומתי הסרטון מוכן?');
+  assert.match(price,/^590 ₪/u);
+  assert.match(price,/אני מצטלמת במקומך/u);
+  assert.match(price,/עד שבעה ימי עסקים.+ביום העסקים שאחרי התשלום/u);
+  await say('היי נועה',b);
+  const details=await say('اكتبي عربي. ابش عندكم؟',b);
+  assert.match(details,/أنا نوعا من FRONT/u);
+  assert.match(details,/النص مجانًا/u);
+  assert.doesNotMatch(details,/\p{Script=Hebrew}/u);
+});
+
 test('end-to-end: tagged WhatsApp → revised free draft → exact approval → same checkout → verified capture and fulfillment',async()=>{
   await say(site);
   assert.equal((await sql('SELECT noa_channel FROM wa_chats'))[0].noa_channel,'site_ad_b');
