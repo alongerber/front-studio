@@ -19,7 +19,7 @@ const site='היי נועה, הגעתי מהמודעה דרך האתר (ב). ה�
 const opening=noaIntroduction + ' מה העסק שלך מוכר?';
 const a='972500008001', b='972500008002';
 const buyerMoment='כשכל הקבוצה רוצה לחגוג ואתם עדיין רבים על מי יכניס אותה הביתה';
-const script='מי מכם הסכים לארח ואז נזכר שיש לו שכנים? וילה למסיבות רווקים ' + buyerMoment + '. בקבוצה כבר מינו מישהו למוזיקה, מישהו לאלכוהול ומישהו שישלח סקר ואף פעם לא יחזור עם תוצאה. החתן עשה את הדבר החכם היחיד וכתב ״מה שתחליטו״. כדאי לסגור על מקום לפני שהחתן יתחיל מתוך ייאוש להציע את הסלון שלו. תראו אם זה המקום שמתאים למסיבה שלכם. שלחו הודעה עם התאריך שלכם. עמד בציפיות?';
+const script='מי מכם הסכים לארח ואז נזכר שיש לו שכנים? השכרת וילה למסיבות רווקים ' + buyerMoment + '. בקבוצה כבר מינו מישהו למוזיקה, מישהו לאלכוהול ומישהו שישלח סקר ואף פעם לא יחזור עם תוצאה. החתן עשה את הדבר החכם היחיד וכתב ״מה שתחליטו״. כדאי לסגור על מקום לפני שהחתן יתחיל מתוך ייאוש להציע את הסלון שלו. תראו אם זה המקום שמתאים למסיבה שלכם. שלחו הודעה עם התאריך שלכם. עמד בציפיות?';
 const req=(handler,path,body)=>call(handler,'POST',path,{body});
 let sent, calls, model, original, seq;
 beforeEach(async () => {
@@ -381,7 +381,7 @@ test('a short draft uses a generated scene line before its single call to action
 test('a duplicate extra line cannot fill out a draft', async () => {
   await say(site);
   const action = studio().action_quote + '.';
-  const repeat = 'וילה למסיבות רווקים ' + buyerMoment + '.';
+  const repeat = 'השכרת וילה למסיבות רווקים ' + buyerMoment + '.';
   const short = script.split(/\s+/u).slice(0,53).join(' ').replace(/[.,!?]$/u,'') + '.';
   model=()=>calls.length===1 ? {...fixtureDraft(short + ' ' + action,action),extra_line:repeat} : studio();
   assert.equal(await say('תכתבי תסריט'),script);

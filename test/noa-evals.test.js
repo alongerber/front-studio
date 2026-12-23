@@ -36,7 +36,7 @@ test('script examples cover different industries and moves without leaking their
   assert.ok(prompt.length < 5200);
   assert.match(prompt, /70–100 מילים/u);
   assert.match(prompt, /במשפט הבא נקבי במוצר או בשירות/u);
-  assert.match(prompt, /מקום מכירה או שריון רק מה שהלקוח כתב/u);
+  assert.match(prompt, /מקום מכירה או שריון רק כשהלקוח כתב/u);
   assert.doesNotMatch(prompt, /CLOSER|תקן אותי אם לא/u);
 });
 
