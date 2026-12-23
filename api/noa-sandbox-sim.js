@@ -6,6 +6,7 @@ import { createPaypalOrder, capturePaypalOrder, getPaypalOrder, capturesOf, payp
 import { applyCapture } from '../lib/payment.js';
 import { flushNotify } from '../lib/notify.js';
 import { flushOutbox } from '../lib/meta.js';
+// META_TEST_EVENT_CODE cleaned from Preview after the 2026-12-23 Sandbox Meta test.
 export const config = { maxDuration: 30 };
 export const POST = handle(async (request) => {
   if (cfg.environment === 'production' || cfg.paypal.env !== 'sandbox') throw httpError(404, 'not_found');
