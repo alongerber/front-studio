@@ -263,7 +263,7 @@ test('end-to-end: tagged WhatsApp → revised free draft → exact approval → 
   assert.equal(opened.order.noa_draft_approved,true);
   assert.match(opened.order.brief.approved_script,/פלייליסט/);
   assert.equal(opened.order.brief.call_to_action,studio().action_quote);
-  assert.doesNotMatch(opened.order.brief.approved_script,/590 ₪/);
+  assert.doesNotMatch(opened.order.brief.approved_script,/590 ₪|עמד בציפיות/);
   const own={order_id:opened.order_id,token:opened.token};
   assert.equal((await req(checkout,'/api/paypal/create',own)).status,409);
   assert.equal((await req(prepare,'/api/noa/prepare',{...own,name:'בדיקה',email:'unit@example.test',
@@ -276,7 +276,7 @@ test('end-to-end: tagged WhatsApp → revised free draft → exact approval → 
   assert.equal((await req(capture,'/api/paypal/capture',p)).data.paid,true);
   const [o]=await sql("SELECT noa_channel,brief,brief_done_at,paid_at FROM orders WHERE order_id=$1",[own.order_id]);
   assert.equal(o.noa_channel,'site_ad_b');assert.ok(o.paid_at && o.brief_done_at);
-  assert.equal(o.brief.promote, script.replace('מוזיקה','פלייליסט'));
+  assert.equal(o.brief.promote, script.replace('מוזיקה','פלייליסט').replace(' עמד בציפיות?',''));
   assert.equal((await sql("SELECT count(*)::int AS n FROM events WHERE event_name='purchase_verified'"))[0].n,1);
   assert.equal((await sql("SELECT count(*)::int AS n FROM notify_outbox WHERE action='finish'"))[0].n,1);
   assert.match(await say('מאשר את התסריט '+secondCode),/כבר נקלט/);
@@ -285,6 +285,8 @@ test('end-to-end: tagged WhatsApp → revised free draft → exact approval → 
   const delivered=sent.length;
   await say('מאשרת את התסריט '+secondCode,a,null,'unit-in-100');
   assert.equal(delivered,metaCalls+1);assert.equal(sent.length,delivered);
+  await forward((key,t)=>({messages:[{id:key,from:a,type:'image',timestamp:t,image:{id:'logo',caption:'הלוגו שלי'}}]}));
+  assert.match(sent.at(-1).text.body,/הקובץ לא צורף/);
   assert.deepEqual(calls.map(call=>call.model),Array(4).fill('openai/gpt-6.2-sol'));
 });
 

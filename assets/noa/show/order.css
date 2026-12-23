@@ -69,3 +69,37 @@
 #approved-script p { white-space:pre-wrap; overflow-wrap:anywhere; }
 #return-to-noa { margin-block-start:1rem; }
 .order-layout [hidden] { display:none !important; }
+
+/* Private customer order */
+.customer .order-card {align-self:start}
+.customer .order-includes,.customer .order-extras {display:none}
+.customer .order-layout>section {min-width:0;overflow-wrap:anywhere}
+.customer #status {max-width:none}
+#eta {font-weight:650;color:#7b3826;margin-top:12px}
+#timeline {list-style:none;padding:0;display:flex;gap:4px;margin:26px 0;font-size:.86rem;text-align:center}
+#timeline li {flex:1;min-width:0;padding-top:6px;border-top:4px solid #d8d5cf;color:#69625c}
+#timeline .done {border-color:#467860;color:#315b46}
+#timeline [aria-current] {border-color:#a64528;color:#853115;font-weight:700}
+#production .panel {border:1px solid #dacdbf;border-radius:16px;padding:clamp(14px,3vw,24px);background:#fffdf9;display:grid;gap:13px;min-width:0}
+#production h2 {font-size:1.4rem}
+#production .pick {padding:14px;border:1px dashed #ad8b70;border-radius:10px;background:#faf5ed;min-width:0}
+#production .pick input {background:none;padding:4px;border:0;min-width:0;max-width:100%}
+#production small {color:#665b51}
+#production .actions {display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0}
+#production video {width:100%;max-height:62vh;border-radius:10px;background:#191816}
+#production summary {cursor:pointer;font-weight:650;margin-block:16px}
+#production .button {width:100%;font:inherit;font-weight:650;white-space:normal;text-align:center;margin-top:6px}
+#production #file-list {margin:0;padding:0;list-style:none}
+#file-list li {display:flex;align-items:center;justify-content:space-between;gap:8px}
+#submitted-copy,#material-summary {white-space:pre-wrap}
+#portal-msg,#video-hint {color:#7c2f17;font-weight:600}
+#portal-msg:not(:empty),#document {padding:14px;background:#f6eadb;border-radius:10px;margin:12px 0}
+#portal-msg:empty,#video-hint:empty,#file-list:empty {display:none}
+#review,#film,#materials {min-width:0;grid-template-columns:minmax(0,1fr)}
+.customer #after {border-top:1px solid #dfd4c7;padding-top:12px}
+.customer .text-button {min-height:44px}
+@media(max-width:700px){
+  .customer .order-layout {display:block;padding-top:24px}
+  .customer .order-card {display:none}
+  #timeline {font-size:clamp(.72rem,3.45vw,.87rem)}
+}

@@ -1,3 +1,4 @@
+import { showProduction } from './portal.js';
 import { showWorkshop } from './workshop.js';
 const F = window.FRONT;
 const el = id => document.getElementById(id);
@@ -39,6 +40,10 @@ function showOrder(data,own) {
       'אחרי שיגיע אישור התשלום אפשר יהיה להתקדם. אין צורך לשלם שוב.';
     if (data.paid && !data.refunded && !approved) showWorkshop(own,data);
     el('order-ref').textContent = 'מספר ההזמנה שלך: ' + data.order_id;
+    if (data.paid && approved && data.portal) {
+      el('delivery-file').hidden=true;
+      showProduction(data,own);
+    }
     el('another').hidden = !data.paid && !data.refunded;
     return;
   }
@@ -53,6 +58,7 @@ async function load() {
   try {
     const c = await F.config();
     if (c.product !== 'noa_590' || Number(c.amount)!==590 || c.currency !== 'ILS') throw Error('closed');
+    el('service-choice').hidden=!c.service_updates;
     el('delivery').textContent = [c.delivery_time, 'כלול סבב תיקונים אחד. מדיה והפצה בנפרד.'].filter(Boolean).join(' ');
     if (waLink) {
       const r = await F.api('/api/whatsapp/checkout',{token:waLink,product:'noa_590'});
@@ -88,7 +94,7 @@ form.addEventListener('submit', async event => {
     const own = F.order;
     if (!own) { goToWhatsApp(); return; }
     const fields = Object.fromEntries(new FormData(form));
-    await F.api('/api/noa/prepare',{...own,...fields,accepted:form.elements.accepted.checked});
+    await F.api('/api/noa/prepare',{...own,...fields,service_updates:form.elements.service_updates.checked,accepted:form.elements.accepted.checked});
     resumeLocation(own);
     // This payment must stay bound to the order whose details the customer just approved.
     F.diagnostic?.('order_ready');

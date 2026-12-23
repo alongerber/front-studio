@@ -1,4 +1,5 @@
 // Public, non-secret configuration for the browser.
+import {updatesEnabled} from '../lib/noa-service.js';
 import { cfg, catalogProduct } from '../lib/config.js';
 import { json, handle } from '../lib/util.js';
 import { CLIENT_TOOLS, PAGE_PROTOCOL } from '../lib/agent-tools.js';
@@ -21,6 +22,7 @@ export const GET = handle(async request => {
   bit_enabled: cfg.environment === 'production' && process.env.BIT_ENABLED === 'true' && /^972[0-9]{8,9}$/.test(process.env.BIT_WHATSAPP || ''),
   bit_phone: cfg.environment === 'production' && process.env.BIT_ENABLED === 'true' && /^972[0-9]{8,9}$/.test(process.env.BIT_WHATSAPP || '') ? process.env.BIT_WHATSAPP : null,
   product: product.id,
+    ...(product.id===cfg.noa.id?{service_updates:updatesEnabled()}:{}),
     currency: product.currency,
   amount: product.amount,
   consent_mode: cfg.consentMode,

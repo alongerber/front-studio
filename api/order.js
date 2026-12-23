@@ -1,5 +1,6 @@
 // POST: create an order before checkout (or when the brief needs a home).
 // GET:  read an order — only with its token (X-Order-Token header).
+import {activeNoa,portal} from '../lib/noa-portal.js';
 import { siteChannel } from '../lib/noa-channel.js';
 import { cfg, catalogProduct } from '../lib/config.js';
 import { json, handle, readJson, clientIp, clip, isUuid, httpError } from '../lib/util.js';
@@ -36,5 +37,5 @@ export const POST = handle(async (request) => {
 export const GET = handle(async (request) => {
   const url = new URL(request.url);
   const o = await ownedOrder(url.searchParams.get('order_id'), request.headers.get('x-order-token'));
-  return json({ ok: true, order: publicOrder(o) });
+  return json({ ok: true, order: {...publicOrder(o),...(activeNoa(o)?{portal:await portal(o)}:{})} });
 });

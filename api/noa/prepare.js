@@ -1,4 +1,5 @@
 // Save the direction and contact details together. A retry can never prepare a different offer.
+import {updatesEnabled} from '../../lib/noa-service.js';
 import { cfg, orderLink } from '../../lib/config.js';
 import { transaction } from '../../lib/db.js';
 import { ownedOrder, rateLimit, serverEvent } from '../../lib/store.js';
@@ -20,9 +21,9 @@ export const POST = handle(async request => {
       b.accepted !== true) throw httpError(400, 'details_required');
   const canMail = cfg.environment === 'production' || cfg.make.testRecipients.includes(contact.email.toLowerCase());
   const [updated] = await transaction([
-    {text:`UPDATE orders SET contact=$2::jsonb,brief=brief || $3::jsonb,updated_at=now() WHERE order_id=$1
+    {text:`UPDATE orders SET contact=$2::jsonb,noa_updates_consent=$4,brief=brief || $3::jsonb,updated_at=now() WHERE order_id=$1
             AND paid_at IS NULL AND status IN ('created','checkout','failed') RETURNING order_id`,
-     params:[order.order_id,JSON.stringify(contact),JSON.stringify(brief)]},
+     params:[order.order_id,JSON.stringify(contact),JSON.stringify(brief),updatesEnabled() && b.service_updates===true]},
     {text:`INSERT INTO notify_outbox(id,action,order_id,secret_link)
             SELECT 'receipt:' || order_id,'receipt',order_id,$2 FROM orders WHERE order_id=$1 AND paid_at IS NULL AND status IN ('created','checkout','failed') AND $3
             ON CONFLICT (id) DO UPDATE SET secret_link=EXCLUDED.secret_link WHERE notify_outbox.status='pending'`,

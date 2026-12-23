@@ -2,7 +2,7 @@
 <html lang="he" dir="rtl"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#261d1b"><title>הסרטון שלך עם נועה · 590 ₪</title>
-<link rel="stylesheet" href="/assets/noa/show/studio.css?v=8"><link rel="stylesheet" href="/assets/noa/show/order.css?v=4">
+<link rel="stylesheet" href="/assets/noa/show/studio.css?v=8"><link rel="stylesheet" href="/assets/noa/show/order.css?v=5">
 </head><body data-offer="noa-order">
 <header><nav class="wrap nav"><a class="mark" href="/noa" aria-label="חזרה לעמוד של נועה"><span lang="en" dir="ltr">Noa<i>.</i></span></a><a class="order-help" href="/noa#chat-room">לכתוב לי</a></nav></header>
 <main class="order-layout wrap"><aside class="order-card">
@@ -16,6 +16,40 @@
 <section aria-labelledby="heading"><h1 id="heading">הזמנת הסרטון שלך</h1>
 <p id="status" role="status" aria-live="polite">רגע, אני פותחת את ההזמנה.</p>
 <p id="return-to-noa" hidden><a class="button" href="/noa#cta">לכתוב לנועה בוואטסאפ</a></p>
+<div id="production" hidden data-clarity-mask="true">
+  <p id="eta"></p><ol id="timeline" aria-label="שלבי ההפקה"></ol>
+  <section id="materials" class="panel" hidden>
+    <h2>חומרים לסרטון</h2>
+    <p>אפשר לצרף לוגו, תמונות וסרטונים שיש לך רשות להשתמש בהם.</p>
+    <label class="pick" for="files">בחירת קבצים<input id="files" type="file" multiple accept=".png,.jpg,.jpeg,.webp,.mp4,.mov"></label>
+    <small>JPG, PNG, WebP, MP4 או MOV · עד 8 קבצים, 25 מ״ב לקובץ ו־50 מ״ב בסך הכול.</small>
+    <ul id="file-list"></ul>
+    <label for="material-note">משהו שחשוב לדעת? (רשות)</label>
+    <textarea id="material-note" rows="2" maxlength="800" placeholder="למשל, איך מבטאים את שם העסק"></textarea>
+    <button id="materials-done" class="button" type="button">אין לי חומרים, אפשר להתקדם</button>
+  </section>
+  <p id="material-summary" hidden></p>
+  <section id="film" hidden class="panel">
+    <video id="player" playsinline controls preload="metadata" aria-label="הסרטון שלך"></video>
+    <div class="actions"><a class="button" id="download" download>הורדת הסרטון</a>
+      <a id="open-film" target="_blank" rel="noopener noreferrer">פתיחה בחלון חדש</a></div>
+    <p id="video-hint" role="status"></p>
+    <div id="review" hidden>
+      <button class="button" type="button" id="approve-film">אישור סופי של הסרטון</button>
+      <details id="notes-panel"><summary>בקשת תיקונים</summary>
+        <p>כלול סבב אחד. אפשר לעצור את הסרטון ולצרף זמן לכל הערה לפני השליחה המרוכזת.</p>
+        <button type="button" class="text-button" id="stamp">הוספת הזמן הנוכחי</button>
+        <label for="notes">כל ההערות לסרטון</label><textarea id="notes" rows="5" maxlength="1600"></textarea>
+        <button type="button" id="submit-notes" class="button">שליחת כל ההערות</button>
+      </details>
+      <p id="used-round" hidden>סבב ההערות נוצל. אם נפלה טעות שלנו, אפשר לפנות לאלון.</p>
+    </div>
+    <details id="submitted" hidden><summary>ההערות ששלחת</summary><p id="submitted-copy"></p></details>
+  </section>
+  <p id="portal-msg" aria-live="polite" role="status"></p>
+  <p id="document" hidden><span id="document-ref"></span> <a id="document-link" target="_blank" rel="noopener noreferrer" hidden>פתיחת המסמך</a></p>
+  <div class="actions"><a id="contact-owner" target="_blank" rel="noopener noreferrer">כתיבה לאלון בוואטסאפ</a></div>
+</div>
 <details id="approved-script" hidden><summary>התסריט שאישרת</summary><p id="approved-copy"></p></details>
 <form id="details" hidden>
 <label>שם העסק<input name="business" autocomplete="organization" minlength="2" maxlength="120" required></label>
@@ -23,7 +57,8 @@
 <div class="duo"><label>השם שלך<input name="name" autocomplete="name" minlength="2" maxlength="80" required></label>
 <label id="order-phone">מספר הטלפון שלך<input name="phone" dir="ltr" type="tel" autocomplete="tel" minlength="9" maxlength="20" required></label></div>
 <label>אימייל לקבלת אישור ההזמנה<input name="email" dir="ltr" type="email" autocomplete="email" maxlength="120" required></label>
-<p id="delivery"></p><label class="agree"><input type="checkbox" name="accepted" required> <span>קראתי את <a href="/terms?offer=noa#noa" target="_blank" rel="noopener">תנאי ההזמנה</a>. אישרתי את התסריט והתשלום הוא עבור הפקת הסרטון לפיו.</span></label>
+<p id="delivery"></p>
+<label class="agree" id="service-choice" hidden><input type="checkbox" name="service_updates"><span>אני רוצה לקבל בוואטסאפ אישור תשלום ועדכון כשהסרטון מוכן.</span></label><label class="agree"><input type="checkbox" name="accepted" required> <span>קראתי את <a href="/terms?offer=noa#noa" target="_blank" rel="noopener">תנאי ההזמנה</a>. אישרתי את התסריט והתשלום הוא עבור הפקת הסרטון לפיו.</span></label>
 <button class="button" type="submit">המשך לתשלום · 590 ₪</button></form>
 <section id="pay" hidden aria-labelledby="paytitle"><h2 id="paytitle">לתשלום <bdi>590 ₪</bdi></h2><p id="purchase-direction"></p>
 <div id="ppButtons"></div><p id="payMsg" role="status"></p><button id="edit" type="button" class="text-button">עריכת הפרטים</button></section>
@@ -38,6 +73,6 @@
   <p id="work-status" role="status"></p></section>
 <div id="after" hidden><p id="order-ref"></p><p id="delivery-file" hidden><a class="button" id="video-link" target="_blank" rel="noopener noreferrer">פתיחת הסרטון (MP4)</a></p><p><button id="refresh" type="button" class="text-button">בדיקת מצב ההזמנה</button> <button id="another" type="button" class="text-button" hidden>להזמנת סרטון נוסף</button></p></div>
 </section></main><div class="wrap consent-slot" data-consent-slot></div>
-<script src="/assets/front.js?v=noa8"></script><script src="/assets/diagnostics.js?v=11"></script><script type="module" src="/assets/noa/show/order.js?v=7"></script>
+<script src="/assets/front.js?v=noa10"></script><script src="/assets/diagnostics.js?v=11"></script><script type="module" src="/assets/noa/show/order.js?v=8"></script>
 </body></html>
 

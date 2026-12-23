@@ -1,6 +1,6 @@
 import { saveMetaDay } from '../../lib/noa-measure.js';
 // Owner actions on one order (admin only, every change audited): continuation link, production stage,
-// customer delays, delivery-target correction, linking stored webhook rows to the order. None of them sends a message or touches payment or brief.
+// customer delays, delivery-target correction, linking stored webhook rows to the order. Noa delivery may notify the consenting customer.
 import { json, handle, readJson, httpError } from '../../lib/util.js';
 import { requireAdmin } from '../../lib/admin.js';
 import { rateLimit } from '../../lib/store.js';
@@ -20,7 +20,7 @@ export const POST = handle(async (request) => {
     case 'set_stage':    return json({ ok: true, ...(await setStage(id, b.to, b.from, admin)) });
     case 'noa_deliver':   return json({ ok: true, ...(await deliverNoa(id, b, admin)) });
     case 'noa_revision':  return json({ ok: true, ...(await recordNoaRevision(id, b.notes, admin)) });
-    case 'noa_document':  return json({ ok: true, ...(await recordNoaDocument(id, b.reference, admin)) });
+    case 'noa_document':  return json({ ok: true, ...(await recordNoaDocument(id,b.reference,admin,b.url)) });
     case 'add_delay':    return json({ ok: true, ...(await addDelay(id, b, admin)) });
     case 'end_delay':    return json({ ok: true, ...(await endDelay(id, Number(b.delay_id), b.ended_on, admin)) });
     case 'cancel_delay': return json({ ok: true, ...(await cancelDelay(id, Number(b.delay_id), admin)) });
