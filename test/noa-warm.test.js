@@ -353,7 +353,8 @@ test('a direct question pauses the sale and a later yes cannot approve a prior d
   assert.match(await say('אני משכיר וילה למסיבות רווקים'), /איך קוראים לעסק\?$/u);
   model=studio;
   assert.equal(await say('מקום לשישי'), script);
-  assert.equal(calls.length,1);
+  assert.equal(calls.length,2);
+  assert.match(calls[1].messages[0].content,/ערכי את הפרסומת לפני מסירה/u);
 
   const info=await say('אני צריך פרטים עליכם');
   assert.match(info,/אנחנו FRONT.*עריכה.*כתוביות/u);
@@ -375,7 +376,7 @@ test('a short draft uses a generated scene line before its single call to action
   assert.match(draft,/עמד בציפיות\?$/u);
   assert.ok(draft.includes(extra + ' ' + action));
   assert.ok(draft.split(/\s+/u).length >= 70);
-  assert.equal(calls.length,1);
+  assert.equal(calls.length,2);
 });
 
 test('a duplicate extra line cannot fill out a draft', async () => {
@@ -386,7 +387,7 @@ test('a duplicate extra line cannot fill out a draft', async () => {
   model=()=>calls.length===1 ? {...fixtureDraft(short + ' ' + action,action),extra_line:repeat} : studio();
   assert.equal(await say('תכתבי תסריט'),script);
   assert.equal(calls.length,2);
-  assert.match(calls[1].messages[0].content,/אורך תסריט/u);
+  assert.match(calls[1].messages.at(-1).content,/אורך תסריט/u);
 });
 
 test('a late reveal is rewritten before a draft becomes available for approval', async () => {
@@ -394,7 +395,7 @@ test('a late reveal is rewritten before a draft becomes available for approval',
   model=()=>calls.length===1 ? fixtureDraft('בואו נעשה סדר. כולם הגיעו מוקדם. ' + script) : studio();
   assert.equal(await say('שם העסק שלי מקום לשישי'),script);
   assert.equal(calls.length,2);
-  assert.match(calls[1].messages[0].content,/הצעה בפתיחה/u);
+  assert.match(calls[1].messages.at(-1).content,/הצעה בפתיחה/u);
   assert.ok(await draftCode());
 });
 
