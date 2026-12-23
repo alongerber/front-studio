@@ -82,6 +82,7 @@ test('end-to-end: tagged WhatsApp → revised free draft → exact approval → 
   const first = await say('תכתבי לי תסריט מלא');
   const firstCode=await draftCode();
   assert.match(first,/עמד בציפיות\?$/u);
+  assert.deepEqual(calls.map(call=>call.model),['openai/gpt-6.2-sol','openai/gpt-6.2-sol']);
   assert.doesNotMatch(first,/https?:/);
   model=()=>({reply:'מחמאה לא עולה כסף. אם תרצה להפיק, השורה לאישור מחכה בטיוטה.',script:'',brief_quote:''});
   assert.doesNotMatch(await say('אהבתי, כן'),/https?:/);
