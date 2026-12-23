@@ -28,8 +28,8 @@
       <h2 id="goal"></h2>
       <table aria-label="עלויות לפי מסלול"><thead><tr><th scope="col">מסלול פרסום</th><th scope="col">וואטסאפ ישיר</th><th scope="col">כל האתר</th></tr></thead><tbody id="routeCosts"></tbody></table>
       <details class="comparison-detail" id="armDetail" open>
-        <summary>השוואת A/B בתוך האתר</summary>
-        <table aria-label="עלויות לפי גרסת האתר"><thead><tr><th scope="col">גרסת אתר</th><th scope="col">גרסה א׳</th><th scope="col">גרסה ב׳</th></tr></thead><tbody id="armCosts"></tbody></table>
+        <summary id="armSummary">השוואת A/B בתוך האתר</summary>
+        <div id="armTableScroll"><table aria-label="עלויות לפי סרטון ומסלול"><thead><tr id="armHead"><th scope="col">גרסת אתר</th><th scope="col">גרסה א׳</th><th scope="col">גרסה ב׳</th></tr></thead><tbody id="armCosts"></tbody></table></div>
       </details>
       <p class="source" id="costNote"></p>
       <p class="source">החישוב נעצר במועד דיווח ההוצאה או בסיום הקמפיין, המוקדם מביניהם. ללא דוח הוצאה מוצגות הספירות הזמינות. מקף מציין שחסר נתון או שאין בסיס לחישוב.</p>

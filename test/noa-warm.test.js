@@ -77,6 +77,30 @@ function fixtureDraft(text, action = draftAction) {
 }
 const studio=()=>fixtureDraft(script);
 
+test('direct campaign attribution prefers the registered Meta ad and preserves the creative through checkout',async()=>{
+  await say(site);
+  await sql(`INSERT INTO noa_media_flights(environment,campaign,channel,starts_at,ends_at,budget_ils,delivery,checked_at)
+    VALUES ('test','native-wa','wa_ad',now()-interval '1 hour',now()+interval '2 days',60,'ACTIVE',now())`);
+  await sql(`INSERT INTO noa_campaign_ads(environment,campaign,ad,arm)
+    VALUES ('test','native-wa','120099990001','wa_ad_b')`);
+  await say('היי נועה, ראיתי את הסרטון מהסטודיו. העסק שלי: וילה למסיבות רווקים',b,
+    {source_type:'ad',source_id:'120099990001'});
+  const [chat]=await sql('SELECT noa_channel FROM wa_chats WHERE contact_id=$1',[b]);
+  assert.equal(chat.noa_channel,'wa_ad_b');
+  model=studio;
+  await say('תכתבי תסריט',b);
+  const code=await draftCode(b);
+  assert.ok(code);
+  const approved=await say('מאשר את התסריט '+code,b);
+  const token=approved.match(/#w=([^\s]+)/u)?.[1];
+  assert.ok(token);
+  const opened=(await req(redeem,'/api/whatsapp/checkout',{token,product:'noa_590'})).data;
+  assert.equal((await sql('SELECT noa_channel FROM orders WHERE order_id=$1',[opened.order_id]))[0].noa_channel,'wa_ad_b');
+  const third='972500008003';
+  await say('היי נועה, ראיתי את הסרטון מהסטודיו. העסק שלי: מאפייה',third);
+  assert.equal((await sql('SELECT noa_channel FROM wa_chats WHERE contact_id=$1',[third]))[0].noa_channel,'wa_ad_a');
+});
+
 test('sales review corrects a missed objection before WhatsApp sends and stores the audit with the reply',async()=>{
   await say(site);
   const replacement='אם כבר שילמת על לייקים במקום פניות, קודם כדאי לראות אם המסר מתאים לוילה שלך. את התסריט קוראים בחינם ומחליטים אחרי שקוראים.';

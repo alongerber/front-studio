@@ -137,6 +137,34 @@ test('no partial or stale splits, no QA traffic and no double credit for overlap
   assert.equal((await dashboard()).issue,'overlap');
 });
 
+test('the four cells keep direct WhatsApp spend and verified buyers separate by creative', async () => {
+  await setup();
+  await sql("UPDATE noa_media_flights SET spend_ils=120 WHERE campaign='direct'");
+  await sql(`INSERT INTO noa_campaign_ads(environment,campaign,ad,arm,spend_ils,metrics_at)
+    SELECT environment,campaign,ad,arm,spend,metrics_at FROM noa_media_flights CROSS JOIN
+    (VALUES ('21001','wa_ad_a',46),('21002','wa_ad_b',74)) w(ad,arm,spend) WHERE campaign='direct'`);
+  await sql(`INSERT INTO wa_chats(environment,contact_id)
+    VALUES ('test','studio-buyer'),('test','carwash-buyer')`);
+  await sql(`INSERT INTO wa_messages(environment,id,contact_id,direction,message_at,status,noa_channel)
+    VALUES ('test','studio-start','studio-buyer','in',now()-interval '50 minutes','replied','wa_ad_a'),
+           ('test','wash-start','carwash-buyer','in',now()-interval '40 minutes','replied','wa_ad_b')`);
+  await sql(`INSERT INTO orders(order_id,token_hash,environment,amount,currency,product,noa_channel,status,paid_at)
+    VALUES ('studio-paid','xx','test',590,'ILS','noa_590','wa_ad_a','paid',now()-interval '34 minutes'),
+           ('wash-paid','xx','test',590,'ILS','noa_590','wa_ad_b','paid',now()-interval '28 minutes')`);
+  await sql(`INSERT INTO wa_checkout_links(id,environment,contact_id,order_id,product,noa_channel)
+    VALUES (gen_random_uuid(),'test','studio-buyer','studio-paid','noa_590','wa_ad_a'),
+           (gen_random_uuid(),'test','carwash-buyer','wash-paid','noa_590','wa_ad_b')`);
+  const data = await dashboard();
+  assert.deepEqual(['wa_ad_a','site_ad_a','wa_ad_b','site_ad_b'].map(channel=>metrics(data,channel).spend_ils),[46,60,74,80]);
+  assert.equal(metrics(data,'wa_ad_a').cac_ils,46);
+  assert.equal(metrics(data,'wa_ad_b').cac_ils,74);
+  assert.equal(metrics(data,'wa_ad').cac_ils,60);
+  assert.equal(metrics(data,'wa_ad').new_buyers,2);
+  assert.ok(data.flights.find(f=>f.channel==='wa_ad').has_arms);
+  await sql("UPDATE noa_campaign_ads SET metrics_at=now()+interval '1 hour' WHERE ad='21002'");
+  assert.equal(metrics(await dashboard(),'wa_ad_a').spend_ils,null);
+});
+
 test('the historic campaign is backfilled idempotently, with neither spend nor a guessed split', async () => {
   const { readFileSync } = await import('node:fs');
   const { splitSql } = await import('../lib/db.js');

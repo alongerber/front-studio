@@ -346,10 +346,24 @@ function verdict(m) {
 function renderEconomics(data) {
   const site = data.flights.some(f => f.channel === 'site_ad');
   const route = key => data.routes.find(r => r.channel === key)?.economics;
-  const arms = [route('site_ad_a'),route('site_ad_b')];
+  const siteArms = [route('site_ad_a'),route('site_ad_b')];
+  const waArms = [route('wa_ad_a'),route('wa_ad_b')];
+  const matrix = data.flights.some(f => f.channel==='wa_ad' && f.has_arms)
+    || waArms.some(m => m && (m.leads || m.paid_orders));
+  const arms = matrix ? [waArms[0],siteArms[0],waArms[1],siteArms[1]] : siteArms;
   const target = route('site_ad')?.target_ils ?? route('wa_ad')?.target_ils;
   byId('goal').textContent = 'יעד לגיוס לקוח משלם חדש · ' + amount(target);
-  byId('armDetail').hidden = !site;
+  byId('armDetail').hidden = !site && !matrix;
+  byId('armSummary').textContent = matrix ? 'סרטון מול מסלול · ארבעת תאי הניסוי' : 'השוואת A/B בתוך האתר';
+  byId('armTableScroll').classList.toggle('campaign-matrix',matrix);
+  byId('armHead').replaceChildren(...(matrix
+    ? ['מדד','סטודיו · וואטסאפ','סטודיו · אתר','שטיפת רכב · וואטסאפ','שטיפת רכב · אתר']
+    : ['גרסת אתר','גרסה א׳','גרסה ב׳']).map(label => {
+    const th=document.createElement('th');
+    th.scope='col';
+    th.textContent=label;
+    return th;
+  }));
   function fill(id, pair) {
     const body = byId(id);
     body.replaceChildren();
@@ -377,12 +391,14 @@ function renderEconomics(data) {
     notes.push('מועדי הדיווח שונים. יש להשוות רק אחרי עדכון לאותו מועד.');
   if (routes.some(m => m && m.spend_ils == null))
     notes.push('חסר סכום הוצאה מאומת או מועד דיווח תקין למסלול.');
-  if (site && arms.some(m => m?.spend_ils == null))
-    notes.push('עלות לגרסת אתר דורשת הוצאה משויכת למודעות והתאמה לסכום ולמועד של דוח הקמפיין. אין חלוקה משוערת.');
-  if (site && arms.every(Boolean)) {
-    const leads = routes[1].leads - arms[0].leads - arms[1].leads;
-    const orders = routes[1].paid_orders - arms[0].paid_orders - arms[1].paid_orders;
-    if (leads || orders) notes.push('באתר ללא שיוך לגרסה · '+count(leads)+' פונים, '+count(orders)+' הזמנות ששולמו.');
+  if ((site || matrix) && arms.some(m => m?.spend_ils == null))
+    notes.push('עלות לגרסה מוצגת אחרי קליטת הוצאה לכל מודעה, באותו מועד ובסכום שתואם לדוח הקמפיין.');
+  const groups = matrix ? [[routes[0],waArms,'בוואטסאפ'],[routes[1],siteArms,'באתר']] : [[routes[1],siteArms,'באתר']];
+  for (const [total,parts,label] of groups) {
+    if (!total || !parts.every(Boolean)) continue;
+    const leads = total.leads - parts[0].leads - parts[1].leads;
+    const orders = total.paid_orders - parts[0].paid_orders - parts[1].paid_orders;
+    if (leads || orders) notes.push(label+' ללא שיוך לגרסה · '+count(leads)+' פונים, '+count(orders)+' הזמנות ששולמו.');
   }
   if ([...routes,...arms].some(m => m?.unmatched))
     notes.push('כשאין התאמה מלאה בין תשלומים לפונים, עלות הגיוס ושיעור ההמרה מפנייה מוסתרים באותה עמודה.');
@@ -437,7 +453,10 @@ function renderMarket() {
   }
   if (scope==='orders') {
     context.textContent='ההשוואה הכלכלית לפי מועד דיווח ההוצאה. נתוני הצ׳אט והטפסים הם ספירות נפרדות לכל התקופה.';
-    for (const [key,label] of [['wa_ad','וואטסאפ ישיר'],['site_ad','כל האתר'],['site_ad_a','גרסת אתר א׳'],['site_ad_b','גרסת אתר ב׳']]) {
+    const labels=[['wa_ad','וואטסאפ ישיר'],['site_ad','כל האתר'],['site_ad_a','גרסת אתר א׳'],['site_ad_b','גרסת אתר ב׳']];
+    if (marketData.flights.some(f=>f.channel==='wa_ad' && f.has_arms))
+      labels.push(['wa_ad_a','סטודיו · וואטסאפ'],['wa_ad_b','שטיפת רכב · וואטסאפ']);
+    for (const [key,label] of labels) {
       const route=marketData.routes.find(r=>r.channel===key);
       const flight=marketData.flights.find(f=>f.channel===key);
       const m=route?.economics;
@@ -449,7 +468,7 @@ function renderMarket() {
         'הוצאה מדווחת · '+amount(m.spend_ils),'מפנייה לתשלום · '+percent(m.lead_to_paid_pct));
       add(label+' · הזמנות ששולמו',count(m.paid_orders)+' · עלות להזמנה '+amount(m.cost_per_order_ils),
         'פתיחות תשלום · '+count(m.checkouts),'מפתיחת תשלום לתשלום בפועל · '+percent(m.checkout_to_paid_pct));
-      if (!flight) {
+      if (!flight && key.startsWith('site_ad_')) {
         add(label+' · פתיחות בצ׳אט באתר',count(route.site_openings));
         add(label+' · בקשות קשר בטופס',count(route.contact_forms));
       }

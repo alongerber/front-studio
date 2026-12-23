@@ -76,3 +76,6 @@ a,button,summary{font:inherit}a{color:inherit;text-underline-offset:4px}button,s
 #marketMetrics dt,#marketMetrics p{color:#41595c}#marketMetrics dd{margin:0;font-weight:700}
 #marketMetrics p{margin:8px 0;font-size:.9rem}#marketMetrics a{color:var(--sea)}
 @media(max-width:600px){.views button{flex-basis:calc(50% - 5px)}#marketMetrics{grid-template-columns:1fr}}
+.campaign-matrix{overflow-x:auto}
+.campaign-matrix table{min-width:620px}
+.campaign-matrix th:first-child{width:27%}
