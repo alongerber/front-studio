@@ -13,6 +13,34 @@ import { flushNotify } from '../lib/notify.js';
 
 export const config = { maxDuration: 30 };
 
+// Preview/Sandbox only: finish an already buyer-approved Sandbox order whose return to the
+// site failed, then report capture, mail queue and production-queue state. Idempotent:
+// an already-paid order is only read and its pending mail flushed.
+export const GET = handle(async (request) => {
+  if (cfg.environment === 'production' || cfg.paypal.env !== 'sandbox') throw httpError(404, 'not_found');
+  const orderId = new URL(request.url).searchParams.get('order_id');
+  const order = orderId && await one('SELECT * FROM orders WHERE order_id=$1 AND environment=$2', [orderId, cfg.environment]);
+  if (!order) throw httpError(404, 'not_found');
+  let caps = [], result = null;
+  if (!order.paid_at && order.paypal_order_id) {
+    const blocked = await noaPaymentBlock(order);
+    if (blocked) throw httpError(409, blocked);
+    let res = await capturePaypalOrder(order.paypal_order_id);
+    let ppOrder = res.data;
+    if (!res.ok && res.status === 422) ppOrder = await getPaypalOrder(order.paypal_order_id);
+    else if (!res.ok) return json({ ok: false, stage: 'capture', paypal: paypalError(res), order_id: order.order_id, paypal_order_id: order.paypal_order_id, paypal_status: ppOrder && ppOrder.status || null }, 502);
+    caps = capturesOf(ppOrder);
+    for (const c of caps) result = await applyCapture(order.order_id, c, 'sandbox_sim_finish');
+    if (!caps.length) return json({ ok: true, paid: false, paypal_status: ppOrder && ppOrder.status || 'UNKNOWN', order_id: order.order_id, paypal_order_id: order.paypal_order_id });
+  }
+  await flushNotify({ orderId: order.order_id });
+  const final = await one('SELECT order_id,status,paid_at,paid_via,brief_done_at,due_base,amount,currency FROM orders WHERE order_id=$1', [order.order_id]);
+  const mail = await q('SELECT action,status,attempts,last_error FROM notify_outbox WHERE order_id=$1 ORDER BY id', [order.order_id]);
+  return json({ ok: true, order: final, paypal_order_id: order.paypal_order_id,
+    captures: caps.map(c => ({ id: c.id, status: c.status, amount: c.amount })), result, mail,
+    in_production_queue: !!(final.paid_at && final.brief_done_at) });
+});
+
 export const POST = handle(async (request) => {
   if (cfg.environment === 'production' || cfg.paypal.env !== 'sandbox') throw httpError(404, 'not_found');
   const b = await readJson(request, 4096);
