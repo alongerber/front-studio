@@ -60,7 +60,7 @@ test('the first two sentences ground the offer and buying moment across differen
   ];
   for (const {name, offer, buyer, opening, body} of cases) {
     const history = [user(`שם העסק שלי ${name}, אנחנו מוכרים ${offer}`)];
-    const fields = {reply:'',brief_quote:offer,offer_quote:offer,buyer_quote:buyer};
+    const fields = {reply:'',brief_quote:offer,buyer_quote:buyer};
     const script = `${opening} ${body} עמד בציפיות?`;
     const read = (overrides = {}) => unpackWarmReply(JSON.stringify({...fields,script,...overrides}),history,[]);
     const draft = read();
@@ -68,7 +68,7 @@ test('the first two sentences ground the offer and buying moment across differen
     assert.equal(draft?.text,script,name);
     assert.match(read({script:'רגע. בואו תראו. ' + script}).failures.join(' '),/הצעה בפתיחה/u,name);
     assert.match(read({buyer_quote:'עמד בציפיות'}).failures.join(' '),/רלוונטיות בפתיחה/u,name);
-    assert.match(read({offer_quote:name}).failures.join(' '),/הצעה בפתיחה/u,name);
+    assert.match(read({script:`גבירותיי ורבותיי, ${name}. תראו מה יש לי בשבילכם. ${script}`}).failures.join(' '),/הצעה בפתיחה/u,name);
   }
 });
 

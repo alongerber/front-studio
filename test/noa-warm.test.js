@@ -62,7 +62,7 @@ async function say(text,from=a,referral=null,id) {
 }
 const draftCode = async (phone = a) => (await sql(
   'SELECT noa_draft_code FROM wa_messages WHERE contact_id=(SELECT contact_id FROM wa_chats WHERE phone=$1) AND noa_draft_code IS NOT NULL ORDER BY created_at DESC LIMIT 1',[phone]))[0]?.noa_draft_code;
-const studio=()=>({reply:'',script,brief_quote:'וילה למסיבות רווקים',offer_quote:'וילה למסיבות רווקים',
+const studio=()=>({reply:'',script,brief_quote:'וילה למסיבות רווקים',
   buyer_quote:buyerMoment,action_quote:'שלחו הודעה עם התאריך שלכם'});
 
 test('end-to-end: tagged WhatsApp → revised free draft → exact approval → same checkout → verified capture and fulfillment',async()=>{
@@ -370,6 +370,17 @@ test('a short draft uses a generated scene line before its single call to action
   assert.ok(draft.includes(extra + ' ' + action));
   assert.ok(draft.split(/\s+/u).length >= 70);
   assert.equal(calls.length,1);
+});
+
+test('a duplicate extra line cannot fill out a draft', async () => {
+  await say(site);
+  const action = studio().action_quote + '.';
+  const repeat = 'וילה למסיבות רווקים ' + buyerMoment + '.';
+  const short = script.split(/\s+/u).slice(0,53).join(' ').replace(/[.,!?]$/u,'') + '.';
+  model=()=>calls.length===1 ? {...studio(),script:short + ' ' + action,extra_line:repeat} : studio();
+  assert.equal(await say('תכתבי תסריט'),script);
+  assert.equal(calls.length,2);
+  assert.match(calls[1].messages[0].content,/אורך תסריט/u);
 });
 
 test('a late reveal is rewritten before a draft becomes available for approval', async () => {
