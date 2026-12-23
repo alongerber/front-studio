@@ -6,6 +6,7 @@ import { createPaypalOrder } from '../../lib/paypal.js';
 import { cfg, orderProduct } from '../../lib/config.js';
 import { checkoutStatus } from '../../lib/readiness.js';
 import { noaPaymentBlock } from '../../lib/noa-checkout.js';
+import { sendInitiateCheckout } from '../../lib/meta.js';
 
 export const config = { maxDuration: 15 };
 
@@ -26,5 +27,8 @@ export const POST = handle(async (request) => {
   const pp = await createPaypalOrder(o.order_id, product);
   await q(`UPDATE orders SET paypal_order_id = $2, status = CASE WHEN status = 'created' THEN 'checkout' ELSE status END, updated_at = now() WHERE order_id = $1`, [o.order_id, pp.id]);
   await serverEvent('checkout_created', { eventId: `checkout_created:${pp.id}`, orderId: o.order_id, sessionId: o.session_id, anonymousId: o.anonymous_id, channel: 'paypal' });
+  // Noa checkout page loads no pixel, so InitiateCheckout comes from the server (first create only;
+  // a reused PayPal order returns above). Consent/test gates live in sendInitiateCheckout.
+  if (product.id === cfg.noa.id) { try { await sendInitiateCheckout(o); } catch (e) { console.error('[meta ic]', e.message); } }
   return json({ ok: true, id: pp.id, amount: pp.purchase_units[0].amount.value, currency: pp.purchase_units[0].amount.currency_code });
 });

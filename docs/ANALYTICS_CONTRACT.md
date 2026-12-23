@@ -127,7 +127,7 @@
 |---|---|---|---|---|
 | PageView | Pixel | אוטומטי | ads | |
 | ViewContent | Pixel, בטעינת הפיקסל בעמוד הנחיתה | UUID | ads | value=590/1290 לפי המוצר, currency=ILS, content_ids=[noa_590/ad_1290]. לא בעמוד ההזמנה (הפיקסל לא נטען שם) |
-| InitiateCheckout | Pixel, ב-`checkout_clicked` | event_id של checkout_clicked | ads | value לפי המוצר, currency=ILS. **בעמוד הזמנת נועה הפיקסל לא נטען, לכן האירוע לא יוצא שם** — ראו הערה למטה |
+| InitiateCheckout | Pixel ב-`checkout_clicked` (מוצר 1,290); **CAPI מהשרת** ביצירת הזמנת PayPal ראשונה (נועה 590, כי בעמוד ההזמנה הפיקסל לא נטען) | event_id של checkout_clicked / `ic:<order_id>` | ads | value לפי המוצר, currency=ILS, content_ids. שרת: רק בהסכמת ads על ההזמנה; מחוץ ל-production חי נדרש META_TEST_EVENT_CODE |
 | Contact | Pixel, ב-`whatsapp_click` | event_id | ads | **לחיצה בלבד. לא כמטרת אופטימיזציה** |
 | Purchase | **CAPI בלבד**, ב-`purchase_verified` | `order_id` | ads, לפי ההסכמה שנשמרה בהזמנה | ‏`user_data`: ‏em ו-ph (SHA-256 אחרי נרמול), fbc, fbp, IP ו-User-Agent מרגע יצירת ההזמנה. Purchase מהדפדפן **לא נשלח** |
 | Lead | Pixel אחרי שמירת בקשת חזרה | `callback:<client_ref>` שמוחזר מהשרת | ads | בקשה עם פרטי קשר והסכמה לפנייה; לא בדיקה, תמיכה, פתיחת צ׳אט או ליד מסונן |

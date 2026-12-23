@@ -13,6 +13,11 @@
   ],
   "redirects": [
     {
+      "source": "/dashboard/noa",
+      "destination": "/noa-dashboard",
+      "permanent": false
+    },
+    {
       "source": "/lib/:path*",
       "destination": "/",
       "permanent": false
