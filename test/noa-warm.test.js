@@ -494,8 +494,10 @@ test('dashboard preserves missing warm measurements; live registration enables d
   assert.equal(ready.routes.find(r=>r.channel==='wa_ad').wa_approvals,0);
 });
 
-test('media gets an honest words-please reply, never silence; tester phone is pilot-eligible',async()=>{
+test('media gets an honest words-please reply, never silence; tester phone is pilot-eligible',async t=>{
   process.env.WA_TESTER_PHONES='050-000-8001';
+  // With picture reading switched off, the reply is the one from before Noa could read pictures.
+  process.env.NOA_IMAGE='off';t.after(()=>{ delete process.env.NOA_IMAGE; });
   await say(site);
   await forward((key,t)=>({messages:[{id:key,from:a,type:'image',timestamp:t,image:{id:'img-1'}}]}));
   assert.match(sent.at(-1).text.body,/לא רואה תמונות/);

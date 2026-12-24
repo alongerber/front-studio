@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { freshDb, sql, call, pg } from './helpers.js';
 import { POST as inbound } from '../api/whatsapp/inbound.js';
-import { mediaReply, wordsPlease } from '../lib/whatsapp.js';
+import { wordsPlease } from '../lib/whatsapp.js';
 import { voiceMark, voiceNoteText } from '../lib/noa-voice.js';
 import { approvedDraftCode, isPlainYes, isOptOut } from '../lib/noa-warm.js';
 
@@ -134,13 +134,13 @@ test('a message from one of Noa\'s ads that arrives without its words is answere
   assert.equal(calls.length,first.calls+1);assert.equal(sent.length,first.sent+1);assert.equal(sent.at(-1).text.body,answer);
   const [chat]=await sql('SELECT noa_channel FROM wa_chats WHERE contact_id=$1',[b]);
   assert.equal(chat.noa_channel,'wa_ad_a');
-  // Without one of Noa's ads behind it, or when it is a picture, nothing is assumed.
+  // Without one of Noa's ads behind it, or when it is a picture (here one that cannot be read), nothing is assumed.
   const c='972500008004', n=calls.length;
   await other('unsupported',{errors:[{code:131051}]},c);
   assert.equal((await lastIn(c)).body,null);assert.equal(sent.at(-1).text.body,wordsPlease.other[0]);
   const d='972500008005';
   await other('image',{image:{id:'img-9'},referral},d);
-  assert.equal((await lastIn(d)).body,null);assert.equal(sent.at(-1).text.body,mediaReply);
+  assert.equal((await lastIn(d)).body,null);assert.equal(sent.at(-1).text.body,wordsPlease.image[0]);
   assert.equal(calls.length,n);
 });
 
@@ -213,11 +213,11 @@ test('voice notes are transcribed only where Noa is already answering, and can b
   assert.equal(sent.at(-1).text.body,wordsPlease.audio[0]);
 });
 
-test('pictures keep their reply, other kinds get an honest one, and a reaction gets none',async()=>{
+test('a picture that cannot be read and other kinds each get an honest reply, and a reaction gets none',async()=>{
   await say(site);
   let n=sent.length;
-  await other('image',{image:{id:'img-1'}});assert.equal(sent.at(-1).text.body,mediaReply);
-  await other('image',{image:{id:'img-2'}});assert.equal(sent.at(-1).text.body,wordsPlease.media[1]);
+  await other('image',{image:{id:'img-1'}});assert.equal(sent.at(-1).text.body,wordsPlease.image[0]);
+  await other('image',{image:{id:'img-2'}});assert.equal(sent.at(-1).text.body,wordsPlease.image[1]);
   await other('image',{image:{id:'img-3'}});assert.equal(sent.length,n+2);
   await say('הנה במילים');n=sent.length;
   await other('unsupported',{errors:[{code:131051}]});assert.equal(sent.at(-1).text.body,wordsPlease.other[0]);
