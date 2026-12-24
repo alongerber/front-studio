@@ -6,6 +6,7 @@ import { POST as inbound } from '../api/whatsapp/inbound.js';
 import { POST as redeem } from '../api/whatsapp/checkout.js';
 import { scriptEnd } from '../lib/noa-warm.js';
 import { pageText, pageIssues, packPageReply, pageTurns, pageStatus } from '../lib/noa-page.js';
+import { remindQuietNoaChats } from '../lib/whatsapp.js';
 
 const site='היי נועה, הגעתי מהמודעה דרך האתר (ב). העסק שלי: מוסך האחים כהן';
 const a='972500008101', b='972500008102';
@@ -121,7 +122,7 @@ test('the model reads this conversation without payment links, and learns the dr
 
 test('end-to-end: the page brain talks, code stores the draft, a plain approval gets the link and the order holds only the script',async()=>{
   assert.equal(await say(site),'מוסך האחים כהן. על מה הכי בא לך שיתקשרו יותר?');
-  assert.equal(pageCalls[0].model,'anthropic/claude-sonnet-5.6');
+  assert.equal(pageCalls[0].model,'anthropic/claude-opus-5.6');
   assert.deepEqual(pageCalls[0].messages.slice(0,2).map(m=>m.role),['system','system']);
   assert.match(pageCalls[0].messages[0].content,/^את נועה\./u);
   assert.match(pageCalls[0].messages[1].content,/תסריט לאישור: עוד לא נשלח/u);
@@ -176,7 +177,7 @@ test('an invented payment link never leaves: one correction, then the existing f
 test('a model outage falls back to the backup model and then to the existing flow',async()=>{
   model=()=>Response.json({error:'down'},{status:503});
   const reply=await say(site);
-  assert.deepEqual(pageCalls.map(c=>c.model),['anthropic/claude-sonnet-5.6','anthropic/claude-sonnet-5.5']);
+  assert.deepEqual(pageCalls.map(c=>c.model),['anthropic/claude-opus-5.6','anthropic/claude-sonnet-5.6']);
   assert.ok(reply.length>0);
 });
 
@@ -190,4 +191,69 @@ test('a request the studio must handle reaches the owner, and the switch turns t
   const before=pageCalls.length;
   await say(site,b);
   assert.equal(pageCalls.length,before);
+});
+
+test('a quiet customer gets one follow-up after ten minutes: never two in a row, none when the chat is closed, two a day at most',async()=>{
+  const tenMinutesPass=()=>sql(`UPDATE wa_messages SET created_at=created_at-interval '11 minutes',message_at=message_at-interval '11 minutes'`);
+  const lastOut=async()=>(await sql(`SELECT body,noa_sales_review FROM wa_messages WHERE direction='out' ORDER BY created_at DESC LIMIT 1`))[0];
+  await say(site);
+  assert.deepEqual(await remindQuietNoaChats(),{checked:0,sent:0});
+  await tenMinutesPass();
+  let seen;
+  model=payload=>{ seen=payload; return page({message:'בשורה אחת: מה הכי משתלם לך שיזמינו?'}); };
+  assert.deepEqual(await remindQuietNoaChats(),{checked:1,sent:1});
+  assert.match(seen.messages[1].content,/לא ענה כבר עשר דקות/u);
+  assert.deepEqual(seen.messages.slice(-2).map(m=>[m.role,m.content]),
+    [['assistant','מוסך האחים כהן. על מה הכי בא לך שיתקשרו יותר?'],['user','(שתיקה)']]);
+  assert.equal(sent.at(-1).text.body,'בשורה אחת: מה הכי משתלם לך שיזמינו?');
+  assert.equal((await lastOut()).noa_sales_review.kind,'reminder');
+
+  // A follow-up that got no answer is the last word.
+  await tenMinutesPass();
+  assert.deepEqual(await remindQuietNoaChats(),{checked:0,sent:0});
+
+  // The customer answers, goes quiet again, and the model judges the chat closed: nothing is sent.
+  model=()=>page({message:'מיזוג. כותבת.'});
+  await say('מיזוג לרכב');
+  await tenMinutesPass();
+  model=()=>page({});
+  const before=sent.length;
+  assert.deepEqual(await remindQuietNoaChats(),{checked:1,sent:0});
+  assert.equal(sent.length,before);
+
+  // A second follow-up the same day is the last one.
+  model=()=>page({message:'כותבת.'});
+  await say('אז מה עם התסריט');
+  await tenMinutesPass();
+  model=()=>page({script,message:tail,business:'מיזוג לרכב',call_to_action:'תבוא כשקר. תגמור את הקיץ יבש.'});
+  assert.deepEqual(await remindQuietNoaChats(),{checked:1,sent:1});
+  const follow=await lastOut();
+  assert.equal(follow.body,script+'\n\n'+scriptEnd+tail);
+  assert.equal(follow.noa_sales_review.kind,'reminder');
+  assert.match((await lastDraft()).noa_draft_code,/^[0-9A-F]{10}$/u);
+  model=()=>page({message:'כותבת.'});
+  await say('רגע');
+  await tenMinutesPass();
+  assert.deepEqual(await remindQuietNoaChats(),{checked:0,sent:0});
+});
+
+test('no follow-up for a customer who answered, paid, or asked to stop, or when follow-ups are switched off',async()=>{
+  const tenMinutesPass=()=>sql(`UPDATE wa_messages SET created_at=created_at-interval '11 minutes',message_at=message_at-interval '11 minutes'`);
+  model=scripted;
+  await say(site);
+  const approved=await say('מאשר');
+  const token=approved.match(/#w=([^\s]+)/u)?.[1];
+  const opened=(await req(redeem,'/api/whatsapp/checkout',{token,product:'noa_590'})).data;
+  await tenMinutesPass();
+  process.env.NOA_REMINDERS='off';
+  assert.deepEqual(await remindQuietNoaChats(),{checked:0,sent:0});
+  delete process.env.NOA_REMINDERS;
+  await sql(`UPDATE orders SET status='pending' WHERE order_id=$1`,[opened.order_id]);
+  assert.deepEqual(await remindQuietNoaChats(),{checked:0,sent:0});
+  await sql(`UPDATE orders SET status='created' WHERE order_id=$1`,[opened.order_id]);
+  await sql(`UPDATE wa_chats SET opted_out_at=now()`);
+  assert.deepEqual(await remindQuietNoaChats(),{checked:0,sent:0});
+  await sql(`UPDATE wa_chats SET opted_out_at=NULL`);
+  model=()=>page({message:'התסריט שלך מחכה בקישור.'});
+  assert.deepEqual(await remindQuietNoaChats(),{checked:1,sent:1});
 });

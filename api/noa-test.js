@@ -61,7 +61,7 @@ export const POST = handle(async request => {
 });
 
 // The same turns for scripted checks: ?set=<a conversation of the fixed test set>, or ?m=<customer message>
-// repeated for several turns in a row,
+// repeated for several turns in a row ({silence} = ten minutes with no answer),
 // &s=<state from the previous answer> to continue. {code} in a message stands for the standing draft code.
 export const GET = handle(async request => {
   if (process.env.VERCEL_ENV === 'production') throw httpError(404, 'not_found');
@@ -77,6 +77,15 @@ export const GET = handle(async request => {
   for (const message of messages) {
     if (Date.now() - began > 42000) { turns.push({customer:message, skipped:'out_of_time'}); continue; }
     const draft = history.filter(t => t.role === 'assistant').findLast(t => t.content.includes(scriptEnd));
+    if (message === '{silence}') {
+      const started = Date.now();
+      const nudge = await pageNoaReply(history, {nudge:true, model:modelName(query.get('model')),
+        draftCode:draft ? sha256(draft.content).slice(0, 10).toUpperCase() : null});
+      if (nudge?.text) history.push({role:'assistant', content:nudge.text});
+      turns.push({customer:'(עשר דקות בלי תשובה)', noa:nudge?.text || '', engine:nudge?.text ? 'page' : nudge?.skip ? 'closed' : 'none',
+        ...(nudge?.text ? {script:nudge.script, ms:Date.now() - started, cost:nudge.usage?.cost} : {})});
+      continue;
+    }
     const said = message.replaceAll('{code}', draft ? sha256(draft.content).slice(0, 10).toUpperCase() : '');
     history = clean([...history, {role:'user', content:said}]);
     const {reply, usage, ...rest} = await turn(history, query.get('brain'), modelName(query.get('model')));
