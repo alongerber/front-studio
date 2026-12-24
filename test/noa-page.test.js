@@ -1,0 +1,189 @@
+import { beforeEach, afterEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
+import { freshDb, sql, call, pg } from './helpers.js';
+import { POST as inbound } from '../api/whatsapp/inbound.js';
+import { POST as redeem } from '../api/whatsapp/checkout.js';
+import { scriptEnd } from '../lib/noa-warm.js';
+import { pageText, pageIssues, packPageReply, pageTurns, pageStatus } from '../lib/noa-page.js';
+
+const site='היי נועה, הגעתי מהמודעה דרך האתר (ב). העסק שלי: מוסך האחים כהן';
+const a='972500008101', b='972500008102';
+const script=['חם לך?','זה לא אני. זה המזגן שלך.','ביולי כולם נזכרים בו ביחד: מזיעים, לחוצים, מתחננים שמישהו יטפל בהם כבר.',
+  'אני מכירה שניים שעושים את זה גם בחורף. לאט. יסודי. כשאף אחד עוד לא עומד בתור.',
+  'האחים כהן. לוקחים את המזגן שלך ביד, ולא עוזבים עד שהוא שוב מקרר כמו בפעם הראשונה.',
+  'מוסך האחים כהן. מיזוג לרכב.','תבוא כשקר. תגמור את הקיץ יבש.'].join('\n');
+const tail='ככה אני אומרת את זה למצלמה. עמד בציפיות? כתוב לי ״מאשר״ והקישור אצלך.';
+const page=(fields={})=>({script:'',message:'',business:'',call_to_action:'',owner_note:'',...fields});
+const scripted=()=>page({script,message:tail,business:'מיזוג לרכב',call_to_action:'תבוא כשקר. תגמור את הקיץ יבש.'});
+const req=(handler,path,body)=>call(handler,'POST',path,{body});
+let sent, pageCalls, legacyCalls, model, original, seq;
+
+beforeEach(async () => {
+  await freshDb();
+  Object.assign(process.env,{NOA_WARM_FLOW:'true',NOA_BRAIN:'page',AI_GATEWAY_API_KEY:'mock-only',WA_MODE:'live',WA_PHONE_ID:'12345',
+    WA_CONNECTION_ID:'connection-1',WA_META_TOKEN:'fake-meta',WA_FORWARD_SECRET:'forward-test',WA_ELEVENLABS_REPLY_SECRET:'test-only-secret'});
+  sent=[];pageCalls=[];legacyCalls=[];seq=0;original=globalThis.fetch;
+  model=()=>page({message:'מוסך האחים כהן. על מה הכי בא לך שיתקשרו יותר?'});
+  globalThis.fetch=async(url,opts)=>{
+    const u=new URL(String(url));
+    if (u.hostname==='ai-gateway.vercel.sh') {
+      const payload=JSON.parse(opts.body);
+      if (payload.response_format.json_schema.name!=='noa_page_reply') {
+        legacyCalls.push(payload);
+        return Response.json({choices:[{message:{content:JSON.stringify({issues:[],replacement:''})},finish_reason:'stop'}]});
+      }
+      pageCalls.push(payload);
+      const answer=model(payload);
+      if (answer instanceof Response) return answer;
+      return Response.json({choices:[{message:{content:JSON.stringify(answer)},finish_reason:'stop'}],usage:{prompt_tokens:1}});
+    }
+    if (u.hostname==='graph.facebook.com' && u.pathname.endsWith('/messages')) {
+      sent.push(JSON.parse(opts.body));
+      return Response.json({messages:[{id:'mock-out-'+sent.length}]});
+    }
+    return original(url,opts);
+  };
+});
+afterEach(async()=>{
+  globalThis.fetch=original;
+  for(const key of ['NOA_WARM_FLOW','NOA_BRAIN','AI_GATEWAY_API_KEY','WA_MODE','WA_PHONE_ID','WA_FORWARD_SECRET','WA_META_TOKEN',
+    'WA_CONNECTION_ID','WA_ELEVENLABS_REPLY_SECRET','NOA_PAGE_MODEL']) delete process.env[key];
+  await pg.close();
+});
+async function say(text,from=a) {
+  const id='page-in-'+(++seq), t=String(Math.floor(Date.now()/1000));
+  const raw=JSON.stringify({id,event:'messages',connection:{id:'connection-1'},value:{metadata:{phone_number_id:'12345'},
+    messages:[{id,from,type:'text',timestamp:t,text:{body:text}}]}});
+  const signature=createHmac('sha256','forward-test').update(t+'.'+raw).digest('hex');
+  const res=await call(inbound,'POST','/api/whatsapp/inbound',{raw,headers:{'x-ec-signature':'t='+t+',v1='+signature}});
+  assert.equal(res.status,200,JSON.stringify(res.data));
+  return sent.at(-1)?.text.body;
+}
+const lastDraft=async()=>(await sql(`SELECT noa_draft_code,noa_brief_quote,noa_action_quote,noa_sales_review,body FROM wa_messages
+  WHERE direction='out' AND noa_draft_code IS NOT NULL ORDER BY created_at DESC LIMIT 1`))[0];
+
+test('the page carries no tool flow and no owner name, and names the samples link',()=>{
+  const text=pageText();
+  assert.doesNotMatch(text,/front_sales|action=|save_customer|\{\{|אלון/u);
+  assert.match(text,/https:\/\/front\.test\/#work/u);
+  assert.match(text,/יש לך קטן\?/u);
+});
+
+test('the facts check passes an ordinary reply and names each invented fact',()=>{
+  const ok=reply=>assert.deepEqual(pageIssues(page(reply) && {...page(reply),action:'',ownerNote:''},{customerText:'מוכר פיצה ב־35 ₪',draftCode:'AB12CD34EF'}),[]);
+  ok({message:'590 ₪ במקום 990, מחיר לעשרת העסקים הראשונים. איך קוראים לעסק?'});
+  ok({message:'שלוש פרסומות יוצאות 1,490 ₪. ברגע שהתשלום נכנס אני מצלמת.'});
+  ok({message:'פיצה ב־35 ₪? כתוב לי: מאשר את התסריט AB12CD34EF'});
+  ok({message:'התנאים כאן: https://front-studio.vercel.app/terms. דוגמאות: https://front.test/#work'});
+  const bad=(reply,pattern,context={})=>assert.match(pageIssues({...page(reply),action:'',ownerNote:''},context).join(' | '),pattern);
+  bad({message:'הנה הקישור: https://front-studio.vercel.app/noa-order#w=abc'},/קישור/u);
+  bad({message:'בשבילך 490 ₪'},/סכום/u);
+  bad({message:'נשארו רק 3 מקומות במחיר הזה'},/מקומות/u);
+  bad({message:'התשלום התקבל, מתחילים'},/לאשר תשלום/u);
+  bad({message:'אלון יחזור אליך'},/שם/u);
+  bad({message:'כתוב לי: מאשר את התסריט AB12CD34EF'},/אין עדיין תסריט/u);
+  bad({message:'כתוב לי: מאשר את התסריט 1111AAAA22'},/בדיוק AB12CD34EF/u,{draftCode:'AB12CD34EF'});
+  bad({script,message:'כתוב לי: מאשר את התסריט AB12CD34EF'},/בלי קוד/u,{draftCode:'AB12CD34EF'});
+  bad({message:'כתוב לי [קוד הטיוטה]'},/סוגריים/u);
+  bad({script:'קצר מדי.',message:tail},/אורך התסריט/u);
+  bad({},/ריקה/u);
+  assert.deepEqual(pageIssues({...page({script:script+'\nחייגו 0501234567',message:tail}),action:'',ownerNote:''},{}),[]);
+});
+
+test('a script message keeps the approved text apart from the conversation around it',()=>{
+  const packed=packPageReply({script,message:'זה מה שהלקוח שלך רואה בין שני סרטונים.',business:'מיזוג לרכב',action:'תבוא כשקר.   תגמור את הקיץ יבש.',ownerNote:''});
+  assert.equal(packed.text.split(scriptEnd)[0].trim(),script);
+  assert.match(packed.text.split(scriptEnd)[1],/מאשר/u);
+  assert.equal(packed.script,true);
+  assert.equal(packed.actionQuote,'תבוא כשקר.   תגמור את הקיץ יבש.');
+  assert.equal(packPageReply({script,message:tail,business:'',action:'שורה שלא בתסריט',ownerNote:''}).actionQuote,null);
+  assert.deepEqual(packPageReply({script:'',message:'איך קוראים לעסק?',business:'',action:'',ownerNote:''}),
+    {text:'איך קוראים לעסק?',script:false,briefQuote:null,actionQuote:null,ownerNote:null});
+});
+
+test('the model reads this conversation without payment links, and learns the draft state from code',()=>{
+  const history=[{role:'assistant',content:'פתיחה'},{role:'user',content:'מוסך https://evil.example/x'},
+    {role:'assistant',content:script+'\n\n'+scriptEnd+tail},{role:'assistant',content:'590 ₪.\nhttps://front.test/noa-order#w=tok.sig\nהתסריט שאישרת הוא זה שנפיק.'},
+    {role:'user',content:'שילמתי'}];
+  const turns=pageTurns(history);
+  assert.equal(turns[0].role,'user');
+  assert.deepEqual(turns.map(t=>t.role),['user','assistant','user','assistant','user']);
+  const read=turns.map(t=>t.content).join('\n');
+  assert.doesNotMatch(read,/evil\.example|noa-order|\u2063/u);
+  assert.match(pageStatus(history,{draftCode:'AB12CD34EF'}),/קוד הטיוטה: AB12CD34EF.+״מאשר את התסריט AB12CD34EF״[\s\S]+כבר נשלח/u);
+  assert.match(pageStatus([{role:'user',content:'היי'}]),/עוד לא נשלח\. אין קוד[\s\S]+עוד לא נשלח\.$/u);
+});
+
+test('end-to-end: the page brain talks, code stores the draft, a plain approval gets the link and the order holds only the script',async()=>{
+  assert.equal(await say(site),'מוסך האחים כהן. על מה הכי בא לך שיתקשרו יותר?');
+  assert.equal(pageCalls[0].model,'anthropic/claude-sonnet-5.6');
+  assert.deepEqual(pageCalls[0].messages.slice(0,2).map(m=>m.role),['system','system']);
+  assert.match(pageCalls[0].messages[0].content,/^1\. מי את/u);
+  assert.match(pageCalls[0].messages[1].content,/תסריט לאישור: עוד לא נשלח/u);
+  assert.equal(pageCalls[0].messages.at(-1).content,'מוסך האחים כהן');
+
+  model=scripted;
+  const draftMessage=await say('מיזוג לרכב. כולם נזכרים רק ביולי');
+  assert.equal(draftMessage,script+'\n\n'+scriptEnd+tail);
+  const draft=await lastDraft();
+  assert.match(draft.noa_draft_code,/^[0-9A-F]{10}$/u);
+  assert.equal(draft.noa_brief_quote,'מיזוג לרכב');
+  assert.equal(draft.noa_action_quote,'תבוא כשקר. תגמור את הקיץ יבש.');
+  assert.deepEqual([draft.noa_sales_review.stage,draft.noa_sales_review.engine],['flow','page']);
+
+  // An objection is answered by the model, which now knows the code and that a bare word no longer approves.
+  model=payload=>{
+    assert.match(payload.messages[1].content,new RegExp('״מאשר את התסריט '+draft.noa_draft_code+'״','u'));
+    return page({message:'590 זה כסף. עד עכשיו עליתי לך אפס, והתסריט כבר אצלך. כתוב לי: מאשר את התסריט '+draft.noa_draft_code});
+  };
+  assert.match(await say('יקר לי'),/מאשר את התסריט/u);
+  model=()=>page({message:'כתוב לי: מאשר את התסריט '+draft.noa_draft_code});
+  assert.doesNotMatch(await say('כן'),/https?:/u);
+  assert.equal((await sql('SELECT count(*)::int AS n FROM wa_checkout_links'))[0].n,0);
+
+  const approved=await say('מאשר את התסריט '+draft.noa_draft_code);
+  assert.match(approved,/^590 ₪ במקום 990 ₪ לעשרת העסקים הראשונים/u);
+  const token=approved.match(/#w=([^\s]+)/u)?.[1];
+  assert.ok(token);
+  const opened=(await req(redeem,'/api/whatsapp/checkout',{token,product:'noa_590'})).data;
+  assert.equal(opened.order.brief.approved_script,script);
+  assert.equal(opened.order.brief.business_type,'מיזוג לרכב');
+  assert.equal(opened.order.brief.call_to_action,'תבוא כשקר. תגמור את הקיץ יבש.');
+  assert.equal(legacyCalls.length,0);
+
+  // A second customer approves with the plain word, right after the script.
+  model=scripted;
+  await say(site,b);
+  assert.match(await say('מאשר',b),/#w=[^\s]+\nהתסריט שאישרת הוא זה שנפיק\.$/u);
+});
+
+test('an invented payment link never leaves: one correction, then the existing flow answers',async()=>{
+  model=()=>page({message:'הנה הקישור לתשלום: https://pay.example/590'});
+  const reply=await say(site);
+  assert.equal(pageCalls.length,2);
+  assert.match(pageCalls[1].messages.at(-1).content,/לא נשלחה ללקוח/u);
+  assert.doesNotMatch(reply,/pay\.example/u);
+  assert.ok(reply.length>0);
+  const [row]=await sql(`SELECT noa_sales_review FROM wa_messages WHERE direction='out' ORDER BY created_at DESC LIMIT 1`);
+  assert.notEqual(row.noa_sales_review?.engine,'page');
+});
+
+test('a model outage falls back to the backup model and then to the existing flow',async()=>{
+  model=()=>Response.json({error:'down'},{status:503});
+  const reply=await say(site);
+  assert.deepEqual(pageCalls.map(c=>c.model),['anthropic/claude-sonnet-5.6','anthropic/claude-sonnet-5.5']);
+  assert.ok(reply.length>0);
+});
+
+test('a request the studio must handle reaches the owner, and the switch turns the page brain off',async()=>{
+  model=()=>page({message:'שלוש פרסומות יוצאות 1,490 ₪. קישור התשלום שלהן יישלח אליך לכאן.',owner_note:'הלקוח רוצה את החבילה של 1,490 ₪ וצריך לשלוח לו קישור'});
+  await say(site);
+  const notes=await sql(`SELECT message FROM support_requests WHERE source='whatsapp'`);
+  assert.equal(notes.length,1);
+  assert.match(notes[0].message,/נועה מבקשת טיפול: הלקוח רוצה את החבילה/u);
+  delete process.env.NOA_BRAIN;
+  const before=pageCalls.length;
+  await say(site,b);
+  assert.equal(pageCalls.length,before);
+});

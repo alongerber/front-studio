@@ -46,7 +46,7 @@ async function send(text){
   let wait=add('','noa typing'); wait.innerHTML='נועה מקלידה<i></i><i></i><i></i>';
   const started=Date.now();
   try{
-    const r=await fetch('/api/noa-test',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({history:history.slice(-60)})});
+    const r=await fetch('/api/noa-test',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({history:history.slice(-60),brain:new URLSearchParams(location.search).get('brain')||undefined})});
     const d=await r.json();
     const bubbles=(d.bubbles&&d.bubbles.length)?d.bubbles:[{text:d.reply||'שגיאה: '+JSON.stringify(d),delayMs:2000}];
     let first=true;

@@ -1,13 +1,16 @@
-import { handle, json, httpError } from '../lib/util.js';
+import { deflateRawSync, inflateRawSync } from 'node:zlib';
+import { handle, json, httpError, sha256 } from '../lib/util.js';
+import { cfg } from '../lib/config.js';
 import { warmNoaReply, reviewWarmSalesReply } from '../lib/noa-agent.js';
-import { isNoContact, isOptOut, handoffReason, isPlainYes, launchPriceText } from '../lib/noa-warm.js';
+import { pageNoaEnabled, pageNoaReply } from '../lib/noa-page.js';
+import { isNoContact, isOptOut, handoffReason, isPlainYes, launchPriceText, approvedDraftCode, scriptEnd } from '../lib/noa-warm.js';
 import { warmState } from '../lib/noa-warm-core.js';
 import { pacingPlan } from '../lib/noa-delay.js';
 
 // Preview-only sandbox for Alon to chat with the new Noa.
 // No WhatsApp sends or payments. Disabled in production.
 // The preview simulates approval without issuing a payable link.
-export const config = { maxDuration: 30 };
+export const config = { maxDuration: 60 };
 
 // Reply + human pacing plan (bubbles with typing delays) for the test page.
 // The delay is applied client-side on display; the API itself stays fast.
@@ -15,22 +18,61 @@ function paced(reply, script, extra = {}) {
   return json({ reply, script: Boolean(script), bubbles: pacingPlan(reply, { isScript: Boolean(script) }), ...extra });
 }
 
+// One sandbox turn. `brain` picks the engine: 'page', 'legacy', or the deployment's own setting.
+async function turn(history, brain, model) {
+  const latest = history.at(-1);
+  if (!latest || latest.role !== 'user') throw httpError(400, 'no_message');
+  if (isOptOut(latest.content)) return {reply:'הדגמה בלבד. בוואטסאפ בקשת הסרה עוצרת את המענה.', script:false};
+  if (handoffReason(latest.content)) return {reply:'הדגמה בלבד. בוואטסאפ הבקשה נשמרת לטיפול בכתב של אלון.', script:false};
+  if (isNoContact(latest.content)) return {reply:'עוצרת כאן. אם תרצה לחזור לזה בהמשך, אני פה.', script:false};
+  if (brain === 'page' || (brain !== 'legacy' && pageNoaEnabled())) {
+    // The sandbox has no stored drafts: a page draft is the message that carries the script marker.
+    const sent = history.filter(t => t.role === 'assistant');
+    const draft = sent.findLast(t => t.content.includes(scriptEnd));
+    const code = draft ? sha256(draft.content).slice(0, 10).toUpperCase() : null;
+    const lastIsDraft = !!draft && draft === sent.at(-1);
+    if (code && (approvedDraftCode(latest.content) === code || (lastIsDraft && isPlainYes(latest.content))))
+      return {reply:launchPriceText + '.\n' + cfg.siteUrl + '/noa-order#w=sandbox\nהתסריט שאישרת הוא זה שנפיק.', script:false, engine:'code'};
+    const started = Date.now();
+    const result = await pageNoaReply(history, {draftCode:code, model});
+    if (result) return {reply:result.text, script:result.script, engine:'page', model:result.model, usage:result.usage,
+      ms:Date.now() - started, ...(code ? {draft_code:code} : {}), ...(result.ownerNote ? {owner_note:result.ownerNote} : {})};
+  }
+  const state = warmState(history);
+  if (isPlainYes(latest.content) && state.brief.lastDraft >= 0 && state.brief.lastDraft === state.history.length - 2)
+    return {reply:launchPriceText + '. בהדגמה השלב הבא הוא קישור לתשלום. התסריט שאישרת הוא זה שנפיק.', script:false};
+  const result = await reviewWarmSalesReply(history,await warmNoaReply(history),{isTest:true});
+  return {reply:result.text, script:result.script, engine:'legacy', review:result.review,
+    ...(result.reason ? { fallback:true, reason:result.reason, checks:result.checks } : {}) };
+}
+
+const clean = history => (Array.isArray(history) ? history : [])
+  .filter(t => t && ['user', 'assistant'].includes(t.role) && typeof t.content === 'string')
+  .slice(-60)
+  .map(t => ({ role: t.role, content: t.content.slice(0, t.role === 'assistant' ? 3000 : 1250) }));
+const modelName = value => typeof value === 'string' && /^[a-z0-9-]+\/[a-z0-9.-]+$/u.test(value) ? value : null;
+
 export const POST = handle(async request => {
   if (process.env.VERCEL_ENV === 'production') throw httpError(404, 'not_found');
   const body = await request.json().catch(() => ({}));
-  const history = (Array.isArray(body.history) ? body.history : [])
-    .filter(t => t && ['user', 'assistant'].includes(t.role) && typeof t.content === 'string')
-    .slice(-60)
-    .map(t => ({ role: t.role, content: t.content.slice(0, 1250) }));
-  const latest = history.at(-1);
-  if (!latest || latest.role !== 'user') throw httpError(400, 'no_message');
-  if (isOptOut(latest.content)) return paced('הדגמה בלבד. בוואטסאפ בקשת הסרה עוצרת את המענה.', false);
-  if (handoffReason(latest.content)) return paced('הדגמה בלבד. בוואטסאפ הבקשה נשמרת לטיפול בכתב של אלון.', false);
-  if (isNoContact(latest.content)) return paced('עוצרת כאן. אם תרצה לחזור לזה בהמשך, אני פה.', false);
-  const state = warmState(history);
-  if (isPlainYes(latest.content) && state.brief.lastDraft >= 0 && state.brief.lastDraft === state.history.length - 2)
-    return paced(launchPriceText + '. בהדגמה השלב הבא הוא קישור לתשלום. התסריט שאישרת הוא זה שנפיק.', false);
-  const result = await reviewWarmSalesReply(history,await warmNoaReply(history),{isTest:true});
-  return paced(result.text, result.script, { review:result.review,
-    ...(result.reason ? { fallback:true, reason:result.reason, checks:result.checks } : {}) });
+  const {reply, script, ...extra} = await turn(clean(body.history), body.brain, modelName(body.model));
+  return paced(reply, script, extra);
+});
+
+// The same turn for scripted checks: ?m=<customer message>&s=<state from the previous answer>.
+// The answer carries the next state, so a whole conversation can be replayed link by link.
+export const GET = handle(async request => {
+  if (process.env.VERCEL_ENV === 'production') throw httpError(404, 'not_found');
+  const query = new URL(request.url).searchParams;
+  let history = [];
+  if (query.get('s')) {
+    try { history = JSON.parse(inflateRawSync(Buffer.from(query.get('s'), 'base64url')).toString('utf8')); }
+    catch { throw httpError(400, 'bad_state'); }
+  }
+  const message = (query.get('m') || '').trim();
+  if (!message) throw httpError(400, 'no_message');
+  history = clean([...history, {role:'user', content:message}]);
+  const result = await turn(history, query.get('brain'), modelName(query.get('model')));
+  const state = deflateRawSync(Buffer.from(JSON.stringify([...history, {role:'assistant', content:result.reply}]))).toString('base64url');
+  return json({...result, state});
 });
