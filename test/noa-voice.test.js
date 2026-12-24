@@ -51,16 +51,16 @@ afterEach(async()=>{
     'WA_CONNECTION_ID','WA_ELEVENLABS_REPLY_SECRET','WA_TESTER_PHONES']) delete process.env[key];
   await pg.close();
 });
-async function forward(fields,id='voice-in-'+(++seq)) {
+async function forward(fields,id='voice-in-'+(++seq),expect=200) {
   const t=String(Math.floor(Date.now()/1000));
   const raw=JSON.stringify({id,event:'messages',connection:{id:'connection-1'},value:{metadata:{phone_number_id:'12345'},...fields(id,t)}});
   const signature=createHmac('sha256','forward-test').update(t+'.'+raw).digest('hex');
   const res=await call(inbound,'POST','/api/whatsapp/inbound',{raw,headers:{'x-ec-signature':'t='+t+',v1='+signature}});
-  assert.equal(res.status,200,JSON.stringify(res.data));
+  assert.equal(res.status,expect,JSON.stringify(res.data));
 }
 const say=(text,from=a)=>forward((key,t)=>({messages:[{id:key,from,type:'text',timestamp:t,text:{body:text}}]}));
-const voice=(from=a,id,audio={id:'aud-1',voice:true,mime_type:'audio/ogg; codecs=opus'})=>
-  forward((key,t)=>({messages:[{id:key,from,type:'audio',timestamp:t,audio}]}),id);
+const voice=(from=a,id,audio={id:'aud-1',voice:true,mime_type:'audio/ogg; codecs=opus'},expect=200)=>
+  forward((key,t)=>({messages:[{id:key,from,type:'audio',timestamp:t,audio}]}),id,expect);
 const other=(type,extra={},from=a)=>forward((key,t)=>({messages:[{id:key,from,type,timestamp:t,...extra}]}));
 const lastIn=async(from=a)=>(await sql("SELECT body,status FROM wa_messages WHERE contact_id=$1 AND direction='in' ORDER BY created_at DESC, id DESC LIMIT 1",[from]))[0];
 
@@ -88,8 +88,38 @@ test('a voice note in a chat Noa is answering is transcribed and answered like a
 
 test('the same voice note delivered twice is transcribed once',async()=>{
   await say(site);
-  await voice(a,'same-note');await voice(a,'same-note');
+  await voice(a,'same-note');
+  const n=sent.length;
+  await voice(a,'same-note');
+  assert.equal(heard.length,1);assert.equal(sent.length,n);
+  assert.equal((await lastIn()).body,voiceMark+'יש לי מוסך בחיפה');
+});
+
+test('a voice note that arrived while the chat was busy is answered when it is delivered again',async()=>{
+  await say(site);
+  // Noa is still answering an earlier message: the note is transcribed and stored, and the sender is asked to deliver it again.
+  await sql("UPDATE wa_chats SET dispatch_token='held-by-another-request',dispatch_until=now()+interval '45 seconds' WHERE contact_id=$1",[a]);
+  const before={sent:sent.length,calls:calls.length};
+  await voice(a,'busy-note',undefined,503);
+  assert.equal(heard.length,1);assert.equal(sent.length,before.sent);
+  assert.deepEqual(await lastIn(),{body:voiceMark+'יש לי מוסך בחיפה',status:'received'});
+  await sql("UPDATE wa_chats SET dispatch_token=NULL,dispatch_until=NULL WHERE contact_id=$1",[a]);
+  await voice(a,'busy-note');
   assert.equal(heard.length,1);
+  assert.equal(calls.length,before.calls+1);assert.equal(sent.length,before.sent+1);
+  assert.equal(sent.at(-1).text.body,answer);
+});
+
+test('an opening line the customer tapped in the ad is read as words, not as a picture',async()=>{
+  const opener='היי נועה, ראיתי את הסרטון מהסטודיו. העסק שלי:';
+  await other('button',{button:{text:opener,payload:'x'}},b);
+  assert.equal((await lastIn(b)).body,opener);
+  assert.equal(sent.at(-1).text.body,answer);
+  const c='972500008003';
+  await other('interactive',{interactive:{type:'button_reply',button_reply:{id:'1',title:opener}}},c);
+  assert.equal((await lastIn(c)).body,opener);
+  assert.equal(sent.at(-1).text.body,answer);
+  assert.ok(!sent.some(s=>Object.values(wordsPlease).flat().includes(s.text.body)));
 });
 
 test('words that were only spoken never approve, and a spoken stop is honoured',async()=>{
@@ -174,6 +204,8 @@ test('pictures keep their reply, other kinds get an honest one, and a reaction g
   const alerts=async()=>Number((await sql("SELECT count(*)::int AS n FROM support_requests"))[0].n);
   const alertsBefore=await alerts();
   await other('reaction',{reaction:{message_id:'x',emoji:'👍'}});
+  assert.equal(sent.length,n);assert.equal(await alerts(),alertsBefore);
+  await other('request_welcome');
   assert.equal(sent.length,n);assert.equal(await alerts(),alertsBefore);
 });
 
