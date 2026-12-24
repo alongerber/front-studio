@@ -243,7 +243,7 @@ test('customer pages name the studio and never the owner, and asking for the stu
   const {readFileSync}=await import('node:fs');
   const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
   for (const file of ['noa-order.html','noa.html','assets/front.js','assets/noa/show/order.js','assets/noa/show/portal.js',
-    'assets/noa/show/workshop.js','assets/noa/revenue-v17/landing.js','assets/noa/noa-v2.js'])
+    'assets/noa/show/workshop.js','assets/noa/revenue-v17/landing.js','assets/noa/noa-v2.js','terms.html'])
     assert.doesNotMatch(read(file).replaceAll('שאלון',''),/אלון|גרבר/u,file);
   // The portal's ready-made WhatsApp lines hand the chat to a person, as the lines with the name did.
   assert.equal(handoffReason('אשמח לדבר עם הסטודיו לגבי הזמנה FR-AB12-CD34'),'requested_human');
