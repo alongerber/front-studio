@@ -40,7 +40,30 @@ if (test) {
   document.querySelector('.hero-controls').after(note);
 }
 
+// The business name is required. Without it a WhatsApp button leads to the name field instead of
+// opening the chat, and the click is not counted as a WhatsApp contact.
+const nameNote = document.createElement('p');
+nameNote.className = 'qa-note';
+nameNote.setAttribute('role', 'alert');
+nameNote.textContent = 'כתוב את שם העסק, ואז ממשיכים לוואטסאפ.';
+const named = () => inputs.some(input => input.value.trim().length >= 2);
+// On the window, before the page-wide click counters on the document see the click.
+window.addEventListener('click', event => {
+  const link = event.target.closest?.('a[data-wa]');
+  if (!link || !links.includes(link) || test || named()) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const field = link === links[2] ? inputs[1] : inputs[0];
+  field.setAttribute('aria-invalid', 'true');
+  (field.closest('.hero-controls') || field.parentElement).after(nameNote);
+  field.scrollIntoView({block: 'center'});
+  field.focus({preventScroll: true});
+}, true);
+
 for (const input of inputs) {
+  input.addEventListener('input', () => {
+    if (named()) { nameNote.remove(); for (const field of inputs) field.removeAttribute('aria-invalid'); }
+  });
   input.addEventListener('input', () => updateBusiness(input.value));
   input.addEventListener('keydown', event => {
     if (event.key !== 'Enter' || event.isComposing || test) return;

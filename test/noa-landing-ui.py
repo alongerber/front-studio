@@ -1,0 +1,80 @@
+"""Offline UI check for Noa's landing page: a WhatsApp button needs the business name first."""
+from pathlib import Path
+from urllib.parse import urlsplit, parse_qs
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+NOTE = "כתוב את שם העסק, ואז ממשיכים לוואטסאפ."
+
+
+def open_page(browser, query=""):
+    errors, opened, sent = [], [], []
+
+    def serve(route):
+        target = urlsplit(route.request.url)
+        path = target.path.lstrip("/")
+        if target.netloc in ("wa.me", "api.whatsapp.com"):
+            opened.append(route.request.url)
+            return route.fulfill(status=200, content_type="text/html", body="<title>whatsapp</title>")
+        if target.netloc != "front.test":
+            return route.abort()
+        if path.startswith("api/"):
+            if route.request.method == "POST":
+                sent.append(route.request.post_data or "")
+            return route.fulfill(json={})
+        file = ROOT / ("noa.html" if path == "noa" else path)
+        route.fulfill(path=file) if file.is_file() else route.fulfill(status=404)
+
+    page = browser.new_page(viewport={"width": 390, "height": 760})
+    page.set_default_timeout(5000)
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.route("**/*", serve)
+    page.goto("http://front.test/noa" + query, wait_until="load")
+    page.wait_for_function("document.querySelectorAll('a[data-wa]').length === 3")
+    return page, errors, opened, sent
+
+
+def main():
+    with sync_playwright() as p:
+        browser = p.chromium.launch()
+        # 1. Every WhatsApp button, with no name typed: the chat does not open and the field is asked for.
+        for index, field in ((0, "biz1"), (1, "biz1"), (2, "biz2")):
+            page, errors, opened, sent = open_page(browser)
+            page.locator("a[data-wa]").nth(index).click()
+            page.wait_for_timeout(300)
+            assert not opened, (index, opened)
+            assert page.url.startswith("http://front.test/noa"), page.url
+            assert page.locator(".qa-note", has_text=NOTE).is_visible(), index
+            assert page.evaluate("document.activeElement.id") == field, (index, page.evaluate("document.activeElement.id"))
+            assert not any("whatsapp_click" in body for body in sent), "a blocked click was counted as a WhatsApp contact"
+            # 2. One letter is not a name; a name removes the note and opens WhatsApp with the name in the message.
+            page.locator("#" + field).fill("מ")
+            page.locator("a[data-wa]").nth(index).click()
+            page.wait_for_timeout(200)
+            assert not opened, (index, "one letter opened WhatsApp")
+            page.locator("#" + field).fill("מוסך האחים כהן")
+            assert page.locator(".qa-note", has_text=NOTE).count() == 0
+            with page.expect_navigation():
+                page.locator("a[data-wa]").nth(index).click()
+            assert len(opened) == 1, opened
+            text = parse_qs(urlsplit(opened[0]).query)["text"][0]
+            assert text.endswith("העסק שלי: מוסך האחים כהן"), text
+            assert not errors, errors
+            page.close()
+        # 3. Enter in the field behaves like the button next to it.
+        page, errors, opened, _ = open_page(browser)
+        page.locator("#biz1").press("Enter")
+        page.wait_for_timeout(200)
+        assert not opened and page.locator(".qa-note", has_text=NOTE).is_visible()
+        page.locator("#biz1").fill("קפה נחת")
+        with page.expect_navigation():
+            page.locator("#biz1").press("Enter")
+        assert len(opened) == 1 and "קפה נחת" in parse_qs(urlsplit(opened[0]).query)["text"][0]
+        assert not errors, errors
+        browser.close()
+    print("noa landing ui: ok")
+
+
+if __name__ == "__main__":
+    main()
