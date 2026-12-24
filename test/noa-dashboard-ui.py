@@ -95,7 +95,7 @@ def check(browser, width):
     page.get_by_text("לכל המספרים, כולל עלות לפנייה", exact=True).click()
     assert "הפעלה בפועל" in page.locator("#comparison").inner_text()
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
-    report.update(flights=[], routes=[], issue="activation", currency="ILS", target_ils=60,
+    report.update(flights=[], routes=[], issue="activation", sync=dict(state="access_required", started_at="2026-01-01T07:00:00Z"), currency="ILS", target_ils=60,
                   registered=[dict(arm=arm, ad=str(100000000000000000+i), campaign="100000000000000010", spend_ils=None)
                               for i, arm in enumerate(["wa_ad_a", "site_ad_a", "wa_ad_b", "site_ad_b"])])
     page.locator("#refresh").click()
@@ -104,6 +104,7 @@ def check(browser, width):
     assert "72" in page.locator("#notice").inner_text()
     assert page.locator("#registeredAds tr").count() == 4
     assert page.locator("#registeredAds td:last-child").all_inner_texts() == ["טרם דווח"]*4
+    assert "חסרה הרשאת קריאה" in page.locator("#syncState").inner_text()
     assert "60 ₪" in page.locator("#registrationGoal").inner_text()
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     assert not errors, errors

@@ -3,6 +3,10 @@
   "cleanUrls": true,
   "crons": [
     {
+      "path": "/api/cron/noa-spend",
+      "schedule": "57 * * * *"
+    },
+    {
       "path": "/api/cron/meta-flush",
       "schedule": "17 6 * * *"
     },

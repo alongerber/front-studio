@@ -390,7 +390,7 @@ test('F7. scripts/migrate.js applies all migrations, is idempotent, and fails cl
     '007_operations', '008_support', '009_summary', '010_funnel_diagnostics', '011_contact_requests', '012_campaign_load_counts',
     '013_whatsapp_bridge', '014_whatsapp_sales', '015_noa_meital', '016_noa_voice', '017_noa_checkout_product', '018_noa_pilot',
     '019_noa_workshop', '020_noa_media_flights', '021_noa_clarity_reports', '022_noa_warm_whatsapp', '023_noa_launch', '024_noa_campaign_ads',
-    '025_noa_sales_review', '026_noa_hourly_review', '027_noa_whatsapp_arms', '028_noa_campaign_registration', '029_noa_customer', '030_noa_verified_flights'];
+    '025_noa_sales_review', '026_noa_hourly_review', '027_noa_whatsapp_arms', '028_noa_campaign_registration', '029_noa_customer', '030_noa_verified_flights', '031_noa_meta_sync'];
   assert.deepEqual(first.all, expected);
   assert.deepEqual(first.applied, expected);
   setDb(async (t, p) => (await db.query(t, p)).rows);                     // a new process
