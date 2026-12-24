@@ -86,11 +86,15 @@ p,li{color:var(--ink2)}ul{padding-inline-start:22px;display:grid;gap:6px}
 <p style="margin-top:40px"><a href="/">חזרה לדף הבית</a></p>
 </main>
 <script>
-if (new URLSearchParams(location.search).get('offer') === 'noa') {
+const query = new URLSearchParams(location.search), fromChat = query.get('from') === 'chat';
+if (fromChat || query.get('offer') === 'noa') {
   document.getElementById('standard-terms').hidden = true;
   document.getElementById('terms-date').textContent = 'עודכן ב־21 בדצמבר 2026';
   document.querySelector('h1').textContent = 'תנאי ההזמנה עם נועה';
-  document.querySelectorAll('a[href="/"]').forEach(link => {link.href='/noa';});
+  // A customer Noa sent from a chat goes back to her page marked the same way, so its buttons return to that chat.
+  const back = fromChat ? '/noa?from=chat' : '/noa';
+  document.querySelectorAll('a[href="/"]').forEach(link => {link.href = back;});
+  if (fromChat) document.querySelectorAll('a[href="/noa#cta"]').forEach(link => {link.href = back + '#cta';});
 }
 </script>
 </body>

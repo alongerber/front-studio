@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 NOTE = "כתוב את שם העסק, ואז ממשיכים לוואטסאפ."
 
 
-def open_page(browser, query=""):
+def open_page(browser, query="", at="noa"):
     errors, opened, sent = [], [], []
 
     def serve(route):
@@ -23,16 +23,30 @@ def open_page(browser, query=""):
             if route.request.method == "POST":
                 sent.append(route.request.post_data or "")
             return route.fulfill(json={})
-        file = ROOT / ("noa.html" if path == "noa" else path)
+        file = ROOT / (path + ".html" if path in ("noa", "terms") else path)
         route.fulfill(path=file) if file.is_file() else route.fulfill(status=404)
 
     page = browser.new_page(viewport={"width": 390, "height": 760})
     page.set_default_timeout(5000)
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.route("**/*", serve)
-    page.goto("http://front.test/noa" + query, wait_until="load")
-    page.wait_for_function("document.querySelectorAll('a[data-wa]').length === 3")
+    page.goto("http://front.test/" + at + query, wait_until="load")
+    if at == "noa":
+        page.wait_for_function("document.querySelectorAll('a[data-wa]').length === 3")
     return page, errors, opened, sent
+
+
+def terms_links(browser, query):
+    """What the terms page shows for this address: the heading, whether the other offer shows, and where its links lead."""
+    page, errors, _, _ = open_page(browser, query, at="terms")
+    seen = page.evaluate("""() => ({
+        title: document.querySelector('h1').textContent,
+        other: !document.getElementById('standard-terms').hidden,
+        links: [...document.querySelectorAll('main a')].filter(a => a.offsetParent).map(a => a.getAttribute('href')),
+    })""")
+    assert not errors, errors
+    page.close()
+    return seen
 
 
 def main():
@@ -89,6 +103,16 @@ def main():
             page.locator("a[data-wa]").nth(2).click()
         assert parse_qs(urlsplit(opened[0]).query)["text"][0] == "היי נועה, חזרתי מהאתר. העסק שלי: קפה נחת", opened
         assert not errors, errors
+        page.close()
+        # 5. The terms link Noa sends in a chat shows her terms alone, and every link on it leads back to her page
+        #    marked as a return from that chat. The link on her landing page still leads back to the page as it was.
+        chat = terms_links(browser, "?from=chat")
+        assert chat == {"title": "תנאי ההזמנה עם נועה", "other": False,
+                        "links": ["/noa?from=chat", "/noa?from=chat#cta", "/noa?from=chat"]}, chat
+        site = terms_links(browser, "?offer=noa")
+        assert site == {"title": "תנאי ההזמנה עם נועה", "other": False, "links": ["/noa", "/noa#cta", "/noa"]}, site
+        plain = terms_links(browser, "")
+        assert plain["title"] == "תנאי ההזמנה" and plain["other"] and plain["links"][0] == "/", plain
         browser.close()
     print("noa landing ui: ok")
 

@@ -65,7 +65,7 @@ async function say(text,from=a) {
 const lastDraft=async()=>(await sql(`SELECT noa_draft_code,noa_brief_quote,noa_action_quote,noa_sales_review,body FROM wa_messages
   WHERE direction='out' AND noa_draft_code IS NOT NULL ORDER BY created_at DESC LIMIT 1`))[0];
 
-test('the page carries no tool flow and no owner name, and names the samples link',()=>{
+test('the page carries no tool flow, no owner name and no samples link, and names her terms and site links',()=>{
   const text=pageText();
   assert.doesNotMatch(text,/front_sales|action=|save_customer|\{\{|אלון/u);
   assert.match(text,/חשבונית את לא מזכירה/u);
@@ -73,7 +73,10 @@ test('the page carries no tool flow and no owner name, and names the samples lin
   assert.match(text,/חבילה של כמה פרסומות את לא מציעה/u);
   assert.doesNotMatch(text,/1,490|שלוש פרסומות/u);
   assert.equal((text.match(/^• חושש/gmu)||[]).length,9);
-  assert.match(text,/https:\/\/front\.test\/#work/u);
+  // No samples link for now, and the terms link is the one that shows her offer alone.
+  assert.doesNotMatch(text,/#work|SAMPLES/u);
+  assert.match(text,/אין לך קישור לדוגמאות/u);
+  assert.ok(text.includes('תנאי ההזמנה המלאים: https://front-studio.vercel.app/terms?from=chat.'));
   assert.match(text,/יש לך קטן\?/u);
   // The link to the site is for a customer who asks for one, and it is the only new address she may write.
   assert.equal(siteLink(),'https://front.test/noa?from=chat');
@@ -85,13 +88,17 @@ test('the facts check passes an ordinary reply and names each invented fact',()=
   const ok=reply=>assert.deepEqual(pageIssues(page(reply) && {...page(reply),action:'',ownerNote:''},{customerText:'מוכר פיצה ב־35 ₪',draftCode:'AB12CD34EF'}),[]);
   ok({message:'590 ₪ במקום 990, מחיר לעשרת העסקים הראשונים. איך קוראים לעסק?'});
   ok({message:'פיצה ב־35 ₪? כתוב לי: מאשר את התסריט AB12CD34EF'});
-  ok({message:'התנאים כאן: https://front-studio.vercel.app/terms. דוגמאות: https://front.test/#work'});
+  ok({message:'התנאים כאן: https://front-studio.vercel.app/terms?from=chat. ומה שחסר שם, שאל אותי כאן.'});
+  ok({message:'התנאים כאן: https://front.test/terms?from=chat'});
   ok({message:'בטח, הנה האתר: https://front.test/noa?from=chat. אני כאן כשתחזור.'});
   const bad=(reply,pattern,context={})=>assert.match(pageIssues({...page(reply),action:'',ownerNote:''},context).join(' | '),pattern);
   bad({message:'הנה הקישור: https://front-studio.vercel.app/noa-order#w=abc'},/קישור/u);
   // Only the exact link from the page: another page of the site, or the same page on another host, is still refused.
   bad({message:'האתר: https://front.test/noa-test'},/כתובת שאסור לכתוב/u);
   bad({message:'האתר: https://evil.example/noa?from=chat'},/כתובת שאסור לכתוב/u);
+  // The home page's samples and the terms page with the other offer are no longer hers to send.
+  bad({message:'דוגמאות: https://front.test/#work'},/כתובת שאסור לכתוב/u);
+  bad({message:'התנאים כאן: https://front-studio.vercel.app/terms.'},/כתובת שאסור לכתוב/u);
   bad({message:'בשבילך 490 ₪'},/סכום/u);
   bad({message:'שלוש פרסומות יוצאות 1,490 ₪.'},/סכום שלא מופיע בעמוד/u);
   bad({message:'נשארו רק 3 מקומות במחיר הזה'},/מקומות/u);
