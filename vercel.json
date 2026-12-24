@@ -4,7 +4,7 @@
   "crons": [
     {
       "path": "/api/cron/noa-spend",
-      "schedule": "57 * * * *"
+      "schedule": "42 * * * *"
     },
     {
       "path": "/api/cron/meta-flush",

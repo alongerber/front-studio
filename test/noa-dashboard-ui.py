@@ -107,6 +107,16 @@ def check(browser, width):
     assert "חסרה הרשאת קריאה" in page.locator("#syncState").inner_text()
     assert "60 ₪" in page.locator("#registrationGoal").inner_text()
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    report["sync"]["state"]="waiting"
+    for index, ad in enumerate(report["registered"]):
+        ad["pending"]=dict(since="2026-01-01", until="2026-01-02",spend_ils=None if index else "0.00")
+    page.locator("#refresh").click()
+    page.get_by_text("אין סכום בדוח מטא", exact=True).first.wait_for()
+    costs=page.locator("#registeredAds td:last-child").all_inner_texts()
+    assert "0 ₪" in costs[0] and "מחוץ לחישוב הניסוי" in costs[0]
+    assert costs[1:]==["אין סכום בדוח מטא"]*3
+    assert "4 מתוך 4" in page.locator("#syncState").inner_text()
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     assert not errors, errors
     page.close()
 

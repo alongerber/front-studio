@@ -34,6 +34,7 @@ test('hourly read-only sync on isolated Postgres, four-way reconciliation and sa
   const start=Math.floor(Date.now()/hour)*hour-3*hour+120000;
   const starts=ids.map((id,i)=>start+i*hour);
   let mode='off', queries=0;
+  const probes=[];
   globalThis.fetch=async (url,options)=>{
     assert.equal(options.method,'GET');
     assert.equal(options.redirect,'error');
@@ -44,12 +45,22 @@ test('hourly read-only sync on isolated Postgres, four-way reconciliation and sa
     if(mode==='denied') return Response.json({error:{code:200,message:'fixture'}},{status:403});
     if(campaign_id==='act_'+account_id)
       return Response.json({account_id,currency:mode==='wrong'?'USD':'ILS',timezone_name:'UTC'});
+    const parent=ids.find(id=>Object.hasOwn(campaigns[id].ads,campaign_id));
+    if(parent) {
+      assert.equal(path,'insights');
+      assert.equal(url.searchParams.get('level'),'ad');
+      const {since,until}=JSON.parse(url.searchParams.get('time_range'));
+      probes.push(campaign_id);
+      return Response.json({data:mode==='off'?[]:[{account_id,campaign_id:parent,ad_id:campaign_id,
+        date_start:since,date_stop:until,account_currency:'ILS',spend:'0.00',impressions:'0'}]});
+    }
     const i=ids.indexOf(campaign_id);
     assert.ok(i>=0);
     const ads=Object.keys(campaigns[campaign_id].ads);
     if(!path) return Response.json({id:campaign_id,account_id,effective_status:mode==='off'?'PAUSED':'ACTIVE',
       created_time:new Date(start-hour).toISOString()});
     if(path==='ads') return Response.json({data:ads.map(id=>({id,campaign_id,account_id}))});
+    if(path==='activities' && mode==='noHistory') return Response.json({error:{code:200}},{status:403});
     if(path==='activities') return Response.json({data:mode==='off'||mode==='unknown'||(mode==='one'&&i)?
       []:[event(campaign_id,starts[i])]});
     assert.equal(path,'insights');
@@ -68,8 +79,13 @@ test('hourly read-only sync on isolated Postgres, four-way reconciliation and sa
     return (await syncNoaSpend()).state;
   };
   assert.equal((await (await GET(request())).json()).state,'waiting');
+  assert.deepEqual(probes.sort(),ids.flatMap(id=>Object.keys(campaigns[id].ads)).sort());
+  assert.ok((await campaignOverview()).registered.every(a=>a.pending.spend_ils===null && a.spend_ils===null));
   assert.equal((await syncNoaSpend()).state,'duplicate');
+  assert.equal(await poll('noHistory'),'history_unavailable');
+  assert.ok((await campaignOverview()).registered.every(a=>a.pending.spend_ils==='0.00' && !a.starts_at));
   assert.equal(await poll('unknown'),'awaiting_evidence');
+  assert.ok((await campaignOverview()).registered.every(a=>a.pending.spend_ils==='0.00' && a.spend_ils===null));
   assert.equal(queries,0);
   assert.equal(await poll('one'),'awaiting_evidence');
   assert.equal((await campaignOverview()).registered.filter(a=>a.starts_at).length,2);

@@ -512,6 +512,14 @@ function renderRegistration(data) {
     const spend=ad.latest_ils ?? ad.spend_ils;
     const cost=element('td',spend == null ? 'טרם דווח' : money(spend));
     if (ad.latest_at) cost.append(element('small','עד '+when(ad.latest_at)));
+    if (ad.pending) {
+      const raw=ad.pending.spend_ils;
+      if (raw==null) cost.textContent='אין סכום בדוח מטא';
+      else {
+        cost.textContent=money(Number(raw));
+        cost.append(element('small',ad.pending.since+' – '+ad.pending.until+' · מחוץ לחישוב הניסוי'));
+      }
+    }
     row.append(name,id,cost);
     body.append(row);
   }
@@ -523,15 +531,18 @@ function renderRegistration(data) {
     : 'ההוצאות בשקלים לפי דוח מטא, עד מועד החיתוך המוצג בהשוואה.';
   const sync = data.sync;
   const statuses = {
+    history_unavailable:'הוצאות נבדקו, היסטוריית ההפעלה אינה זמינה',
     running:'הבדיקה מתבצעת', waiting:'ממתינים להפעלה', awaiting_evidence:'חסר תיעוד לשעת ההפעלה בפועל',
     incomplete:'חסרים נתוני הוצאה במטא', mismatch:'סכומי המודעות והקמפיין אינם תואמים',
     access_required:'חסרה הרשאת קריאה לחשבון הפרסום במטא', mapping:'שיוך המודעות לא אומת',
     account:'חשבון המודעות או המטבע לא אומתו', synced:'ההוצאות עודכנו', complete:'חלונות המדידה הסתיימו',
     boundary:'אי אפשר להפריד את ההוצאה בשעה האחרונה לפי שעת הסיום המדויקת'
   };
+  const pending=data.registered.filter(a=>a.pending);
   const stale = sync && Date.now()-Date.parse(sync.started_at)>90*60000;
   byId('syncState').textContent = ['בדיקה שעתית במטא',
     sync ? (statuses[sync.state] || 'בדיקת הנתונים נכשלה') : 'ממתינים לבדיקה ראשונה',
+    pending.length>0 && 'דוחות שנבדקו לפני אימות הפעלה במטא · '+pending.length+' מתוך 4',
     sync && 'ניסיון אחרון '+when(sync.started_at), stale && 'העדכון מתעכב',
     sync?.last_success_at && 'דוח הוצאות אחרון '+when(sync.last_success_at)].filter(Boolean).join(' · ');
   if (data.issue === 'activation') byId('flightDates').textContent = 'הרישום נבדק ב־' + when(data.generated_at) + ' · שעון ישראל';
