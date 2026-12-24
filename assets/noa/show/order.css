@@ -103,3 +103,9 @@
   .customer .order-card {display:none}
   #timeline {font-size:clamp(.72rem,3.45vw,.87rem)}
 }
+
+/* Payment look (pay.css) adds these parts; without it the page reads as before. */
+.pay-hero,.pay-copy,.pay-slip {display:contents}
+.pay-noa,.pay-sub,.pay-cta,.pay-line {display:none}
+#form-msg:empty,#pay-note:empty {display:none}
+#form-msg,#pay-note {color:var(--muted);font-size:1rem;line-height:1.5}
