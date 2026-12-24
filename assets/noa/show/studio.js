@@ -1,9 +1,9 @@
+import { websiteArm } from '../experiment.js';
 const id = value => document.getElementById(value);
 const query = new URLSearchParams(location.search);
 const test = query.get('test') === '1' || query.get('utm_source') === 'qa';
 const channel = window.FRONT?.noaChannel || 'site_other';
-const taggedArm = query.get('utm_content') === 'noa_hook_a' ? 'site_ad_a' : query.get('utm_content') === 'noa_hook_b' ? 'site_ad_b' : null;
-const sourceChannel = channel === 'site_ad' && query.get('utm_campaign') === 'front_noa_website' && /^\d{5,22}$/.test(query.get('ad_id') || '') && taggedArm ? taggedArm : channel;
+const sourceChannel = websiteArm(query, channel) || channel;
 const entryMessages = {
   site_ad: 'היי נועה, הגעתי מהמודעה דרך האתר. העסק שלי: ',
   site_ad_a: 'היי נועה, הגעתי מהמודעה דרך האתר (א). העסק שלי: ',

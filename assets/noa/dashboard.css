@@ -79,3 +79,26 @@ a,button,summary{font:inherit}a{color:inherit;text-underline-offset:4px}button,s
 .campaign-matrix{overflow-x:auto}
 .campaign-matrix table{min-width:620px}
 .campaign-matrix th:first-child{width:27%}
+
+#registration{margin-bottom:22px}
+#registration header{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+#registration h2{margin:0}
+#registrationGoal{color:var(--accent);background:#f7eee7;border-radius:6px;padding:5px 10px;font-size:14px;font-weight:600}
+#registration th:first-child{width:39%;padding-inline-start:12px}
+#registration th:nth-child(2){width:36%}
+#registeredAds th{font-weight:700}
+#registeredAds small{display:block;font-weight:400;color:var(--muted);font-size:13px}
+#registeredAds bdi{font-variant-numeric:tabular-nums;white-space:nowrap}
+#registeredAds td:nth-child(2){font:15px Arial,sans-serif}
+@media(max-width:650px){
+  #registration table,#registration tbody{display:block}
+  #registration thead{display:block}
+  #registration tr{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px;padding:10px 6px}
+  #registration tr+tr{border-top:1px solid var(--line)}
+  #registration th,#registration td{padding:0!important;width:auto!important;border:0}
+  #registration thead th:nth-child(2){display:none}
+  #registration tbody td:nth-child(2){text-align:right;grid-column:1;grid-row:2;font-size:13px}
+  #registration tbody td:nth-child(2):before{content:'מודעה ';color:var(--muted)}
+  #registeredAds small{font-size:12px}
+  #registeredAds td:last-child{grid-column:2;grid-row:1/3}
+}

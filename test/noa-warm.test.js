@@ -831,3 +831,18 @@ test('a brand risk can be answered without repeating AI disclosure, while the in
   assert.equal(await say('مرحبا، عندي محل ورد'),'أنا نوعا من FRONT. شو نوع الورود اللي بتبيعها؟');
   assert.equal((await sql("SELECT count(*)::int AS n FROM wa_checkout_links"))[0].n,0);
 });
+
+test('QA ad referral with production prefill is excluded without granting tester access', async()=>{
+  await say(site);
+  await sql(`INSERT INTO noa_media_flights(environment,campaign,channel,starts_at,ends_at,budget_ils,delivery,checked_at)
+    VALUES ('test','qa-referral','wa_ad',now()-interval '1 hour',now()+interval '2 hours',60,'ACTIVE',now())`);
+  await sql(`INSERT INTO noa_campaign_ads(environment,campaign,ad,arm,qa)
+    VALUES ('test','qa-referral','120099990000','wa_ad_b',true)`);
+  await say('היי נועה, ראיתי את הסרטון מהסטודיו. העסק שלי: וילה למסיבות רווקים',b,
+    {source_type:'ad',source_id:'120099990000',headline:'נועה 590'},'qa-enter');
+  assert.equal((await sql("SELECT is_test FROM wa_messages WHERE id='qa-enter'"))[0].is_test,true);
+  assert.equal((await sql('SELECT is_test FROM wa_chats WHERE contact_id=$1',[b]))[0].is_test,false);
+  await say('תכתבי תסריט',b);
+  const data=await campaignOverview();
+  assert.equal(data.routes.find(r=>r.channel==='wa_ad').contacts,0);
+});

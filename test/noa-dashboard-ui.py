@@ -84,6 +84,28 @@ def check(browser, width):
     assert arms.locator("tr").first.locator("td").all_inner_texts() == ["—", "—"]
     assert "50%" in arms.inner_text()
     assert all(word not in page.locator("body").inner_text() for word in ["NaN", "Infinity"])
+    report.update(fixture())
+    report["flights"].append(dict(report["flights"][0], channel="wa_ad", campaign="wa",
+                                  has_arms=True, experiment="fixture", starts_at="2026-01-01T06:10:00Z"))
+    report["routes"].extend([dict(row, channel=row["channel"].replace("site_", "wa_"))
+                             for row in report["routes"]])
+    page.locator("#refresh").click()
+    page.get_by_text("סרטון מול מסלול · ארבעת תאי הניסוי", exact=True).wait_for()
+    assert arms.locator("tr").nth(1).locator("td").all_inner_texts() == ["ביעד", "ביעד", "מעל היעד", "מעל היעד"]
+    page.get_by_text("לכל המספרים, כולל עלות לפנייה", exact=True).click()
+    assert "הפעלה בפועל" in page.locator("#comparison").inner_text()
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    report.update(flights=[], routes=[], issue="activation", currency="ILS", target_ils=60,
+                  registered=[dict(arm=arm, ad=str(100000000000000000+i), campaign="100000000000000010", spend_ils=None)
+                              for i, arm in enumerate(["wa_ad_a", "site_ad_a", "wa_ad_b", "site_ad_b"])])
+    page.locator("#refresh").click()
+    page.get_by_text("ממתינים לאימות ההפעלה", exact=False).wait_for()
+    assert page.locator("#report").is_hidden()
+    assert "72" in page.locator("#notice").inner_text()
+    assert page.locator("#registeredAds tr").count() == 4
+    assert page.locator("#registeredAds td:last-child").all_inner_texts() == ["טרם דווח"]*4
+    assert "60 ₪" in page.locator("#registrationGoal").inner_text()
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     assert not errors, errors
     page.close()
 

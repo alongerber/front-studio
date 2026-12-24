@@ -1,0 +1,60 @@
+{
+  "account_id": "2099510930803463",
+  "currency": "ILS",
+  "source": "meta_delivery",
+  "is_test": false,
+  "checked_at": null,
+  "metrics_at": null,
+  "campaigns": [
+    {
+      "campaign": "120253770359450391",
+      "activated_at": null,
+      "delivery": null,
+      "is_test": false,
+      "from": null,
+      "until": null,
+      "spend_ils": null,
+      "ads": [
+        {
+          "ad": "120253770359440391",
+          "qa": false,
+          "from": null,
+          "until": null,
+          "spend_ils": null
+        },
+        {
+          "ad": "120253770446600391",
+          "qa": false,
+          "from": null,
+          "until": null,
+          "spend_ils": null
+        }
+      ]
+    },
+    {
+      "campaign": "120253770514270391",
+      "activated_at": null,
+      "delivery": null,
+      "is_test": false,
+      "from": null,
+      "until": null,
+      "spend_ils": null,
+      "ads": [
+        {
+          "ad": "120253770514260391",
+          "qa": false,
+          "from": null,
+          "until": null,
+          "spend_ils": null
+        },
+        {
+          "ad": "120253770540820391",
+          "qa": false,
+          "from": null,
+          "until": null,
+          "spend_ils": null
+        }
+      ]
+    }
+  ]
+}

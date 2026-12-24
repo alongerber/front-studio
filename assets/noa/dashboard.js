@@ -387,6 +387,8 @@ function renderEconomics(data) {
   fill('routeCosts',routes);
   fill('armCosts',arms);
   const notes = [];
+  if (new Set(data.flights.map(f=>Date.parse(f.starts_at))).size > 1)
+    notes.push('הקמפיינים הופעלו בזמנים שונים. לכל מסלול חלון משלו.');
   if (routes.every(Boolean) && Date.parse(routes[0].cutoff) !== Date.parse(routes[1].cutoff))
     notes.push('מועדי הדיווח שונים. יש להשוות רק אחרי עדכון לאותו מועד.');
   if (routes.some(m => m && m.spend_ils == null))
@@ -485,10 +487,50 @@ function renderMarket() {
 }
 byId('marketScope').addEventListener('change',renderMarket);
 
+function renderRegistration(data) {
+  const panel = byId('registration'), body = byId('registeredAds');
+  panel.hidden = true;
+  body.replaceChildren();
+  if (data.registered?.length !== 4 || data.currency !== 'ILS') return;
+  const labels = {
+    wa_ad_a: 'סטודיו · וואטסאפ', site_ad_a: 'סטודיו · אתר',
+    wa_ad_b: 'שטיפת רכב · וואטסאפ', site_ad_b: 'שטיפת רכב · אתר'
+  };
+  for (const [arm, label] of Object.entries(labels)) {
+    const ad = data.registered.find(row => row.arm === arm);
+    if (!ad) return;
+    const row = element('tr'), name = element('th',label), id = element('td');
+    name.scope = 'row';
+    const campaign = element('bdi',ad.campaign);
+    campaign.dir = 'ltr';
+    name.append(element('small','קמפיין '));
+    name.lastChild.append(campaign);
+    const code = element('bdi',ad.ad);
+    code.dir = 'ltr';
+    id.append(code);
+    row.append(name,id,element('td',ad.spend_ils == null ? 'טרם דווח' : money(ad.spend_ils)));
+    body.append(row);
+  }
+  byId('registrationGoal').textContent = 'יעד גיוס לקוח משלם חדש · ' + money(data.target_ils);
+  byId('registrationNote').textContent = data.registered.some(a=>a.spend_ils == null)
+    ? 'טרם התקבל דוח הוצאות מלא ומאומת ממטא. הוצאה חסרה נשארת ריקה בחישוב עלות הגיוס.'
+    : 'ההוצאות בשקלים לפי דוח מטא, עד מועד החיתוך המוצג בהשוואה.';
+  if (data.issue === 'activation') byId('flightDates').textContent = 'הרישום נבדק ב־' + when(data.generated_at) + ' · שעון ישראל';
+  panel.hidden = false;
+}
+
 function render(data) {
+  byId('flightDates').textContent='';
+  renderRegistration(data);
   if (!data.flights.length) {
-    byId('report').hidden=true;byId('flightDates').textContent='';
-    byId('notice').textContent=data.issue==='overlap' ? 'יש קמפיינים חופפים באותו מסלול. אי אפשר לשייך את התוצאות לכל קמפיין בנפרד.' : 'עדיין אין קמפיין של נועה להצגה.';return;
+    byId('report').hidden=true;
+    const issues = {
+      overlap: 'יש קמפיינים חופפים באותו מסלול. אי אפשר לשייך את התוצאות לכל קמפיין בנפרד.',
+      activation: 'ממתינים לאימות ההפעלה בפועל של שני הקמפיינים. חלון המדידה של כל מסלול מתחיל בהפעלה ונמשך 72 שעות.',
+      mapping: 'חסר שיוך מאומת לאחת מארבע המודעות או שזוהתה בדיקה. ההשוואה מושהית.'
+    };
+    byId('notice').textContent=issues[data.issue] || 'עדיין אין קמפיין של נועה להצגה.';
+    return;
   }
   const routes=['site_ad','wa_ad'];
   const flights=routes.map(k=>data.flights.find(f=>f.channel===k));
@@ -508,6 +550,10 @@ function render(data) {
   renderInsights(results,data.traffic);
   const table=byId('comparison');table.replaceChildren();
   addRow(table,'מצב המודעה',flights.map(state),true);
+  if (observed.some(f=>f.experiment)) {
+    addRow(table,'הפעלה בפועל',flights.map(f=>f ? when(f.starts_at) : '—'));
+    addRow(table,'סיום 72 שעות',flights.map(f=>f ? when(f.ends_at) : '—'));
+  }
   addRow(table,'הוצאה',flights.map(f=>f?.spend_ils==null?'טרם דווח':money(f.spend_ils)));
   addRow(table,'פעמים שהמודעה הוצגה',flights.map(f=>count(f?.impressions)));
   addRow(table,'אנשים שפנו בוואטסאפ',results.map(r=>count(r?.contacts)));
@@ -545,7 +591,7 @@ async function refresh() {
     if(!response.ok) throw new Error('report_unavailable');
     render(await response.json());
   } catch {
-    byId('notice').textContent=byId('report').hidden?'הנתונים לא נטענו. אפשר לנסות שוב בלחיצה על ״רענון נתונים״.':'הרענון לא הצליח. מוצגים הנתונים מהבדיקה הקודמת.';
+    byId('notice').textContent=byId('report').hidden && byId('registration').hidden?'הנתונים לא נטענו. אפשר לנסות שוב בלחיצה על ״רענון נתונים״.':'הרענון לא הצליח. מוצגים הנתונים מהבדיקה הקודמת.';
   } finally {button.disabled=false;button.textContent='רענון נתונים';}
 }
 byId('refresh').addEventListener('click',refresh);

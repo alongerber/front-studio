@@ -1,20 +1,19 @@
+import { websiteArm } from '../experiment.js';
 const params = new URLSearchParams(location.search);
 const test = params.get('test') === '1' || params.get('utm_source') === 'qa';
 const inputs = [...document.querySelectorAll('[data-biz]')];
 const labels = [...document.querySelectorAll('.js-name')];
 const links = [...document.querySelectorAll('a[data-wa]')];
 const channel = window.FRONT?.noaChannel || 'site_other';
-const arm = params.get('utm_content');
-const hasTaggedAd = channel === 'site_ad' && params.get('utm_campaign') === 'front_noa_website' &&
-  /^\d{5,22}$/.test(params.get('ad_id') || '');
+const arm = websiteArm(params, channel);
 const messages = {
   site_ad: 'היי נועה, הגעתי מהמודעה דרך האתר. העסק שלי: ',
   site_direct: 'היי נועה, הגעתי לאתר שלך. העסק שלי: ',
   site_other: 'היי נועה, אשמח לתסריט. העסק שלי: '
 };
 let message = messages[channel] || messages.site_other;
-if (hasTaggedAd && arm === 'noa_hook_a') message = 'היי נועה, הגעתי מהמודעה דרך האתר (א). העסק שלי: ';
-if (hasTaggedAd && arm === 'noa_hook_b') message = 'היי נועה, הגעתי מהמודעה דרך האתר (ב). העסק שלי: ';
+if (arm === 'site_ad_a') message = 'היי נועה, הגעתי מהמודעה דרך האתר (א). העסק שלי: ';
+if (arm === 'site_ad_b') message = 'היי נועה, הגעתי מהמודעה דרך האתר (ב). העסק שלי: ';
 
 function updateBusiness(value) {
   const name = value.trim();
