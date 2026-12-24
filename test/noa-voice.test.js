@@ -1,0 +1,186 @@
+import { beforeEach, afterEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
+import { freshDb, sql, call, pg } from './helpers.js';
+import { POST as inbound } from '../api/whatsapp/inbound.js';
+import { mediaReply, wordsPlease } from '../lib/whatsapp.js';
+import { voiceMark, voiceNoteText } from '../lib/noa-voice.js';
+import { approvedDraftCode, isPlainYes, isOptOut } from '../lib/noa-warm.js';
+
+const site='היי נועה, הגעתי מהמודעה דרך האתר (ב). העסק שלי: וילה למסיבות רווקים';
+const answer='מוסך בחיפה. על מה הכי בא לך שיתקשרו יותר?';
+const a='972500008001', b='972500008002';
+const recordingBytes=Buffer.from('OggS-voice-note');
+let sent, calls, heard, lookups, downloads, original, seq, transcript, media, fetched;
+beforeEach(async t => {
+  await freshDb();
+  for (const key of ['NOA_MODEL','NOA_DAILY_MODEL_CALLS','NOA_VOICE','NOA_VOICE_MODEL','NOA_VOICE_BACKUP_MODEL']) {
+    const previous=process.env[key];
+    delete process.env[key];
+    t.after(()=>{ if (previous===undefined) delete process.env[key]; else process.env[key]=previous; });
+  }
+  Object.assign(process.env,{NOA_WARM_FLOW:'true',NOA_BRAIN:'page',AI_GATEWAY_API_KEY:'mock-only',WA_MODE:'live',WA_PHONE_ID:'12345',WA_CONNECTION_ID:'connection-1',
+    WA_META_TOKEN:'fake-meta',WA_FORWARD_SECRET:'forward-test',WA_ELEVENLABS_REPLY_SECRET:'test-only-secret'});
+  sent=[];calls=[];heard=[];lookups=[];downloads=[];fetched=[];seq=0;original=globalThis.fetch;
+  transcript=()=>Response.json({text:'  יש לי\n מוסך  בחיפה ',segments:[],language:'he',durationInSeconds:4.2,warnings:[]});
+  media=()=>Response.json({url:'https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=1',mime_type:'audio/ogg; codecs=opus',file_size:recordingBytes.length,id:'aud-1'});
+  globalThis.fetch=async(url,opts={})=>{
+    const u=new URL(String(url));fetched.push(u.hostname+u.pathname);
+    if (u.hostname==='ai-gateway.vercel.sh' && u.pathname==='/v4/ai/transcription-model') {
+      heard.push({headers:opts.headers,body:JSON.parse(opts.body)});
+      return transcript(opts.headers['ai-model-id']);
+    }
+    if (u.hostname==='ai-gateway.vercel.sh') {
+      const payload=JSON.parse(opts.body);
+      if (payload.response_format.json_schema.name!=='noa_page_reply') return Response.json({choices:[{message:{content:JSON.stringify({issues:[],replacement:''})},finish_reason:'stop'}]});
+      calls.push(payload);
+      return Response.json({choices:[{message:{content:JSON.stringify({script:'',message:answer,business:'',call_to_action:'',owner_note:''})},finish_reason:'stop'}]});
+    }
+    if (u.hostname==='graph.facebook.com' && u.pathname.endsWith('/messages')) {
+      const payload=JSON.parse(opts.body);sent.push(payload);
+      return Response.json({messages:[{id:'mock-out-'+sent.length}]});
+    }
+    if (u.hostname==='graph.facebook.com') { lookups.push({path:u.pathname,headers:opts.headers}); return media(); }
+    if (u.hostname==='lookaside.fbsbx.com') { downloads.push({headers:opts.headers}); return new Response(recordingBytes,{headers:{'content-type':'audio/ogg'}}); }
+    return original(url,opts);
+  };
+});
+afterEach(async()=>{
+  globalThis.fetch=original;
+  for(const key of ['NOA_WARM_FLOW','NOA_BRAIN','AI_GATEWAY_API_KEY','WA_MODE','WA_PHONE_ID','WA_FORWARD_SECRET','WA_META_TOKEN',
+    'WA_CONNECTION_ID','WA_ELEVENLABS_REPLY_SECRET','WA_TESTER_PHONES']) delete process.env[key];
+  await pg.close();
+});
+async function forward(fields,id='voice-in-'+(++seq)) {
+  const t=String(Math.floor(Date.now()/1000));
+  const raw=JSON.stringify({id,event:'messages',connection:{id:'connection-1'},value:{metadata:{phone_number_id:'12345'},...fields(id,t)}});
+  const signature=createHmac('sha256','forward-test').update(t+'.'+raw).digest('hex');
+  const res=await call(inbound,'POST','/api/whatsapp/inbound',{raw,headers:{'x-ec-signature':'t='+t+',v1='+signature}});
+  assert.equal(res.status,200,JSON.stringify(res.data));
+}
+const say=(text,from=a)=>forward((key,t)=>({messages:[{id:key,from,type:'text',timestamp:t,text:{body:text}}]}));
+const voice=(from=a,id,audio={id:'aud-1',voice:true,mime_type:'audio/ogg; codecs=opus'})=>
+  forward((key,t)=>({messages:[{id:key,from,type:'audio',timestamp:t,audio}]}),id);
+const other=(type,extra={},from=a)=>forward((key,t)=>({messages:[{id:key,from,type,timestamp:t,...extra}]}));
+const lastIn=async(from=a)=>(await sql("SELECT body,status FROM wa_messages WHERE contact_id=$1 AND direction='in' ORDER BY created_at DESC, id DESC LIMIT 1",[from]))[0];
+
+test('a voice note in a chat Noa is answering is transcribed and answered like a written message',async()=>{
+  await say(site);
+  const before={sent:sent.length,calls:calls.length};
+  await voice();
+  assert.equal(lookups.length,1);assert.equal(lookups[0].path,'/v25.0/aud-1');assert.equal(lookups[0].headers.authorization,'Bearer fake-meta');
+  assert.equal(downloads.length,1);assert.equal(downloads[0].headers.authorization,'Bearer fake-meta');
+  assert.equal(heard.length,1);
+  assert.equal(heard[0].headers['ai-model-id'],'elevenlabs/scribe-v2');
+  assert.equal(heard[0].headers['ai-gateway-protocol-version'],'0.0.1');
+  assert.equal(heard[0].headers['ai-transcription-model-specification-version'],'4');
+  assert.equal(heard[0].headers.authorization,'Bearer mock-only');
+  assert.deepEqual(heard[0].body,{audio:recordingBytes.toString('base64'),mediaType:'audio/ogg'});
+  const row=await lastIn();
+  assert.equal(row.body,voiceMark+'יש לי מוסך בחיפה');
+  assert.notEqual(row.status,'unsupported');
+  // Noa's model read the words, and her answer went out: not a canned "write it please".
+  assert.equal(calls.length,before.calls+1);
+  assert.ok(JSON.stringify(calls.at(-1).messages).includes('[הודעה קולית] יש לי מוסך בחיפה'));
+  assert.equal(sent.length,before.sent+1);
+  assert.equal(sent.at(-1).text.body,answer);
+});
+
+test('the same voice note delivered twice is transcribed once',async()=>{
+  await say(site);
+  await voice(a,'same-note');await voice(a,'same-note');
+  assert.equal(heard.length,1);
+});
+
+test('words that were only spoken never approve, and a spoken stop is honoured',async()=>{
+  assert.equal(isPlainYes(voiceMark+'כן'),false);
+  assert.equal(isPlainYes(voiceMark+'מאשר'),false);
+  assert.equal(approvedDraftCode(voiceMark+'מאשר את התסריט ABCDEF1234'),null);
+  assert.equal(isOptOut(voiceMark+'הסר'),false);
+  await say(site);
+  transcript=()=>Response.json({text:'הסר אותי',durationInSeconds:1});
+  const before=sent.length;
+  await voice();
+  const [chat]=await sql('SELECT opted_out_at FROM wa_chats WHERE contact_id=$1',[a]);
+  assert.ok(chat.opted_out_at);
+  assert.equal((await lastIn()).status,'held');
+  assert.equal(sent.length,before);
+});
+
+test('when the first model cannot read the recording the second one is asked',async()=>{
+  await say(site);
+  transcript=model=>model==='elevenlabs/scribe-v2' ? Response.json({error:'unsupported'},{status:400}) : Response.json({text:'מספרה בעכו'});
+  await voice();
+  assert.deepEqual(heard.map(h=>h.headers['ai-model-id']),['elevenlabs/scribe-v2','google/gemini-3.5-transcribe']);
+  assert.equal((await lastIn()).body,voiceMark+'מספרה בעכו');
+});
+
+test('a recording that cannot be read is answered once, then once in other words, then left to the owner',async()=>{
+  await say(site);
+  transcript=()=>Response.json({error:'down'},{status:500});
+  let n=sent.length;
+  await voice();assert.equal(sent.length,n+1);assert.equal(sent.at(-1).text.body,wordsPlease.audio[0]);
+  assert.equal((await lastIn()).body,null);
+  await voice();assert.equal(sent.length,n+2);assert.equal(sent.at(-1).text.body,wordsPlease.audio[1]);
+  await voice();assert.equal(sent.length,n+2);
+  // Once the customer writes, the count starts again.
+  await say('יש לי מוסך');n=sent.length;
+  await voice();assert.equal(sent.length,n+1);assert.equal(sent.at(-1).text.body,wordsPlease.audio[0]);
+  // An empty transcript is a failure too, never an empty message to Noa.
+  await say('ועוד משהו');n=sent.length;
+  transcript=()=>Response.json({text:'  '});
+  await voice();assert.equal(sent.at(-1).text.body,wordsPlease.audio[0]);
+});
+
+test('a recording that is too long is never downloaded, and one from a foreign address is never fetched',async()=>{
+  await say(site);
+  media=()=>Response.json({url:'https://lookaside.fbsbx.com/x',mime_type:'audio/ogg',file_size:3*1024*1024});
+  await voice();
+  assert.equal(downloads.length,0);assert.equal(heard.length,0);
+  assert.equal(sent.at(-1).text.body,wordsPlease.long[0]);
+  await say('רגע');
+  media=()=>Response.json({url:'https://example.com/recording.ogg',mime_type:'audio/ogg',file_size:10});
+  await voice();
+  assert.ok(!fetched.some(f=>f.startsWith('example.com')));
+  assert.equal(heard.length,0);
+  assert.equal(sent.at(-1).text.body,wordsPlease.audio[0]);
+  await say('שוב');
+  media=()=>Response.json({error:{code:100}},{status:400});
+  await voice();
+  assert.equal(sent.at(-1).text.body,wordsPlease.audio[0]);
+});
+
+test('voice notes are transcribed only where Noa is already answering, and can be switched off',async()=>{
+  await voice(b);
+  assert.equal(lookups.length,0);assert.equal(heard.length,0);
+  assert.equal(sent.at(-1).text.body,wordsPlease.audio[0]);
+  await say(site);
+  process.env.NOA_VOICE='off';
+  await voice();
+  assert.equal(heard.length,0);
+  assert.equal(sent.at(-1).text.body,wordsPlease.audio[0]);
+});
+
+test('pictures keep their reply, other kinds get an honest one, and a reaction gets none',async()=>{
+  await say(site);
+  let n=sent.length;
+  await other('image',{image:{id:'img-1'}});assert.equal(sent.at(-1).text.body,mediaReply);
+  await other('image',{image:{id:'img-2'}});assert.equal(sent.at(-1).text.body,wordsPlease.media[1]);
+  await other('image',{image:{id:'img-3'}});assert.equal(sent.length,n+2);
+  await say('הנה במילים');n=sent.length;
+  await other('unsupported',{errors:[{code:131051}]});assert.equal(sent.at(-1).text.body,wordsPlease.other[0]);
+  assert.ok(!/תמונות|סרטונים/u.test(sent.at(-1).text.body));
+  await say('טוב');n=sent.length;
+  const alerts=async()=>Number((await sql("SELECT count(*)::int AS n FROM support_requests"))[0].n);
+  const alertsBefore=await alerts();
+  await other('reaction',{reaction:{message_id:'x',emoji:'👍'}});
+  assert.equal(sent.length,n);assert.equal(await alerts(),alertsBefore);
+});
+
+test('without a way to reach the gateway or Meta a voice note is reported as unread, never thrown',async()=>{
+  const key=process.env.AI_GATEWAY_API_KEY;delete process.env.AI_GATEWAY_API_KEY;
+  try { assert.deepEqual(await voiceNoteText({id:'aud-1'},''),{error:'not_configured'}); }
+  finally { process.env.AI_GATEWAY_API_KEY=key; }
+  assert.deepEqual(await voiceNoteText({},'fake-meta'),{error:'no_media_id'});
+  assert.deepEqual(await voiceNoteText({id:'../me'},'fake-meta'),{error:'no_media_id'});
+});
