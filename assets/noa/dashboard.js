@@ -613,17 +613,52 @@ function render(data) {
   byId('viewAd').hidden=!data.flights.some(f=>f.campaign==='120253469086080391');
   byId('report').hidden=false;byId('notice').textContent='';
 }
+// The private link arrives in the fragment, never in a request URL. Exchange it
+// only at the read-only endpoint. Never send it to the admin API or web storage.
+let viewKey = null;
+function readViewLink() {
+  if (!location.hash.startsWith('#view=')) return;
+  const match = /^#view=([A-Za-z0-9_-]{43})$/.exec(location.hash);
+  viewKey = match ? match[1] : '';
+  history.replaceState(null, '', location.pathname + location.search);
+}
+function setViewerMode(viewOnly) {
+  byId('adminLink').hidden = byId('adminDetail').hidden = viewOnly;
+  byId('readOnly').hidden = !viewOnly;
+}
+function accessRequired() {
+  byId('report').hidden = byId('registration').hidden = true;
+  byId('flightDates').textContent = '';
+  byId('notice').textContent = 'לצפייה ללא כניסה יש לפתוח את הקישור הפרטי ללוח של נועה.';
+  byId('signIn').hidden = false;
+  setViewerMode(false);
+}
 async function refresh() {
   const button=byId('refresh');button.disabled=true;button.textContent='מרענן…';
   try {
-    const response=await fetch('/api/admin/summary?view=noa',{credentials:'same-origin',cache:'no-store'});
-    if(response.status===401){location.replace('/admin?next=noa');return;}
+    if (viewKey === '') return accessRequired();
+    const options = {credentials:'same-origin', cache:'no-store', redirect:'error'};
+    const headers = viewKey ? {authorization:'Bearer ' + viewKey} : {};
+    let response = await fetch('/api/noa/dashboard', {...options, headers});
+    const viewOnly = response.ok;
+    if (response.status === 401 && viewKey === null) {
+      // Preserve access for an existing, separately authenticated admin.
+      response = await fetch('/api/admin/summary?view=noa', options);
+    }
+    if (response.status === 401 || response.status === 403) return accessRequired();
     if(!response.ok) throw new Error('report_unavailable');
     render(await response.json());
+    viewKey = null;
+    byId('signIn').hidden = true;
+    setViewerMode(viewOnly);
   } catch {
     byId('notice').textContent=byId('report').hidden && byId('registration').hidden?'הנתונים לא נטענו. אפשר לנסות שוב בלחיצה על ״רענון נתונים״.':'הרענון לא הצליח. מוצגים הנתונים מהבדיקה הקודמת.';
   } finally {button.disabled=false;button.textContent='רענון נתונים';}
 }
+readViewLink();
+window.addEventListener('hashchange', () => {
+  if (location.hash.startsWith('#view=')) location.reload();
+});
 byId('refresh').addEventListener('click',refresh);
 refresh();
 

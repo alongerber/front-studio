@@ -83,6 +83,14 @@
   ],
   "headers": [
     {
+      "source": "/noa-dashboard",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-store" },
+        { "key": "X-Robots-Tag", "value": "noindex, nofollow" },
+        { "key": "Content-Security-Policy", "value": "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'none'" }
+      ]
+    },
+    {
       "source": "/whatsapp-checkout",
       "headers": [
         {

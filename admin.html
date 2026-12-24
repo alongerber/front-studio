@@ -160,6 +160,11 @@ if ((view.get('view')==='noa' || location.hash==='#noa') && view.get('view')!=='
 }
 var returnToNoa = view.get('next')==='noa';
 var redeemingLink = /^#login=/.test(location.hash);
+// Older dashboard bookmarks point here. Let the viewer cookie work there too.
+if (returnToNoa && !redeemingLink && view.get('signin')!=='1') {
+  location.replace('/noa-dashboard');
+  return;
+}
 if(returnToNoa) document.querySelector('#login h1').textContent='כניסה ללוח של נועה';
 var $=function(id){return document.getElementById(id);};
 function esc(s){var t=document.createElement('span');t.textContent=s==null?'':String(s);return t.innerHTML;}

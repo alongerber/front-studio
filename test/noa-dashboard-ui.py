@@ -1,5 +1,6 @@
 """Offline UI smoke test. All network responses are synthetic or local files."""
 import os
+import secrets
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -41,6 +42,8 @@ def check(browser, width):
 
     def serve(route):
         path = urlsplit(route.request.url).path.lstrip("/")
+        if path == "api/noa/dashboard":
+            return route.fulfill(status=401)
         if path == "api/admin/summary":
             return route.fulfill(json=report)
         if path in ASSETS:
@@ -121,10 +124,74 @@ def check(browser, width):
     page.close()
 
 
+def check_view_link(browser, width):
+    # Synthetic key only. Never connect this browser to a real account.
+    key = secrets.token_urlsafe(32)
+    requests, errors = [], []
+    enabled = True
+    origin = "https://front.test"
+    page = browser.new_page(viewport={"width": width, "height": 820})
+    page.set_default_timeout(5000)
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+
+    def serve(route):
+        req = route.request
+        path = urlsplit(req.url).path.lstrip("/")
+        headers = req.all_headers()
+        requests.append((path, headers.get("authorization")))
+        assert key not in req.url and key not in headers.get("referer", "")
+        assert req.method == "GET"
+        if path == "api/noa/dashboard":
+            cookie = "__Secure-front_noa_view=" + key
+            if enabled and headers.get("authorization") == "Bearer " + key:
+                return route.fulfill(json=fixture(), headers={"Set-Cookie": cookie +
+                    "; Path=/api/noa/dashboard; Secure; HttpOnly; SameSite=Strict; Max-Age=2592000"})
+            if enabled and cookie in headers.get("cookie", ""):
+                return route.fulfill(json=fixture())
+            return route.fulfill(status=401)
+        assert "authorization" not in headers
+        if path == "api/admin/summary":
+            return route.fulfill(status=401)
+        if path == "admin":
+            return route.fulfill(path=ROOT / "admin.html")
+        if path == "noa-dashboard":
+            return route.fulfill(path=ROOT / "noa-dashboard.html", headers={
+                "Content-Security-Policy": "default-src 'self'; base-uri 'none'; frame-ancestors 'none'; object-src 'none'; form-action 'none'"})
+        if path in ASSETS:
+            return route.fulfill(path=ROOT / path)
+        route.fulfill(status=204)
+
+    page.route("**/*", serve)
+    page.goto(origin + "/noa-dashboard#view=" + key)
+    page.locator("#readOnly").wait_for()
+    assert page.url == origin + "/noa-dashboard"
+    assert page.locator("#report").is_visible()
+    assert page.locator("#adminDetail").is_hidden() and page.locator("#adminLink").is_hidden()
+    assert not page.evaluate("document.cookie || sessionStorage.length || localStorage.length")
+    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+    page.locator("#refresh").click()
+    page.locator("#refresh:enabled").wait_for()
+    page.reload()
+    page.locator("#readOnly").wait_for()
+    page.goto(origin + "/admin?next=noa")
+    page.locator("#readOnly").wait_for()
+    assert page.url == origin + "/noa-dashboard"
+    assert [a for p,a in requests if p == "api/noa/dashboard"] == ["Bearer "+key, None, None, None]
+    assert not any(p.startswith("api/admin/") for p,_ in requests)
+    enabled = False
+    page.locator("#refresh").click()
+    page.locator("#signIn").wait_for()
+    assert page.locator("#report").is_hidden() and page.locator("#registration").is_hidden()
+    assert "#view=" not in page.url
+    assert not errors, errors
+    page.close()
+
+
 if __name__ == "__main__":
     with sync_playwright() as playwright:
         browser = playwright.chromium.launch(executable_path=os.environ.get("CHROMIUM_PATH"))
         for width in (360, 1280):
             check(browser, width)
+            check_view_link(browser, width)
             print(f"Dashboard passed at {width}px")
         browser.close()

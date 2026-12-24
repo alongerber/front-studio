@@ -4,13 +4,14 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#f5f5f2"><title>הקמפיינים של נועה · FRONT</title>
-<link rel="stylesheet" href="/assets/noa/dashboard.css?v=10"><script src="/assets/noa/dashboard.js?v=16" defer></script>
+<link rel="stylesheet" href="/assets/noa/dashboard.css?v=10"><script src="/assets/noa/dashboard.js?v=17" defer></script>
 </head>
 <body>
-<header class="top"><div class="wrap topline"><span class="brand" lang="en">FRONT<span>.</span></span><nav aria-label="פעולות בלוח"><button id="refresh" type="button">רענון נתונים</button><a href="/admin">ניהול FRONT</a></nav></div></header>
+<header class="top"><div class="wrap topline"><span class="brand" lang="en">FRONT<span>.</span></span><nav aria-label="פעולות בלוח"><button id="refresh" type="button">רענון נתונים</button><span id="readOnly" hidden>צפייה בלבד</span><a id="adminLink" href="/admin">ניהול FRONT</a></nav></div></header>
 <a class="skip" href="#main">דילוג לנתונים</a><main id="main" class="wrap">
   <header class="intro"><div><h1>הקמפיינים של נועה</h1><p id="flightDates"></p></div><img src="/assets/noa/editorial/noa-cover-mobile.webp" alt="" width="64" height="64"></header>
   <p id="notice" role="status" aria-live="polite">טוען את נתוני הקמפיינים…</p>
+  <p id="signIn" hidden><a href="/admin?next=noa&amp;signin=1">כניסת מנהל</a></p>
   <section id="registration" class="compare" aria-labelledby="registrationTitle" hidden>
     <header><h2 id="registrationTitle">ארבע מודעות הניסוי</h2><span id="registrationGoal"></span></header>
     <table aria-label="מזהי מודעות והוצאה בשקלים">
@@ -106,7 +107,7 @@
       <p id="marketContext" class="source"></p>
       <div id="marketMetrics" aria-live="polite"></div>
     </section>
-    <footer><a id="viewAd" href="https://www.facebook.com/61590441615063/posts/122161342953348053/" target="_blank" rel="noopener noreferrer" hidden>למודעת האתר בפייסבוק ↗</a><a href="/admin?view=detail#noa">לפירוט הטכני המלא</a></footer>
+    <footer><a id="viewAd" href="https://www.facebook.com/61590441615063/posts/122161342953348053/" target="_blank" rel="noopener noreferrer" hidden>למודעת האתר בפייסבוק ↗</a><a id="adminDetail" href="/admin?view=detail#noa">לפירוט הטכני המלא</a></footer>
   </div>
 </main>
 </body></html>
