@@ -3,6 +3,7 @@ import { handle, json, httpError, sha256 } from '../lib/util.js';
 import { cfg } from '../lib/config.js';
 import { warmNoaReply, reviewWarmSalesReply } from '../lib/noa-agent.js';
 import { pageNoaEnabled, pageNoaReply } from '../lib/noa-page.js';
+import { noaTestSet } from '../lib/noa-test-set.js';
 import { isNoContact, isOptOut, handoffReason, isPlainYes, launchPriceText, approvedDraftCode, scriptEnd } from '../lib/noa-warm.js';
 import { warmState } from '../lib/noa-warm-core.js';
 import { pacingPlan } from '../lib/noa-delay.js';
@@ -59,7 +60,8 @@ export const POST = handle(async request => {
   return paced(reply, script, extra);
 });
 
-// The same turns for scripted checks: ?m=<customer message>, repeated for several turns in a row,
+// The same turns for scripted checks: ?set=<a conversation of the fixed test set>, or ?m=<customer message>
+// repeated for several turns in a row,
 // &s=<state from the previous answer> to continue. {code} in a message stands for the standing draft code.
 export const GET = handle(async request => {
   if (process.env.VERCEL_ENV === 'production') throw httpError(404, 'not_found');
@@ -69,7 +71,7 @@ export const GET = handle(async request => {
     try { history = JSON.parse(inflateRawSync(Buffer.from(query.get('s'), 'base64url')).toString('utf8')); }
     catch { throw httpError(400, 'bad_state'); }
   }
-  const messages = query.getAll('m').map(m => m.trim()).filter(Boolean);
+  const messages = (noaTestSet[query.get('set')] || query.getAll('m')).map(m => m.trim()).filter(Boolean);
   if (!messages.length) throw httpError(400, 'no_message');
   const began = Date.now(), turns = [];
   for (const message of messages) {
