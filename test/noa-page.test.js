@@ -6,7 +6,7 @@ import { freshDb, sql, call, pg } from './helpers.js';
 import { POST as inbound } from '../api/whatsapp/inbound.js';
 import { POST as redeem } from '../api/whatsapp/checkout.js';
 import { scriptEnd, scriptOpen, scriptClose, dressScript, bareScript, handoffReason } from '../lib/noa-warm.js';
-import { pageText, pageIssues, packPageReply, pageTurns, pageStatus, siteLink } from '../lib/noa-page.js';
+import { pageText, pageIssues, packPageReply, pageTurns, pageStatus, pageRepeats, siteLink } from '../lib/noa-page.js';
 import { remindQuietNoaChats } from '../lib/whatsapp.js';
 import { cfg } from '../lib/config.js';
 
@@ -87,6 +87,13 @@ test('the page carries no tool flow, no owner name and no samples link, and name
   assert.match(text,/אחרי התשלום אין ביטול ואין החזר/u);
   assert.match(text,/הוא לא משלם שקל לפני שקרא את התסריט/u);
   assert.doesNotMatch(text,/על החזר או על ביטול/u);
+  // Delivery is what the terms say, and the facts behind the questions customers repeat are hers to answer.
+  assert.match(text,/מסירה ראשונה עד 7 ימי עסקים מהתשלום/u);
+  assert.doesNotMatch(text,/תוך שבוע/u);
+  for (const fact of ['590 ₪ הוא המחיר הסופי','אין ביט, אין העברה ואין מזומן','הקישור לתשלום בתוקף שבוע','בעברית בלבד',
+    'בלעדיות אין','שלו, מתנה','עסקים שאת לא מפרסמת','את לא מבטיחה תוך כמה זמן']) assert.ok(text.includes(fact),fact);
+  assert.match(text,/אלה עובדות ולא ניסוחים/u);
+  assert.match(text,/את לא חוזרת על עצמך/u);
   // The terms page she links to says the same.
   const terms=readFileSync(new URL('../terms.html',import.meta.url),'utf8');
   assert.match(terms,/אחרי התשלום אין ביטול ואין החזר/u);
@@ -100,11 +107,14 @@ test('the facts check passes an ordinary reply and names each invented fact',()=
   ok({message:'התנאים כאן: https://front-studio.vercel.app/terms?from=chat. ומה שחסר שם, שאל אותי כאן.'});
   ok({message:'התנאים כאן: https://front.test/terms?from=chat'});
   ok({message:'בטח, הנה האתר: https://front.test/noa?from=chat. אני כאן כשתחזור.'});
+  // The payment service is a word she may say; an address of it is still refused.
+  ok({message:'משלמים בקישור האישי שתקבל, דרך PayPal. ביט ומזומן אין.'});
   const bad=(reply,pattern,context={})=>assert.match(pageIssues({...page(reply),action:'',ownerNote:''},context).join(' | '),pattern);
   bad({message:'הנה הקישור: https://front-studio.vercel.app/noa-order#w=abc'},/קישור/u);
   // Only the exact link from the page: another page of the site, or the same page on another host, is still refused.
   bad({message:'האתר: https://front.test/noa-test'},/כתובת שאסור לכתוב/u);
   bad({message:'האתר: https://evil.example/noa?from=chat'},/כתובת שאסור לכתוב/u);
+  bad({message:'אפשר לשלם לי כאן: paypal.me/front'},/כתובת תשלום/u);
   // The home page's samples and the terms page with the other offer are no longer hers to send.
   bad({message:'דוגמאות: https://front.test/#work'},/כתובת שאסור לכתוב/u);
   bad({message:'התנאים כאן: https://front-studio.vercel.app/terms.'},/כתובת שאסור לכתוב/u);
@@ -223,6 +233,32 @@ test('a customer Noa sent to the site comes back into the same conversation, and
   assert.deepEqual((await sql('SELECT noa_route_id,noa_channel FROM wa_chats WHERE contact_id=$1',[a]))[0],before);
   assert.equal(await say('היי נועה, חזרתי מהאתר. העסק שלי: מוסך האחים כהן'),'ברוך השב. ממשיכים מאיפה שעצרנו.');
   assert.deepEqual((await sql('SELECT noa_route_id,noa_channel FROM wa_chats WHERE contact_id=$1',[a]))[0],before);
+});
+
+test('a sentence the customer already read from her is rewritten once, and never sends the chat to the old flow',async()=>{
+  const said='אחרי התשלום אין ביטול, כי ברגע שאישרת אני כבר בהפקה';
+  const history=[{role:'user',content:'מוסך'},{role:'assistant',content:dressScript(script)+'\n\n'+scriptEnd+tail},
+    {role:'user',content:'אפשר לבטל?'},{role:'assistant',content:said+'. בגלל זה קוראים קודם.'}];
+  assert.match(pageRepeats({message:said+'! מה עוד?'},history)[0],/כבר כתבת ללקוח[\s\S]+במילים אחרות/u);
+  // Short lines, the question after a script, the approval line and a line of her own script are not repeats.
+  for (const message of ['בגלל זה קוראים קודם.','עמד בציפיות? כתוב לי ״מאשר״ והקישור אצלך.','כתוב לי: מאשר את התסריט AB12CD34EF',
+    'מוסך האחים כהן. מיזוג לרכב. '+script.split('\n')[2]]) assert.deepEqual(pageRepeats({message},history),[],message);
+  assert.deepEqual(pageRepeats({message:said},[{role:'user',content:'היי'}]),[]);
+
+  // End to end: the same question in other words gets the same fact in other words.
+  model=()=>page({message:said+'. לא אהבת? לא שילמת.'});
+  await say(site);
+  const calls=pageCalls.length;
+  model=payload=>payload.messages.at(-1).role==='system' && /כבר כתבת ללקוח/u.test(payload.messages.at(-1).content)
+    ? page({message:'אין החזר אחרי תשלום. את ההחלטה אתה מקבל עם התסריט מול העיניים.'})
+    : page({message:said+'. לא אהבת? לא שילמת.'});
+  assert.equal(await say('רגע, ואם אתחרט, מחזירים לי את הכסף?'),'אין החזר אחרי תשלום. את ההחלטה אתה מקבל עם התסריט מול העיניים.');
+  assert.equal(pageCalls.length,calls+2);
+  // A model that repeats itself again is still her answer: the reply goes out and the chat stays with the page brain.
+  model=()=>page({message:'אין החזר אחרי תשלום. את ההחלטה אתה מקבל עם התסריט מול העיניים.'});
+  assert.equal(await say('אז אין שום החזר?'),'אין החזר אחרי תשלום. את ההחלטה אתה מקבל עם התסריט מול העיניים.');
+  const [row]=await sql(`SELECT noa_sales_review FROM wa_messages WHERE direction='out' ORDER BY created_at DESC LIMIT 1`);
+  assert.equal(row.noa_sales_review?.engine,'page');
 });
 
 test('an invented payment link never leaves: one correction, then the existing flow answers',async()=>{
