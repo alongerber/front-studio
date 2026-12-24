@@ -28,7 +28,7 @@ p,li{color:var(--ink2)}ul{padding-inline-start:22px;display:grid;gap:6px}
 <main id="main">
 <a class="brand" href="/">FRONT</a>
 <h1>תנאי ההזמנה</h1>
-<p class="upd" id="terms-date">עודכן ב־22 בדצמבר 2026</p>
+<p class="upd" id="terms-date">עודכן ב־25 בדצמבר 2026</p>
 <p>אלה התנאים של הזמנת פרסומת מסטודיו פרונט. הם מופיעים גם בחלון ההזמנה לפני התשלום.</p>
 <section id="noa">
 <h2>הסרטון עם נועה · 590 ₪</h2>
@@ -36,7 +36,7 @@ p,li{color:var(--ink2)}ul{padding-inline-start:22px;display:grid;gap:6px}
 <li>תסריט מותאם בוואטסאפ בחינם. מחיר השקה של 590 ₪ במקום 990 ₪ לעשרת העסקים הראשונים. מקום נשמר אחרי אישור הגרסה האחרונה וקבלת קישור לתשלום, לפי תוקף הקישור. המחיר הסופי כולל סרטון אחד של כ־40 שניות בסט של נועה, עריכה, מוזיקה, כתוביות ולוגו קיים אם סיפקתם אותו.</li>
 <li>עד 7 ימי עסקים למסירה ראשונה. הספירה מתחילה ביום העסקים שאחרי התשלום המאומת. ימי המתנה לחומרים חיוניים שסוכמו עוצרים את הספירה. נעדכן בכתב מה חסר ומהו יעד המסירה לאחר קבלתם.</li>
 <li>כלול סבב הערות מרוכז אחד על הסרטון, בתוך הכיוון והתסריט שאושרו. טעות שלנו תתוקן במסגרת ההפקה. שינוי כיוון, גרסאות נוספות, הפצה וניהול מדיה מתומחרים בהסכמה נפרדת.</li>
-<li>אפשר לסיים אחרי קבלת התסריט בחינם. על הזמנה ששולמה אפשר לבקש ביטול בכתב. בקשה שהתקבלה לפני תחילת ההפקה מזכה בהחזר מלא. אם ההפקה כבר החלה, נפרט בכתב מה בוצע ואת אופן הטיפול בבקשה לפי תנאי העסקה והדין החל. זכויותיכם לפי הדין נשמרות.</li>
+<li>אפשר לסיים אחרי קבלת התסריט בחינם, בלי תשלום. ההפקה מתחילה עם התשלום, שמגיע רק אחרי שאישרתם את התסריט, ולכן אחרי התשלום אין ביטול ואין החזר. זכויותיכם לפי הדין נשמרות.</li>
 <li>לאחר התשלום ניתן לפרסם את קובץ הסרטון בעסק וברשתות, בכפוף לרישיונות החומרים שסוכמו. FRONT תבקש אישור לפני הצגת הסרטון בתיק העבודות שלה.</li>
 <li>אישור תשלום וקישור להזמנה מיועדים לכתובת האימייל שמסרתם. מסמך חשבונאי נשלח בנפרד על ידי הסטודיו.</li>
 </ul>
@@ -89,7 +89,7 @@ p,li{color:var(--ink2)}ul{padding-inline-start:22px;display:grid;gap:6px}
 const query = new URLSearchParams(location.search), fromChat = query.get('from') === 'chat';
 if (fromChat || query.get('offer') === 'noa') {
   document.getElementById('standard-terms').hidden = true;
-  document.getElementById('terms-date').textContent = 'עודכן ב־21 בדצמבר 2026';
+  document.getElementById('terms-date').textContent = 'עודכן ב־25 בדצמבר 2026';
   document.querySelector('h1').textContent = 'תנאי ההזמנה עם נועה';
   // A customer Noa sent from a chat goes back to her page marked the same way, so its buttons return to that chat.
   const back = fromChat ? '/noa?from=chat' : '/noa';

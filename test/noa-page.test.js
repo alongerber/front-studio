@@ -1,6 +1,7 @@
 import { beforeEach, afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { freshDb, sql, call, pg } from './helpers.js';
 import { POST as inbound } from '../api/whatsapp/inbound.js';
 import { POST as redeem } from '../api/whatsapp/checkout.js';
@@ -82,6 +83,14 @@ test('the page carries no tool flow, no owner name and no samples link, and name
   assert.equal(siteLink(),'https://front.test/noa?from=chat');
   assert.ok(text.includes('שלחי את הקישור הזה כמו שהוא: https://front.test/noa?from=chat.'));
   assert.match(text,/את לא מציעה אותו מיוזמתך/u);
+  // Cancellation is hers to answer: none after payment, and the reason is that the script is read before paying.
+  assert.match(text,/אחרי התשלום אין ביטול ואין החזר/u);
+  assert.match(text,/הוא לא משלם שקל לפני שקרא את התסריט/u);
+  assert.doesNotMatch(text,/על החזר או על ביטול/u);
+  // The terms page she links to says the same.
+  const terms=readFileSync(new URL('../terms.html',import.meta.url),'utf8');
+  assert.match(terms,/אחרי התשלום אין ביטול ואין החזר/u);
+  assert.doesNotMatch(terms,/מזכה בהחזר מלא/u);
 });
 
 test('the facts check passes an ordinary reply and names each invented fact',()=>{
