@@ -122,6 +122,28 @@ test('an opening line the customer tapped in the ad is read as words, not as a p
   assert.ok(!sent.some(s=>Object.values(wordsPlease).flat().includes(s.text.body)));
 });
 
+test('a message from one of Noa\'s ads that arrives without its words is answered as the ad\'s opening line',async()=>{
+  await say(site);
+  await sql(`INSERT INTO noa_media_flights(environment,campaign,channel,starts_at,ends_at,budget_ils,delivery,checked_at)
+    VALUES ('test','native-wa','wa_ad',now()-interval '1 hour',now()+interval '2 days',60,'ACTIVE',now())`);
+  await sql(`INSERT INTO noa_campaign_ads(environment,campaign,ad,arm) VALUES ('test','native-wa','120099990001','wa_ad_a')`);
+  const referral={source_type:'ad',source_id:'120099990001'};
+  const first={calls:calls.length,sent:sent.length};
+  await other('unsupported',{errors:[{code:131051}],referral},b);
+  assert.equal((await lastIn(b)).body,'היי נועה, ראיתי את הסרטון מהסטודיו. העסק שלי:');
+  assert.equal(calls.length,first.calls+1);assert.equal(sent.length,first.sent+1);assert.equal(sent.at(-1).text.body,answer);
+  const [chat]=await sql('SELECT noa_channel FROM wa_chats WHERE contact_id=$1',[b]);
+  assert.equal(chat.noa_channel,'wa_ad_a');
+  // Without one of Noa's ads behind it, or when it is a picture, nothing is assumed.
+  const c='972500008004', n=calls.length;
+  await other('unsupported',{errors:[{code:131051}]},c);
+  assert.equal((await lastIn(c)).body,null);assert.equal(sent.at(-1).text.body,wordsPlease.other[0]);
+  const d='972500008005';
+  await other('image',{image:{id:'img-9'},referral},d);
+  assert.equal((await lastIn(d)).body,null);assert.equal(sent.at(-1).text.body,mediaReply);
+  assert.equal(calls.length,n);
+});
+
 test('words that were only spoken never approve, and a spoken stop is honoured',async()=>{
   assert.equal(isPlainYes(voiceMark+'כן'),false);
   assert.equal(isPlainYes(voiceMark+'מאשר'),false);
