@@ -5,7 +5,7 @@ import { freshDb, sql, call, pg } from './helpers.js';
 import { POST as inbound } from '../api/whatsapp/inbound.js';
 import { POST as redeem } from '../api/whatsapp/checkout.js';
 import { scriptEnd, scriptOpen, scriptClose, dressScript, bareScript, handoffReason } from '../lib/noa-warm.js';
-import { pageText, pageIssues, packPageReply, pageTurns, pageStatus } from '../lib/noa-page.js';
+import { pageText, pageIssues, packPageReply, pageTurns, pageStatus, siteLink } from '../lib/noa-page.js';
 import { remindQuietNoaChats } from '../lib/whatsapp.js';
 import { cfg } from '../lib/config.js';
 
@@ -75,6 +75,10 @@ test('the page carries no tool flow and no owner name, and names the samples lin
   assert.equal((text.match(/^• חושש/gmu)||[]).length,9);
   assert.match(text,/https:\/\/front\.test\/#work/u);
   assert.match(text,/יש לך קטן\?/u);
+  // The link to the site is for a customer who asks for one, and it is the only new address she may write.
+  assert.equal(siteLink(),'https://front.test/noa?from=chat');
+  assert.ok(text.includes('שלחי את הקישור הזה כמו שהוא: https://front.test/noa?from=chat.'));
+  assert.match(text,/את לא מציעה אותו מיוזמתך/u);
 });
 
 test('the facts check passes an ordinary reply and names each invented fact',()=>{
@@ -82,8 +86,12 @@ test('the facts check passes an ordinary reply and names each invented fact',()=
   ok({message:'590 ₪ במקום 990, מחיר לעשרת העסקים הראשונים. איך קוראים לעסק?'});
   ok({message:'פיצה ב־35 ₪? כתוב לי: מאשר את התסריט AB12CD34EF'});
   ok({message:'התנאים כאן: https://front-studio.vercel.app/terms. דוגמאות: https://front.test/#work'});
+  ok({message:'בטח, הנה האתר: https://front.test/noa?from=chat. אני כאן כשתחזור.'});
   const bad=(reply,pattern,context={})=>assert.match(pageIssues({...page(reply),action:'',ownerNote:''},context).join(' | '),pattern);
   bad({message:'הנה הקישור: https://front-studio.vercel.app/noa-order#w=abc'},/קישור/u);
+  // Only the exact link from the page: another page of the site, or the same page on another host, is still refused.
+  bad({message:'האתר: https://front.test/noa-test'},/כתובת שאסור לכתוב/u);
+  bad({message:'האתר: https://evil.example/noa?from=chat'},/כתובת שאסור לכתוב/u);
   bad({message:'בשבילך 490 ₪'},/סכום/u);
   bad({message:'שלוש פרסומות יוצאות 1,490 ₪.'},/סכום שלא מופיע בעמוד/u);
   bad({message:'נשארו רק 3 מקומות במחיר הזה'},/מקומות/u);
@@ -181,6 +189,24 @@ test('end-to-end: the page brain talks, code stores the draft, a plain approval 
   model=scripted;
   await say(site,b);
   assert.match(await say('מאשר',b),/#w=[^\s]+\nהתסריט שאישרת הוא זה שנפיק\.$/u);
+});
+
+test('a customer Noa sent to the site comes back into the same conversation, and the link she sent stays readable to her',async()=>{
+  model=()=>page({message:'בטח: '+siteLink()+'. אני כאן כשתחזור.'});
+  await say(site);
+  assert.equal(await say('יש לכם אתר?'),'בטח: https://front.test/noa?from=chat. אני כאן כשתחזור.');
+  const before=(await sql('SELECT noa_route_id,noa_channel FROM wa_chats WHERE contact_id=$1',[a]))[0];
+  assert.ok(before.noa_route_id);
+  // The landing page gives such a visitor this greeting to send; it is not a new source and opens no new conversation.
+  model=payload=>{
+    const read=JSON.stringify(payload.messages);
+    assert.ok(read.includes('https://front.test/noa?from=chat') && read.includes('יש לכם אתר?') && read.includes('חזרתי מהאתר.'));
+    return page({message:'ברוך השב. ממשיכים מאיפה שעצרנו.'});
+  };
+  assert.equal(await say('היי נועה, חזרתי מהאתר.'),'ברוך השב. ממשיכים מאיפה שעצרנו.');
+  assert.deepEqual((await sql('SELECT noa_route_id,noa_channel FROM wa_chats WHERE contact_id=$1',[a]))[0],before);
+  assert.equal(await say('היי נועה, חזרתי מהאתר. העסק שלי: מוסך האחים כהן'),'ברוך השב. ממשיכים מאיפה שעצרנו.');
+  assert.deepEqual((await sql('SELECT noa_route_id,noa_channel FROM wa_chats WHERE contact_id=$1',[a]))[0],before);
 });
 
 test('an invented payment link never leaves: one correction, then the existing flow answers',async()=>{

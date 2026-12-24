@@ -14,6 +14,10 @@ const messages = {
 let message = messages[channel] || messages.site_other;
 if (arm === 'site_ad_a') message = 'היי נועה, הגעתי מהמודעה דרך האתר (א). העסק שלי: ';
 if (arm === 'site_ad_b') message = 'היי נועה, הגעתי מהמודעה דרך האתר (ב). העסק שלי: ';
+// Someone Noa sent here from a WhatsApp conversation goes back to that same conversation: a plain greeting,
+// which is not read as a new source, and the business name they already gave her is not asked for again.
+const fromChat = params.get('from') === 'chat';
+const backToChat = 'היי נועה, חזרתי מהאתר.';
 
 function updateBusiness(value) {
   const name = value.trim();
@@ -22,7 +26,7 @@ function updateBusiness(value) {
   if (test) return;
   for (const link of links) {
     const url = new URL(link.href);
-    url.searchParams.set('text', message + name);
+    url.searchParams.set('text', fromChat ? backToChat + (name ? ' העסק שלי: ' + name : '') : message + name);
     link.href = url.href;
   }
 }
@@ -50,7 +54,7 @@ const named = () => inputs.some(input => input.value.trim().length >= 2);
 // On the window, before the page-wide click counters on the document see the click.
 window.addEventListener('click', event => {
   const link = event.target.closest?.('a[data-wa]');
-  if (!link || !links.includes(link) || test || named()) return;
+  if (!link || !links.includes(link) || test || fromChat || named()) return;
   event.preventDefault();
   event.stopPropagation();
   const field = link === links[2] ? inputs[1] : inputs[0];

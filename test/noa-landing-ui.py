@@ -72,6 +72,23 @@ def main():
             page.locator("#biz1").press("Enter")
         assert len(opened) == 1 and "קפה נחת" in parse_qs(urlsplit(opened[0]).query)["text"][0]
         assert not errors, errors
+        page.close()
+        # 4. A visitor Noa sent from a chat goes back to that chat: no name is asked for, and the message is a plain
+        #    greeting that the server does not read as a new source.
+        page, errors, opened, _ = open_page(browser, "?from=chat")
+        assert page.locator(".qa-note", has_text=NOTE).count() == 0
+        with page.expect_navigation():
+            page.locator("a[data-wa]").nth(0).click()
+        assert len(opened) == 1, opened
+        assert parse_qs(urlsplit(opened[0]).query)["text"][0] == "היי נועה, חזרתי מהאתר.", opened
+        assert not errors, errors
+        page.close()
+        page, errors, opened, _ = open_page(browser, "?from=chat")
+        page.locator("#biz2").fill("קפה נחת")
+        with page.expect_navigation():
+            page.locator("a[data-wa]").nth(2).click()
+        assert parse_qs(urlsplit(opened[0]).query)["text"][0] == "היי נועה, חזרתי מהאתר. העסק שלי: קפה נחת", opened
+        assert not errors, errors
         browser.close()
     print("noa landing ui: ok")
 
