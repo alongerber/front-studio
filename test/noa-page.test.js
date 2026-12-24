@@ -7,6 +7,7 @@ import { POST as redeem } from '../api/whatsapp/checkout.js';
 import { scriptEnd } from '../lib/noa-warm.js';
 import { pageText, pageIssues, packPageReply, pageTurns, pageStatus } from '../lib/noa-page.js';
 import { remindQuietNoaChats } from '../lib/whatsapp.js';
+import { cfg } from '../lib/config.js';
 
 const site='היי נועה, הגעתי מהמודעה דרך האתר (ב). העסק שלי: מוסך האחים כהן';
 const a='972500008101', b='972500008102';
@@ -68,6 +69,9 @@ test('the page carries no tool flow and no owner name, and names the samples lin
   const text=pageText();
   assert.doesNotMatch(text,/front_sales|action=|save_customer|\{\{|אלון/u);
   assert.match(text,/חשבונית את לא מזכירה/u);
+  // No package until it has a payment link.
+  assert.match(text,/חבילה של כמה פרסומות את לא מציעה/u);
+  assert.doesNotMatch(text,/1,490|שלוש פרסומות/u);
   assert.equal((text.match(/^• חושש/gmu)||[]).length,9);
   assert.match(text,/https:\/\/front\.test\/#work/u);
   assert.match(text,/יש לך קטן\?/u);
@@ -76,12 +80,12 @@ test('the page carries no tool flow and no owner name, and names the samples lin
 test('the facts check passes an ordinary reply and names each invented fact',()=>{
   const ok=reply=>assert.deepEqual(pageIssues(page(reply) && {...page(reply),action:'',ownerNote:''},{customerText:'מוכר פיצה ב־35 ₪',draftCode:'AB12CD34EF'}),[]);
   ok({message:'590 ₪ במקום 990, מחיר לעשרת העסקים הראשונים. איך קוראים לעסק?'});
-  ok({message:'שלוש פרסומות יוצאות 1,490 ₪. ברגע שהתשלום נכנס אני מצלמת.'});
   ok({message:'פיצה ב־35 ₪? כתוב לי: מאשר את התסריט AB12CD34EF'});
   ok({message:'התנאים כאן: https://front-studio.vercel.app/terms. דוגמאות: https://front.test/#work'});
   const bad=(reply,pattern,context={})=>assert.match(pageIssues({...page(reply),action:'',ownerNote:''},context).join(' | '),pattern);
   bad({message:'הנה הקישור: https://front-studio.vercel.app/noa-order#w=abc'},/קישור/u);
   bad({message:'בשבילך 490 ₪'},/סכום/u);
+  bad({message:'שלוש פרסומות יוצאות 1,490 ₪.'},/סכום שלא מופיע בעמוד/u);
   bad({message:'נשארו רק 3 מקומות במחיר הזה'},/מקומות/u);
   bad({message:'התשלום התקבל, מתחילים'},/לאשר תשלום/u);
   bad({message:'אלון יחזור אליך'},/שם/u);
@@ -182,15 +186,38 @@ test('a model outage falls back to the backup model and then to the existing flo
 });
 
 test('a request the studio must handle reaches the owner, and the switch turns the page brain off',async()=>{
-  model=()=>page({message:'שלוש פרסומות יוצאות 1,490 ₪. קישור התשלום שלהן יישלח אליך לכאן.',owner_note:'הלקוח רוצה את החבילה של 1,490 ₪ וצריך לשלוח לו קישור'});
+  model=()=>page({message:'על יותר מפרסומת אחת אבדוק ואחזור אליך לכאן.',owner_note:'הלקוח רוצה יותר מפרסומת אחת וצריך לשלוח לו קישור'});
   await say(site);
   const notes=await sql(`SELECT message FROM support_requests WHERE source='whatsapp'`);
   assert.equal(notes.length,1);
-  assert.match(notes[0].message,/נועה מבקשת טיפול: הלקוח רוצה את החבילה/u);
+  assert.match(notes[0].message,/נועה מבקשת טיפול: הלקוח רוצה יותר מפרסומת אחת/u);
   delete process.env.NOA_BRAIN;
   const before=pageCalls.length;
   await say(site,b);
   assert.equal(pageCalls.length,before);
+});
+
+test('the owner hears when a customer takes one of the last two launch places, once per customer',async()=>{
+  const limit=cfg.noa.launchBusinessLimit, third='972500008103', fourth='972500008104';
+  const alerts=async()=>(await sql(`SELECT message FROM support_requests WHERE source='whatsapp' ORDER BY id`)).map(r=>r.message);
+  const approve=async from=>{ model=scripted; await say(site,from); return say('מאשר',from); };
+  cfg.noa.launchBusinessLimit=4;
+  try {
+    assert.match(await approve(a),/#w=/u);
+    assert.deepEqual(await alerts(),[]);
+    assert.match(await approve(b),/#w=/u);
+    assert.equal((await alerts()).length,1);
+    assert.match((await alerts())[0],/נשארו 2 מקומות השקה מתוך 4\. הלקוח הזה אישר תסריט וקיבל קישור תשלום\. זה הזמן לעצור את המודעות\./u);
+    // The same customer approving again is not a new place.
+    const code=(await lastDraft()).noa_draft_code;
+    assert.match(await say('מאשר את התסריט '+code,b),/#w=/u);
+    assert.equal((await alerts()).length,1);
+    assert.match(await approve(third),/#w=/u);
+    assert.match((await alerts())[1],/נשאר מקום השקה אחד מתוך 4\./u);
+    assert.match(await approve(fourth),/#w=/u);
+    assert.match((await alerts())[2],/כל 4 מקומות ההשקה תפוסים\. פונים חדשים מקבלים עכשיו הודעה שהמקומות תפוסים\./u);
+    assert.equal((await alerts()).length,3);
+  } finally { cfg.noa.launchBusinessLimit=limit; }
 });
 
 test('a quiet customer gets one follow-up after ten minutes: never two in a row, none when the chat is closed, two a day at most',async()=>{
