@@ -40,14 +40,14 @@ export function showProduction(data,own) {
   el('production').prepend(el('order-ref'));
   const copy=stateCopy[p.stage]||[p.label,'התשלום התקבל. אפשר לפנות אלינו בכל שאלה.'];
   text('heading',p.approved?'הסרטון אושר':copy[0]);
-  text('status',p.delayed?'ממתינים לחומרים או לאישור ממך. אפשר לברר מה חסר עם אלון.':copy[1]);
+  text('status',p.delayed?'ממתינים לחומרים או לאישור ממך. אפשר לברר מה חסר עם הסטודיו.':copy[1]);
   text('eta',p.delayed?'יעד המסירה יעודכן בסיום ההמתנה':p.due?'מסירה ראשונה משוערת · '+formatDay(p.due):'');
   show('eta',!data.delivery_url && !!p.due);
   timeline(p);
-  el('contact-owner').href=wa('אשמח לדבר עם אלון לגבי הזמנה '+data.order_id);
+  el('contact-owner').href=wa('אשמח לדבר עם הסטודיו לגבי הזמנה '+data.order_id);
   document.querySelector('.order-help').href=el('contact-owner').href;
   el('another').textContent='בקשת סרטון נוסף לאותו עסק';
-  el('another').onclick=()=>location.assign(wa('אשמח לדבר עם אלון על סרטון נוסף לעסק '+(data.brief.business_name||'')+' לפי הזמנה '+data.order_id+'. הרעיון החדש שלי הוא '));
+  el('another').onclick=()=>location.assign(wa('אשמח לדבר עם הסטודיו על סרטון נוסף לעסק '+(data.brief.business_name||'')+' לפי הזמנה '+data.order_id+'. הרעיון החדש שלי הוא '));
   show('document',!!p.document);
   if(p.document) text('document-ref','מסמך חשבונאי מס׳ '+p.document);
   if(p.documentUrl){el('document-link').href=p.documentUrl;show('document-link',true);}
@@ -64,7 +64,7 @@ export function showProduction(data,own) {
       const errors={format:'סוג הקובץ לא נתמך. יש לבחור תמונה או סרטון מהרשימה.',
         upload_limit:'חריגה מהמכסה או ששלב החומרים נסגר. בדקו את מצב ההזמנה.',
         changed:'מצב ההזמנה השתנה או שהעלאה טרם הושלמה. יש לרענן לפני פעולה נוספת.',
-        size:'בחרו קובץ תקין עד 25 מ״ב.',not_found:'הקישור אינו בתוקף. אפשר לבקש קישור חדש מאלון.'};
+        size:'בחרו קובץ תקין עד 25 מ״ב.',not_found:'הקישור אינו בתוקף. אפשר לבקש קישור חדש מהסטודיו.'};
       tell(errors[e.message]||'השמירה לא אומתה. בדקו את מצב ההזמנה לפני ניסיון נוסף.');
       el('portal-msg').scrollIntoView({block:'nearest'});
     } finally { controls.forEach(node=>node.disabled=false);busy=false; }
@@ -118,7 +118,7 @@ export function showProduction(data,own) {
   if(!data.delivery_url)return;
   show('film',true);
   const player=el('player'),link=el('download');
-  player.onerror=()=>text('video-hint','הנגן לא הצליח לפתוח את הסרטון. נסו פתיחה בחלון חדש או פנו לאלון.');
+  player.onerror=()=>text('video-hint','הנגן לא הצליח לפתוח את הסרטון. נסו פתיחה בחלון חדש או פנו לסטודיו.');
   player.src=link.href=el('open-film').href=data.delivery_url;
   link.onclick=async e=>{
     e.preventDefault();

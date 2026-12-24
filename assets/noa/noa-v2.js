@@ -92,7 +92,7 @@ window.addEventListener('hashchange',showHandoff);showHandoff();
 if(location.hash==='#meital'){history.replaceState(null,'',location.pathname+location.search+'#chat-room');byId('chat-room').scrollIntoView();}
 const briefFor = reply => ('הכיוון לסרטון עם נועה ב־590 ₪:\n' + reply).slice(0, lead.elements.message.maxLength);
 const latest=state.turns.at(-1);
-lead.elements.message.value=latest?briefFor(latest.reply):'אשמח לשמוע מאלון על סרטון עם נועה ב־590 ₪.';
+lead.elements.message.value=latest?briefFor(latest.reply):'אשמח לשמוע מהסטודיו על סרטון עם נועה ב־590 ₪.';
 lead.addEventListener('submit',async e=>{
   e.preventDefault();const button=lead.querySelector('button'), status=byId('leadstatus');
   if(test){status.textContent='זאת שיחת בדיקה. הפרטים נשארו אצלך ולא נשלחו.';return;}
@@ -103,10 +103,10 @@ lead.addEventListener('submit',async e=>{
       kind:'contact',source:'noa',client_ref:state.leadRef,name:d.get('name'),phone:d.get('phone'),contact_consent:true,
       message:'מסלול נועה · 590 ₪\n'+d.get('message')})});
     if(!res.ok)throw new Error();
-    status.textContent='הבקשה התקבלה בסטודיו. אלון יחזור אליך בכתב.';lead.hidden=true;if (continueOffer) continueOffer.hidden=true;
+    status.textContent='הבקשה התקבלה בסטודיו. נחזור אליך בכתב.';lead.hidden=true;if (continueOffer) continueOffer.hidden=true;
   }catch{status.textContent='הבקשה לא אושרה. אפשר לנסות לשלוח שוב.';button.disabled=false;}
 });
-if(test) byId('leadstatus').textContent='במצב הבדיקה לא נשלחת פנייה לאלון.';
+if(test) byId('leadstatus').textContent='במצב הבדיקה לא נשלחת פנייה לסטודיו.';
 if(state.pending){msg.value=state.pending.message;notice.textContent='אפשר ללחוץ על שליחה כדי להמשיך.';}
 render();
 

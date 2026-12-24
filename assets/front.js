@@ -598,7 +598,7 @@
     var blockedMessage = function (e) {
       if (!noaOrder) return '';
       if (e && e.message === 'draft_superseded') return 'טיוטה חדשה מחכה בשיחה עם נועה. אשרו אותה כדי לקבל קישור תשלום עדכני.';
-      if (e && e.message === 'noa_paused') return 'התשלום להזמנות של נועה כרגע בהשהיה. אפשר לכתוב לנועה כדי להמשיך עם אלון.';
+      if (e && e.message === 'noa_paused') return 'התשלום להזמנות של נועה כרגע בהשהיה. אפשר לכתוב לנועה כדי להמשיך עם הסטודיו.';
       return '';
     };
     if (rendered) return;

@@ -4,7 +4,7 @@ import { createHmac } from 'node:crypto';
 import { freshDb, sql, call, pg } from './helpers.js';
 import { POST as inbound } from '../api/whatsapp/inbound.js';
 import { POST as redeem } from '../api/whatsapp/checkout.js';
-import { scriptEnd } from '../lib/noa-warm.js';
+import { scriptEnd, handoffReason } from '../lib/noa-warm.js';
 import { pageText, pageIssues, packPageReply, pageTurns, pageStatus } from '../lib/noa-page.js';
 import { remindQuietNoaChats } from '../lib/whatsapp.js';
 import { cfg } from '../lib/config.js';
@@ -195,6 +195,21 @@ test('a request the studio must handle reaches the owner, and the switch turns t
   const before=pageCalls.length;
   await say(site,b);
   assert.equal(pageCalls.length,before);
+});
+
+test('customer pages name the studio and never the owner, and asking for the studio still reaches a person',async()=>{
+  const {readFileSync}=await import('node:fs');
+  const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
+  for (const file of ['noa-order.html','noa.html','assets/front.js','assets/noa/show/order.js','assets/noa/show/portal.js',
+    'assets/noa/show/workshop.js','assets/noa/revenue-v17/landing.js','assets/noa/noa-v2.js'])
+    assert.doesNotMatch(read(file).replaceAll('שאלון',''),/אלון|גרבר/u,file);
+  // The portal's ready-made WhatsApp lines hand the chat to a person, as the lines with the name did.
+  assert.equal(handoffReason('אשמח לדבר עם הסטודיו לגבי הזמנה FR-AB12-CD34'),'requested_human');
+  assert.equal(handoffReason('תעבירי אותי לסטודיו'),'requested_human');
+  assert.equal(handoffReason('אני רוצה לדבר עם אלון בבקשה'),'requested_human');
+  // A customer whose own business is a studio is not asking for a person.
+  assert.equal(handoffReason('יש לי סטודיו ליוגה ואני רוצה פרסומת'),null);
+  assert.equal(handoffReason('הסטודיו שלי בנשר, מה המחיר?'),null);
 });
 
 test('the owner hears when a customer takes one of the last two launch places, once per customer',async()=>{
