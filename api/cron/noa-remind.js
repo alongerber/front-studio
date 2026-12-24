@@ -9,5 +9,8 @@ export const GET = handle(async request => {
   if (!cfg.cronSecret || !safeEqual(request.headers.get('authorization') || '', `Bearer ${cfg.cronSecret}`))
     throw httpError(401, 'unauthorized');
   if (cfg.environment !== 'production') return json({ok:true,ran:false});
-  return json({ok:true,ran:true,...await remindQuietNoaChats()});
+  const result = await remindQuietNoaChats();
+  // One line per run, so the log shows that the job fires and what it did.
+  console.info('[noa remind]', JSON.stringify(result));
+  return json({ok:true,ran:true,...result});
 });
