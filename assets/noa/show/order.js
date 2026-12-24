@@ -4,20 +4,55 @@ const F = window.FRONT;
 const el = id => document.getElementById(id);
 const form = el('details');
 const status = el('status');
-const detailsHint = 'ממלאים פרטים לאישור ההזמנה, ואז משלמים ב־PayPal.';
 const newerDraft = 'בוואטסאפ מחכה טיוטה עדכנית. אפשר לאשר אותה שם ולקבל קישור חדש.';
 const params = new URLSearchParams(location.hash.slice(1));
 const supplied = params.has('o') || params.has('t');
 const waLink = params.get('w');
 const test = new URLSearchParams(location.search).get('test') === '1';
+const root = document.documentElement;
+const cta = el('pay-now');
+const slip = el('slip');
+const formMsg = el('form-msg');
+const lookKey = 'front_noa_pay_look';
 let processing = false;
+let ready = false, tapped = false;
+// The payment look belongs to an order that can be paid now. A paid order keeps the customer view.
+function payLook(on, remember) {
+  root.classList.toggle('pay', on);
+  document.querySelector('meta[name=theme-color]').content = on ? '#0c2a1e' : '#261d1b';
+  slip.hidden = on && form.hidden && el('pay').hidden;
+  if (remember) try { on ? localStorage.setItem(lookKey, '1') : localStorage.removeItem(lookKey); } catch (e) {}
+}
+// A message on the first screen, under the button or in its place.
+function say(text) {
+  status.textContent = text;
+  root.classList.toggle('pay-says', !!text);
+}
+// The first screen has no payment to offer: the link is missing, replaced or not ready.
+function noPayment() {
+  root.classList.add('pay-off');
+  cta.hidden = true;
+  payLook(root.classList.contains('pay'));
+  try { localStorage.removeItem(lookKey); } catch (e) {}
+}
+// The big button leads to the step that is still open: the order details, then PayPal on this same page.
+function toOpenStep() {
+  const paying = !el('pay').hidden;
+  (paying ? el('pay') : form).scrollIntoView({block:'start'});
+  if (paying) return;
+  const next = [...form.elements].find(field => field.willValidate && !field.checkValidity());
+  next?.focus({preventScroll:true});
+}
+if (waLink || test) root.classList.add('pay');
+payLook(root.classList.contains('pay'));
 function resumeLocation(credentials) {
   history.replaceState(null, '', F.resumeUrl(credentials));
 }
 function goToWhatsApp() {
   form.hidden = true;
-  status.textContent = 'מתחילים בוואטסאפ. רק אחרי אישור התסריט נפתח קישור אישי לתשלום.';
+  say('מתחילים בוואטסאפ. רק אחרי אישור התסריט נפתח קישור אישי לתשלום.');
   el('return-to-noa').hidden = false;
+  noPayment();
 }
 function showOrder(data,own) {
   if (data.product !== 'noa_590' || Number(data.amount) !== 590 || data.currency !== 'ILS') throw Error('wrong_offer');
@@ -31,7 +66,9 @@ function showOrder(data,own) {
   el('after').hidden = !locked;
   el('pay').hidden = true;
   form.hidden = locked;
+  payLook(!locked, true);
   if (locked) {
+    root.classList.remove('pay-says');
     el('delivery-file').hidden = !data.paid || !data.delivery_url;
     if (data.paid && data.delivery_url) el('video-link').href = data.delivery_url;
     el('heading').textContent = data.refunded ? 'ההזמנה הוחזרה' : data.paid ? 'התשלום התקבל' : 'ממתינים לאישור PayPal';
@@ -51,10 +88,12 @@ function showOrder(data,own) {
   for (const [k,v] of Object.entries({name:c.name, phone:c.phone, email:c.email, business:b.business_name, direction:b.promote})) {
     if (v) form.elements[k].value = v;
   }
-  status.textContent = detailsHint;
+  say('');
+  ready = true;
+  if (tapped) toOpenStep();
 }
 async function load() {
-  if (test) { status.textContent = 'זו תצוגת בדיקה. התשלום חסום כאן.'; return; }
+  if (test) { cta.disabled = true; say('זו תצוגת בדיקה. התשלום חסום כאן.'); return; }
   try {
     const c = await F.config();
     if (c.product !== 'noa_590' || Number(c.amount)!==590 || c.currency !== 'ILS') throw Error('closed');
@@ -62,7 +101,7 @@ async function load() {
     el('delivery').textContent = [c.delivery_time, 'כלול סבב תיקונים אחד. מדיה והפצה בנפרד.'].filter(Boolean).join(' ');
     if (waLink) {
       const r = await F.api('/api/whatsapp/checkout',{token:waLink,product:'noa_590'});
-      if (r.test_mode && !r.order) { status.textContent='זה קישור של שיחת בדיקה. התשלום חסום כאן.'; return; }
+      if (r.test_mode && !r.order) { cta.disabled = true; say('זה קישור של שיחת בדיקה. התשלום חסום כאן.'); return; }
       const own = {order_id:r.order_id,token:r.token};
       showOrder(r.order,own);
       F.saveOrder(own); resumeLocation(own); return;
@@ -80,7 +119,8 @@ async function load() {
     F.diagnostic?.('order_error');
     form.hidden = true;
     el('return-to-noa').hidden = false;
-    status.textContent = e.message === 'draft_superseded' ? newerDraft : (supplied || waLink) ? 'הקישור להזמנה לא זמין. אפשר לפתוח את הקישור מהאימייל או לכתוב לנועה ולבקש קישור להמשך.' : 'אפשר לרענן או לכתוב לנועה לפתיחת ההזמנה.';
+    noPayment();
+    say(e.message === 'draft_superseded' ? newerDraft : (supplied || waLink) ? 'הקישור להזמנה לא זמין. אפשר לפתוח את הקישור מהאימייל או לכתוב לנועה ולבקש קישור להמשך.' : 'אפשר לרענן או לכתוב לנועה לפתיחת ההזמנה.');
   }
 }
 form.addEventListener('submit', async event => {
@@ -99,18 +139,24 @@ form.addEventListener('submit', async event => {
     // This payment must stay bound to the order whose details the customer just approved.
     F.diagnostic?.('order_ready');
     form.hidden = true; el('pay').hidden = false;
+    formMsg.textContent = '';
     el('purchase-direction').textContent = fields.direction ? fields.business + ' · ' + fields.direction : fields.business;
-    status.textContent = 'הפרטים נשמרו. האישור הסופי לתשלום ניתן בחלון PayPal.';
+    el('pay-note').textContent = 'הפרטים נשמרו. האישור הסופי לתשלום ניתן בחלון PayPal.';
     F.renderCheckout({buttons:el('ppButtons'),msg:el('payMsg'),where:()=>'noa_checkout',order:own,
       onComplete:() => location.reload()});
     el('paytitle').scrollIntoView({block:'nearest'});
   } catch(e) {
     F.diagnostic?.('order_error');
-    status.textContent = e.message === 'draft_superseded' ? newerDraft : e.status === 400 ? 'יש לבדוק את פרטי ההזמנה שמופיעים כאן.' : 'הפרטים נשארו כאן ואפשר לנסות לשמור שוב.';
-    if (e.message === 'draft_superseded') { form.hidden = true; el('return-to-noa').hidden = false; }
+    const text = e.message === 'draft_superseded' ? newerDraft : e.status === 400 ? 'יש לבדוק את פרטי ההזמנה שמופיעים כאן.' : 'הפרטים נשארו כאן ואפשר לנסות לשמור שוב.';
+    if (e.message === 'draft_superseded') {
+      form.hidden = true; el('return-to-noa').hidden = false; say(text); noPayment();
+      status.scrollIntoView({block:'center'});
+    } else formMsg.textContent = text;
   } finally { processing = false; button.disabled = false; }
 });
-el('edit').onclick = () => { el('pay').hidden=true; form.hidden=false; status.textContent = detailsHint; form.elements.business.focus(); };
+el('edit').onclick = () => { el('pay').hidden=true; form.hidden=false; form.elements.business.focus(); };
+// A tap before the order has opened is kept and acted on once it has.
+cta.onclick = () => { if (ready) toOpenStep(); else tapped = true; };
 el('refresh').onclick = () => location.reload();
 el('another').onclick = () => { F.saveOrder(null); location.assign('/noa#cta'); };
 load();

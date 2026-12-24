@@ -1,0 +1,226 @@
+/* Noa's payment page. Bottle green, lime and cream, as in the ads. Applies only while the order can be paid. */
+html.pay {
+  --bottle: #0c2a1e;
+  --moss: #17402f;
+  --pine: #2c5543;
+  --lime: #ccff33;
+  --cream: #f6ecd6;
+  --cream-dim: #cdc7b0;
+  --ink: #0a1f16;
+  background: var(--bottle);
+  color-scheme: dark;
+}
+html.pay body { background: var(--bottle); color: var(--cream); }
+html.pay :focus-visible { outline: 3px solid var(--lime); outline-offset: 3px; }
+
+/* The bar sits on top of the picture and takes no height of its own. */
+html.pay header { position: absolute; z-index: 3; inset: 0 0 auto; border: 0; background: none; color: var(--cream); }
+html.pay .nav { width: auto; max-width: none; min-height: 56px; margin: 0; padding-inline: 20px; }
+html.pay .mark > span { font-size: 2rem; color: var(--cream); }
+html.pay .mark i { color: var(--lime); }
+html.pay .order-help { color: var(--cream); font-size: .98rem; font-weight: 600; padding-block: 10px; }
+
+html.pay .order-layout { display: block; width: 100%; max-width: none; padding: 0; }
+html.pay .order-card { display: none; }
+html.pay .pay-plain { display: none; }
+
+/* First screen: Noa fills what the words leave free, and the button closes the screen. */
+html.pay .pay-hero {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(170px, 1fr) auto;
+  min-height: 100vh;
+  min-height: 100svh;
+  overflow: hidden;
+  background: radial-gradient(115% 62% at 38% 20%, #1f5440 0%, #123828 44%, var(--bottle) 78%);
+}
+html.pay .pay-noa {
+  display: block;
+  position: relative;
+  min-height: 0;
+  margin: 0;
+  -webkit-mask-image: linear-gradient(#000 0, #000 56%, rgba(0, 0, 0, .55) 74%, rgba(0, 0, 0, .16) 88%, transparent 98%);
+  mask-image: linear-gradient(#000 0, #000 56%, rgba(0, 0, 0, .55) 74%, rgba(0, 0, 0, .16) 88%, transparent 98%);
+}
+html.pay .pay-noa img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  object-position: 50% 16%;
+}
+html.pay .pay-copy {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  margin-top: -92px;
+  padding: 0 20px calc(18px + env(safe-area-inset-bottom));
+}
+html.pay #heading {
+  margin: 0;
+  color: var(--cream);
+  font: 900 clamp(1.7rem, 8.3vw, 2.5rem)/1.02 Heebo, Arial, sans-serif;
+  letter-spacing: -.035em;
+  text-shadow: 0 2px 22px rgba(6, 26, 18, .75);
+}
+html.pay .pay-line { display: block; }
+/* The last word is the promise, so it is the biggest thing on the page. */
+html.pay .pay-big {
+  margin-block: .05em -.075em;
+  margin-inline-start: -.012em;
+  font-size: clamp(7rem, 44vw, 12rem);
+  line-height: .86;
+  letter-spacing: -.055em;
+  white-space: nowrap;
+}
+html.pay .pay-sub {
+  display: block;
+  margin-top: 12px;
+  color: var(--cream);
+  font-size: 1.14rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+/* Each sentence stays whole: one line when there is room, otherwise one line each. */
+html.pay .pay-sub span { display: inline-block; }
+html.pay .pay-cta {
+  display: block;
+  width: 100%;
+  min-height: 68px;
+  margin-top: 16px;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 0;
+  background: var(--lime);
+  color: var(--ink);
+  font: 900 1.5rem/1 Heebo, Arial, sans-serif;
+  letter-spacing: -.015em;
+  cursor: pointer;
+}
+html.pay .pay-cta:active { transform: translateY(2px); }
+html.pay .pay-cta:disabled { opacity: 1; background: #93b33a; cursor: default; }
+html.pay .pay-cta[hidden] { display: none; }
+/* Opening the order takes a moment and needs no words on screen; the line shows only when there is something to say. */
+html.pay .order-layout #status {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+html.pay.pay-says .order-layout #status {
+  position: static;
+  width: auto;
+  height: auto;
+  max-width: none;
+  margin-top: 10px;
+  overflow: visible;
+  clip-path: none;
+  white-space: normal;
+  color: var(--cream-dim);
+  font-size: 1rem;
+  line-height: 1.45;
+}
+html.pay #return-to-noa { margin-block: 14px 0; }
+html.pay #return-to-noa .button {
+  width: 100%;
+  min-height: 64px;
+  border-radius: 0;
+  background: var(--lime);
+  color: var(--ink);
+  font-size: 1.3rem;
+  font-weight: 900;
+}
+/* No payable order behind this link: the line about the approved script would not be true. */
+html.pay.pay-off .pay-sub { display: none; }
+html.pay.pay-off.pay-says .order-layout #status { color: var(--cream); font-size: 1.1rem; margin-top: 12px; }
+
+/* The order slip: cream paper under the green, for the details and for PayPal. */
+html.pay .pay-slip {
+  display: block;
+  scroll-margin-top: 0;
+  padding: 26px 20px 34px;
+  background: var(--cream);
+  color: var(--ink);
+  color-scheme: light;
+}
+html.pay .pay-slip[hidden] { display: none; }
+html.pay .pay-slip :focus-visible { outline-color: var(--bottle); }
+html.pay .pay-slip form { margin-top: 0; gap: 16px; }
+html.pay .pay-slip label { color: var(--ink); }
+html.pay .pay-slip :is(input:not([type=checkbox]), textarea) {
+  min-height: 52px;
+  border: 2px solid var(--bottle);
+  border-radius: 0;
+  background: #fffdf5;
+  color: var(--ink);
+}
+html.pay .pay-slip input[type=checkbox] { width: 20px; height: 20px; flex: none; accent-color: var(--bottle); margin: 2px 0 0 10px; }
+html.pay .pay-slip .agree { font-size: .98rem; line-height: 1.45; }
+html.pay .pay-slip #delivery,
+html.pay .pay-slip #form-msg,
+html.pay .pay-slip #pay-note { color: #3d4a41; font-size: .95rem; }
+html.pay .pay-slip #form-msg { color: #8a2313; font-weight: 600; }
+html.pay .pay-slip .button {
+  width: 100%;
+  min-height: 64px;
+  border-radius: 0;
+  background: var(--bottle);
+  color: var(--lime);
+  font-size: 1.3rem;
+  font-weight: 900;
+}
+html.pay .pay-slip .button:hover { background: #123a2a; }
+html.pay .pay-slip #approved-script { margin: 0 0 18px; padding: 0 0 14px; border: 0; border-bottom: 2px solid var(--bottle); border-radius: 0; }
+html.pay .pay-slip summary { cursor: pointer; font-weight: 700; }
+html.pay .pay-slip #approved-script p { margin-top: 10px; }
+html.pay .order-layout #pay { margin-top: 0; scroll-margin-top: 0; }
+html.pay .order-layout #pay h2 { color: var(--ink); font: 900 2rem/1.1 Heebo, Arial, sans-serif; letter-spacing: -.03em; }
+html.pay #purchase-direction { margin-top: 4px; overflow-wrap: anywhere; }
+html.pay .pay-slip .text-button { color: var(--ink); min-height: 44px; }
+html.pay .order-layout #after { margin: 0; }
+
+html.pay .consent-slot { width: auto; max-width: none; padding-inline: 20px; }
+html.pay .consent-slot .cb { border-top-color: var(--pine); color: var(--cream-dim); }
+html.pay .cb__b button { border-color: var(--pine); border-radius: 0; background: var(--moss); color: var(--cream); }
+html.pay .cb__b .cb__p { background: var(--cream); color: var(--ink); }
+html.pay .privacy-choice { color: inherit; }
+
+@media (max-height: 560px) {
+  html.pay .pay-copy { margin-top: -48px; }
+  html.pay .pay-big { font-size: clamp(5rem, 34vw, 8.5rem); }
+  html.pay .pay-cta { min-height: 60px; }
+}
+
+/* Wide screens: Noa takes one side, the words the other. */
+@media (min-width: 900px) {
+  html.pay .nav { padding-inline: clamp(28px, 5vw, 72px); }
+  html.pay .pay-hero {
+    grid-template-rows: none;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.02fr);
+    align-items: end;
+    min-height: min(100svh, 820px);
+    background: radial-gradient(60% 80% at 74% 34%, #1f5440 0%, #123828 46%, var(--bottle) 80%);
+  }
+  /* She stands at the bottom edge at her own proportions, so nothing of her is cut inside the page. */
+  html.pay .pay-noa { grid-column: 2; grid-row: 1; align-self: stretch; min-height: 560px; -webkit-mask-image: none; mask-image: none; }
+  html.pay .pay-noa img { inset: auto auto 0 -5%; width: auto; height: min(96%, 54vw); object-fit: contain; }
+  html.pay .pay-copy { grid-column: 1; grid-row: 1; margin: 0; padding: 96px clamp(28px, 5vw, 72px) 56px; max-width: 640px; justify-self: start; }
+  html.pay #heading { font-size: clamp(2.3rem, 3.5vw, 3.2rem); }
+  html.pay .pay-big { font-size: clamp(9rem, 17vw, 15rem); margin-inline-start: -.012em; }
+  html.pay .pay-sub { font-size: 1.3rem; }
+  html.pay .pay-cta { max-width: 440px; }
+  html.pay #return-to-noa .button { max-width: 440px; }
+  html.pay .pay-slip { padding: 44px clamp(28px, 5vw, 72px) 56px; }
+  html.pay .pay-slip > * { max-width: 520px; }
+  html.pay .consent-slot { padding-inline: clamp(28px, 5vw, 72px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.pay .pay-cta:active { transform: none; }
+}
