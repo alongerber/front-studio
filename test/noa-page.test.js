@@ -4,7 +4,7 @@ import { createHmac } from 'node:crypto';
 import { freshDb, sql, call, pg } from './helpers.js';
 import { POST as inbound } from '../api/whatsapp/inbound.js';
 import { POST as redeem } from '../api/whatsapp/checkout.js';
-import { scriptEnd, handoffReason } from '../lib/noa-warm.js';
+import { scriptEnd, scriptOpen, scriptClose, dressScript, bareScript, handoffReason } from '../lib/noa-warm.js';
 import { pageText, pageIssues, packPageReply, pageTurns, pageStatus } from '../lib/noa-page.js';
 import { remindQuietNoaChats } from '../lib/whatsapp.js';
 import { cfg } from '../lib/config.js';
@@ -102,8 +102,19 @@ test('the facts check passes an ordinary reply and names each invented fact',()=
 
 test('a script message keeps the approved text apart from the conversation around it',()=>{
   const packed=packPageReply({script,message:'זה מה שהלקוח שלך רואה בין שני סרטונים.',business:'מיזוג לרכב',action:'תבוא כשקר.   תגמור את הקיץ יבש.',ownerNote:''});
-  assert.equal(packed.text.split(scriptEnd)[0].trim(),script);
-  assert.match(packed.text.split(scriptEnd)[1],/מאשר/u);
+  // The customer sees where the script starts and ends, and every line of it in bold; her own words come after it, plain.
+  const [shown,after]=packed.text.split(scriptEnd);
+  const lines=shown.trim().split('\n');
+  assert.equal(lines[0],scriptOpen);assert.equal(lines.at(-1),scriptClose);
+  const body=lines.slice(1,-1).filter(Boolean);
+  assert.equal(body.length,script.split('\n').filter(Boolean).length);
+  assert.ok(body.every(line=>/^\*\S(?:.*\S)?\*$/u.test(line) && !line.slice(1,-1).includes('*')));
+  assert.equal(bareScript(shown),script);
+  assert.match(after,/מאשר/u);assert.ok(!after.includes('*') && !after.includes(scriptOpen) && !after.includes(scriptClose));
+  // Dressing twice changes nothing, a script that arrives already starred or framed is not starred again, and a line of dashes stays plain.
+  assert.equal(dressScript(dressScript(script)),dressScript(script));
+  assert.equal(dressScript('*שורה אחת*\n---\nשורה *שתיים*'),[scriptOpen,'','*שורה אחת*','---','*שורה שתיים*','',scriptClose].join('\n'));
+  assert.equal(bareScript('  שורה אחת \n\nשורה שתיים'),'שורה אחת\n\nשורה שתיים');
   assert.equal(packed.script,true);
   assert.equal(packed.actionQuote,'תבוא כשקר.   תגמור את הקיץ יבש.');
   assert.equal(packPageReply({script,message:tail,business:'',action:'שורה שלא בתסריט',ownerNote:''}).actionQuote,null);
@@ -113,13 +124,18 @@ test('a script message keeps the approved text apart from the conversation aroun
 
 test('the model reads this conversation without payment links, and learns the draft state from code',()=>{
   const history=[{role:'assistant',content:'פתיחה'},{role:'user',content:'מוסך https://evil.example/x'},
-    {role:'assistant',content:script+'\n\n'+scriptEnd+tail},{role:'assistant',content:'590 ₪.\nhttps://front.test/noa-order#w=tok.sig\nהתסריט שאישרת הוא זה שנפיק.'},
+    {role:'assistant',content:dressScript(script)+'\n\n'+scriptEnd+tail},{role:'assistant',content:'590 ₪.\nhttps://front.test/noa-order#w=tok.sig\nהתסריט שאישרת הוא זה שנפיק.'},
     {role:'user',content:'שילמתי'}];
   const turns=pageTurns(history);
   assert.equal(turns[0].role,'user');
   assert.deepEqual(turns.map(t=>t.role),['user','assistant','user','assistant','user']);
   const read=turns.map(t=>t.content).join('\n');
   assert.doesNotMatch(read,/evil\.example|noa-order|\u2063/u);
+  // Her own earlier script comes back to her as plain words: no frame and no stars to imitate.
+  assert.ok(turns[3].content.startsWith(script+'\n\n'+tail));
+  assert.ok(!read.includes('*') && !read.includes(scriptOpen) && !read.includes(scriptClose));
+  // A script sent before the frame existed reads exactly the same.
+  assert.equal(pageTurns([{role:'user',content:'מוסך'},{role:'assistant',content:script+'\n\n'+scriptEnd+tail}])[1].content,script+'\n\n'+tail);
   assert.match(pageStatus(history,{draftCode:'AB12CD34EF'}),/קוד הטיוטה: AB12CD34EF.+״מאשר את התסריט AB12CD34EF״[\s\S]+כבר נשלח/u);
   assert.match(pageStatus([{role:'user',content:'היי'}]),/עוד לא נשלח\. אין קוד[\s\S]+עוד לא נשלח\.$/u);
 });
@@ -134,7 +150,7 @@ test('end-to-end: the page brain talks, code stores the draft, a plain approval 
 
   model=scripted;
   const draftMessage=await say('מיזוג לרכב. כולם נזכרים רק ביולי');
-  assert.equal(draftMessage,script+'\n\n'+scriptEnd+tail);
+  assert.equal(draftMessage,dressScript(script)+'\n\n'+scriptEnd+tail);
   const draft=await lastDraft();
   assert.match(draft.noa_draft_code,/^[0-9A-F]{10}$/u);
   assert.equal(draft.noa_brief_quote,'מיזוג לרכב');
@@ -270,7 +286,7 @@ test('a quiet customer gets one follow-up after ten minutes: never two in a row,
   model=()=>page({script,message:tail,business:'מיזוג לרכב',call_to_action:'תבוא כשקר. תגמור את הקיץ יבש.'});
   assert.deepEqual(await remindQuietNoaChats(),{checked:1,sent:1});
   const follow=await lastOut();
-  assert.equal(follow.body,script+'\n\n'+scriptEnd+tail);
+  assert.equal(follow.body,dressScript(script)+'\n\n'+scriptEnd+tail);
   assert.equal(follow.noa_sales_review.kind,'reminder');
   assert.match((await lastDraft()).noa_draft_code,/^[0-9A-F]{10}$/u);
   model=()=>page({message:'כותבת.'});
