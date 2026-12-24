@@ -119,6 +119,17 @@ def check(browser, width):
     assert "0 ₪" in costs[0] and "מחוץ לחישוב הניסוי" in costs[0]
     assert costs[1:]==["אין סכום בדוח מטא"]*3
     assert "4 מתוך 4" in page.locator("#syncState").inner_text()
+    report.update(flights=fixture()["flights"], routes=fixture()["routes"])
+    report.pop("issue")
+    report["sync"].update(state="access_required", ads_manager_at=STAMP)
+    for ad in report["registered"]:
+        ad.pop("pending")
+        ad.update(spend_ils=20, impressions=135)
+    page.locator("#refresh").click()
+    page.get_by_text("540 חשיפות", exact=False).wait_for()
+    assert "מנהל המודעות" in page.locator("#registrationNote").inner_text()
+    assert "חסרה הרשאת קריאה" in page.locator("#syncState").inner_text()
+    assert page.locator("#registeredAds").get_by_text("135 חשיפות",exact=True).count()==4
     assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
     assert not errors, errors
     page.close()

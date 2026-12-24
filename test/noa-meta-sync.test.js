@@ -69,7 +69,7 @@ test('hourly read-only sync on isolated Postgres, four-way reconciliation and sa
     const base={campaign_id,account_id,account_currency:'ILS',date_start:day,date_stop:day,impressions:'30',
       hourly_stats_aggregated_by_advertiser_time_zone:h+':00:00 - '+h+':59:59'};
     if(url.searchParams.get('level')==='campaign')
-      return Response.json({data:[{...base,spend:mode==='mismatch'?'9.20':'3.30'}]});
+      return Response.json({data:[{...base,impressions:mode==='unreconciled'?'59':'60',spend:mode==='mismatch'?'9.20':'3.30'}]});
     const data=ads.map((ad_id,j)=>({...base,ad_id,spend:j?'2.20':'1.10'}));
     return Response.json({data:mode==='partial'&&i?data.slice(1):data});
   };
@@ -93,9 +93,15 @@ test('hourly read-only sync on isolated Postgres, four-way reconciliation and sa
   assert.equal((await campaignOverview()).registered.filter(a=>a.latest_ils!=null).length,2);
   assert.equal(await poll('partial'),'incomplete');
   assert.ok((await campaignOverview()).registered.every(a=>a.spend_ils===null));
+  assert.equal(await poll('unreconciled'),'synced');
+  const withoutViews=await campaignOverview();
+  assert.ok(withoutViews.flights.every(f=>f.impressions==null));
+  assert.ok(withoutViews.registered.every(a=>a.impressions==null && a.spend_ils>0));
   assert.equal(await poll('ok'),'synced');
   const result=await campaignOverview();
   assert.deepEqual(result.registered.map(a=>a.spend_ils),[1.1,2.2,1.1,2.2]);
+  assert.ok(result.registered.every(a=>a.impressions===30));
+  assert.ok(result.flights.every(f=>Number(f.impressions)===60));
   for(const row of result.flights) {
     assert.equal(Date.parse(row.starts_at),starts[ids.indexOf(row.campaign)]);
     assert.equal(Date.parse(row.ends_at)-Date.parse(row.starts_at),72*hour);

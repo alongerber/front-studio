@@ -511,6 +511,9 @@ function renderRegistration(data) {
     id.append(code);
     const spend=ad.latest_ils ?? ad.spend_ils;
     const cost=element('td',spend == null ? 'טרם דווח' : money(spend));
+    if (!ad.latest_at && !ad.pending && ad.impressions!=null) {
+      cost.append(element('small',count(ad.impressions)+' חשיפות'));
+    }
     if (ad.latest_at) cost.append(element('small','עד '+when(ad.latest_at)));
     if (ad.pending) {
       const raw=ad.pending.spend_ils;
@@ -530,6 +533,16 @@ function renderRegistration(data) {
     ? 'טרם התקבל דוח הוצאות מלא ומאומת ממטא. הוצאה חסרה נשארת ריקה בחישוב עלות הגיוס.'
     : 'ההוצאות בשקלים לפי דוח מטא, עד מועד החיתוך המוצג בהשוואה.';
   const sync = data.sync;
+  const fromManager = sync?.ads_manager_at && data.registered.every(a =>
+    a.spend_ils!=null && !a.latest_at && !a.pending);
+  if (fromManager) {
+    const views=data.registered.reduce((sum,a)=>sum+a.impressions,0);
+    const age=Date.now()-Date.parse(sync.ads_manager_at);
+    const active=data.flights.some(f=>Date.parse(f.ends_at)>Date.now());
+    byId('registrationNote').textContent='המקור הוא דוח מנהל המודעות של מטא · נבדק ב־'+when(sync.ads_manager_at)+
+      ' שעון ישראל · '+count(views)+' חשיפות.'+
+      (age>90*60000 && active ? ' חלפו יותר מ־90 דקות מאז עדכון ההוצאות.' : '');
+  }
   const statuses = {
     history_unavailable:'הוצאות נבדקו, היסטוריית ההפעלה אינה זמינה',
     running:'הבדיקה מתבצעת', waiting:'ממתינים להפעלה', awaiting_evidence:'חסר תיעוד לשעת ההפעלה בפועל',
@@ -540,11 +553,11 @@ function renderRegistration(data) {
   };
   const pending=data.registered.filter(a=>a.pending);
   const stale = sync && Date.now()-Date.parse(sync.started_at)>90*60000;
-  byId('syncState').textContent = ['בדיקה שעתית במטא',
+  byId('syncState').textContent = ['סנכרון שעתי ישיר מול מטא',
     sync ? (statuses[sync.state] || 'בדיקת הנתונים נכשלה') : 'ממתינים לבדיקה ראשונה',
     pending.length>0 && 'דוחות שנבדקו לפני אימות הפעלה במטא · '+pending.length+' מתוך 4',
     sync && 'ניסיון אחרון '+when(sync.started_at), stale && 'העדכון מתעכב',
-    sync?.last_success_at && 'דוח הוצאות אחרון '+when(sync.last_success_at)].filter(Boolean).join(' · ');
+    sync?.last_success_at && 'סנכרון ישיר אחרון שהצליח '+when(sync.last_success_at)].filter(Boolean).join(' · ');
   if (data.issue === 'activation') byId('flightDates').textContent = 'הרישום נבדק ב־' + when(data.generated_at) + ' · שעון ישראל';
   panel.hidden = false;
 }
