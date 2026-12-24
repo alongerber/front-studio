@@ -10,7 +10,8 @@ import { arabicConversation } from '../lib/noa-sales-review.js';
 import { noaPage } from '../lib/noa-page-text.js';
 
 const site='היי נועה, הגעתי מהמודעה דרך האתר (ב). העסק שלי: וילה למסיבות רווקים';
-const answer='מאפייה עם שלט כזה לא צריכה הרבה. מה הכי נחטף אצלך?';
+// Short on purpose: the fake model repeats it every turn, and a longer sentence of hers would be sent back for a rewrite.
+const answer='מאפייה, יפה. מה הכי נחטף אצלך?';
 const a='972500008101', b='972500008102';
 const pictureBytes=Buffer.from('\xff\xd8\xff-a-picture','latin1');
 const sign='חזית של מאפייה עם ויטרינה מלאה. על השלט כתוב ״מאפיית השכונה״ ומתחתיו ״חלות לשבת ב־12 ₪״.';

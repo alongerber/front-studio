@@ -8,7 +8,8 @@ import { voiceMark, voiceNoteText } from '../lib/noa-voice.js';
 import { approvedDraftCode, isPlainYes, isOptOut } from '../lib/noa-warm.js';
 
 const site='היי נועה, הגעתי מהמודעה דרך האתר (ב). העסק שלי: וילה למסיבות רווקים';
-const answer='מוסך בחיפה. על מה הכי בא לך שיתקשרו יותר?';
+// Short on purpose: the fake model repeats it every turn, and a longer sentence of hers would be sent back for a rewrite.
+const answer='מוסך בחיפה. על מה שיתקשרו יותר?';
 const a='972500008001', b='972500008002';
 const recordingBytes=Buffer.from('OggS-voice-note');
 let sent, calls, heard, lookups, downloads, original, seq, transcript, media, fetched;
