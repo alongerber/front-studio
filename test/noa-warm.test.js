@@ -570,7 +570,7 @@ test('a direct question pauses the sale and a later yes cannot approve a prior d
   assert.match(info,/אנחנו FRONT.*עריכה.*כתוביות/u);
   assert.doesNotMatch(info,/מסיבות|תסריט קצר על זה|https?:/u);
   assert.doesNotMatch(await say('כן'),/#w=/u);
-  assert.equal(await say('באיזה כלים?'), 'AI, וגם אני. אלון מנהל את ההפקה.');
+  assert.equal(await say('באיזה כלים?'), 'AI, וגם אני. הסטודיו מנהל את ההפקה.');
   assert.equal((await sql('SELECT count(*)::int AS n FROM wa_checkout_links'))[0].n,0);
   const code=await draftCode();
   assert.match(await say('מאשר את התסריט ' + code), /#w=/u);
@@ -822,7 +822,7 @@ test('a brand risk can be answered without repeating AI disclosure, while the in
   const risk='אם ההגשה בדוגמה פוגעת באמון שלך, כדאי להתייחס לזה לפני שמחליטים אם להפיק.';
   judge=()=>({issues:['missed_objection'],replacement:risk});
   assert.equal(await say('אם הסרטון נראה מלאכותי זה יפגע בי'),risk);
-  assert.equal(await say('את בוט?'),'AI, וגם אני. אלון מנהל את ההפקה.');
+  assert.equal(await say('את בוט?'),'AI, וגם אני. הסטודיו מנהל את ההפקה.');
   const details='ההפקה כוללת הגשה שלי, עריכה, כתוביות וסבב תיקון אחד.';
   judge=()=>({issues:[],replacement:details});
   assert.equal(await say('מה כלול במחיר?'),details);

@@ -23,7 +23,7 @@ async function turn(history, brain, model) {
   const latest = history.at(-1);
   if (!latest || latest.role !== 'user') throw httpError(400, 'no_message');
   if (isOptOut(latest.content)) return {reply:'הדגמה בלבד. בוואטסאפ בקשת הסרה עוצרת את המענה.', script:false};
-  if (handoffReason(latest.content)) return {reply:'הדגמה בלבד. בוואטסאפ הבקשה נשמרת לטיפול בכתב של אלון.', script:false};
+  if (handoffReason(latest.content)) return {reply:'הדגמה בלבד. בוואטסאפ הבקשה נשמרת לטיפול בכתב.', script:false};
   if (isNoContact(latest.content)) return {reply:'עוצרת כאן. אם תרצה לחזור לזה בהמשך, אני פה.', script:false};
   if (brain === 'page' || (brain !== 'legacy' && pageNoaEnabled())) {
     // The sandbox has no stored drafts: a page draft is the message that carries the script marker.
@@ -59,8 +59,8 @@ export const POST = handle(async request => {
   return paced(reply, script, extra);
 });
 
-// The same turn for scripted checks: ?m=<customer message>&s=<state from the previous answer>.
-// The answer carries the next state, so a whole conversation can be replayed link by link.
+// The same turns for scripted checks: ?m=<customer message>, repeated for several turns in a row,
+// &s=<state from the previous answer> to continue. {code} in a message stands for the standing draft code.
 export const GET = handle(async request => {
   if (process.env.VERCEL_ENV === 'production') throw httpError(404, 'not_found');
   const query = new URL(request.url).searchParams;
@@ -69,10 +69,17 @@ export const GET = handle(async request => {
     try { history = JSON.parse(inflateRawSync(Buffer.from(query.get('s'), 'base64url')).toString('utf8')); }
     catch { throw httpError(400, 'bad_state'); }
   }
-  const message = (query.get('m') || '').trim();
-  if (!message) throw httpError(400, 'no_message');
-  history = clean([...history, {role:'user', content:message}]);
-  const result = await turn(history, query.get('brain'), modelName(query.get('model')));
-  const state = deflateRawSync(Buffer.from(JSON.stringify([...history, {role:'assistant', content:result.reply}]))).toString('base64url');
-  return json({...result, state});
+  const messages = query.getAll('m').map(m => m.trim()).filter(Boolean);
+  if (!messages.length) throw httpError(400, 'no_message');
+  const began = Date.now(), turns = [];
+  for (const message of messages) {
+    if (Date.now() - began > 42000) { turns.push({customer:message, skipped:'out_of_time'}); continue; }
+    const draft = history.filter(t => t.role === 'assistant').findLast(t => t.content.includes(scriptEnd));
+    const said = message.replaceAll('{code}', draft ? sha256(draft.content).slice(0, 10).toUpperCase() : '');
+    history = clean([...history, {role:'user', content:said}]);
+    const {reply, usage, ...rest} = await turn(history, query.get('brain'), modelName(query.get('model')));
+    history.push({role:'assistant', content:reply});
+    turns.push({customer:said, noa:reply, ...rest, ...(usage ? {cost:usage.cost, cached:usage.prompt_tokens_details?.cached_tokens} : {})});
+  }
+  return json({turns, state:deflateRawSync(Buffer.from(JSON.stringify(history))).toString('base64url')});
 });

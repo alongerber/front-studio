@@ -158,9 +158,9 @@ test('money, trust, effort and delay receive separate replies and no second soli
   assert.doesNotMatch(expensive.text,/590|990|חצי לקוח/u);
   assert.equal((expensive.text.match(/\?/g) || []).length,1);
   const time = await warmNoaReply([user('אין לי זמן')]);
-  assert.match(time.text,/אין צורך להצטלם.*אלון מפיק/u);
+  assert.match(time.text,/אין צורך להצטלם.*הסטודיו מפיק/u);
   const ai = await warmNoaReply([user('זה נראה AI')]);
-  assert.match(ai.text,/אני דמות AI\. אלון מנהל את ההפקה.*https:\/\//u);
+  assert.match(ai.text,/אני דמות AI\. הסטודיו מנהל את ההפקה.*https:\/\//u);
   assert.doesNotMatch(ai.text,/מצלמת בעצמי|לקוחות אומרים/u);
   const after = await warmNoaReply([user('מוגזם'),noa(expensive.text),user('לא')]);
   assert.match(after.text,/עוצרת כאן/u);

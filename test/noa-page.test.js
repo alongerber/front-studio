@@ -66,6 +66,8 @@ const lastDraft=async()=>(await sql(`SELECT noa_draft_code,noa_brief_quote,noa_a
 test('the page carries no tool flow and no owner name, and names the samples link',()=>{
   const text=pageText();
   assert.doesNotMatch(text,/front_sales|action=|save_customer|\{\{|אלון/u);
+  assert.match(text,/חשבונית את לא מזכירה/u);
+  assert.equal((text.match(/^• חושש/gmu)||[]).length,9);
   assert.match(text,/https:\/\/front\.test\/#work/u);
   assert.match(text,/יש לך קטן\?/u);
 });
@@ -82,6 +84,8 @@ test('the facts check passes an ordinary reply and names each invented fact',()=
   bad({message:'נשארו רק 3 מקומות במחיר הזה'},/מקומות/u);
   bad({message:'התשלום התקבל, מתחילים'},/לאשר תשלום/u);
   bad({message:'אלון יחזור אליך'},/שם/u);
+  bad({message:'590 ₪, עם חשבונית.'},/חשבונית/u);
+  assert.deepEqual(pageIssues({...page({message:'לגבי חשבונית, אבדוק ואחזור אליך כאן.'}),action:'',ownerNote:''},{customerText:'אפשר חשבונית?'}),[]);
   bad({message:'כתוב לי: מאשר את התסריט AB12CD34EF'},/אין עדיין תסריט/u);
   bad({message:'כתוב לי: מאשר את התסריט 1111AAAA22'},/בדיוק AB12CD34EF/u,{draftCode:'AB12CD34EF'});
   bad({script,message:'כתוב לי: מאשר את התסריט AB12CD34EF'},/בלי קוד/u,{draftCode:'AB12CD34EF'});
@@ -119,7 +123,7 @@ test('end-to-end: the page brain talks, code stores the draft, a plain approval 
   assert.equal(await say(site),'מוסך האחים כהן. על מה הכי בא לך שיתקשרו יותר?');
   assert.equal(pageCalls[0].model,'anthropic/claude-sonnet-5.6');
   assert.deepEqual(pageCalls[0].messages.slice(0,2).map(m=>m.role),['system','system']);
-  assert.match(pageCalls[0].messages[0].content,/^1\. מי את/u);
+  assert.match(pageCalls[0].messages[0].content,/^את נועה\./u);
   assert.match(pageCalls[0].messages[1].content,/תסריט לאישור: עוד לא נשלח/u);
   assert.equal(pageCalls[0].messages.at(-1).content,'מוסך האחים כהן');
 
