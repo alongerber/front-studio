@@ -8,7 +8,7 @@ import { isNoContact, isOptOut, handoffReason, isPlainYes, approvalKind, launchP
 import { warmState } from '../lib/noa-warm-core.js';
 import { pacingPlan } from '../lib/noa-delay.js';
 import { linkIn, linkName, linkNoteText } from '../lib/noa-reading.js';
-import { businessNamed, researchNoteText, researchMark } from '../lib/noa-research.js';
+import { businessNamed, researchNoteText, researchMark, researchEnabled } from '../lib/noa-research.js';
 
 // Preview-only sandbox for Alon to chat with the new Noa.
 // No WhatsApp sends or payments. Disabled in production.
@@ -95,11 +95,20 @@ export const GET = handle(async request => {
         ...(nudge?.text ? {script:nudge.script, ms:Date.now() - started, cost:nudge.usage?.cost} : {})});
       continue;
     }
-    const said = message.replaceAll('{code}', draft ? sha256(draft.content).slice(0, 10).toUpperCase() : '');
+    let said = message.replaceAll('{code}', draft ? sha256(draft.content).slice(0, 10).toUpperCase() : '');
+    // As on WhatsApp: the business named in an opening line is looked up once, and the note goes under the customer's words.
+    const opening = !history.length && researchEnabled() ? said.match(/^[^\n]*?העסק שלי:?/u)?.[0] : null;
+    const named = opening ? businessNamed(said, opening) : null;
+    let research;
+    if (named) {
+      research = await researchNoteText(named);
+      if (research.text) said += '\n' + researchMark + research.text;
+    }
     history = clean([...history, {role:'user', content:said}]);
     const {reply, usage, ...rest} = await turn(history, query.get('brain'), modelName(query.get('model')));
     history.push({role:'assistant', content:reply});
-    turns.push({customer:said, noa:reply, ...rest, ...(usage ? {cost:usage.cost, cached:usage.prompt_tokens_details?.cached_tokens} : {})});
+    turns.push({customer:said, noa:reply, ...rest, ...(named ? {research:research.text ? research.match : research.error} : {}),
+      ...(usage ? {cost:usage.cost, cached:usage.prompt_tokens_details?.cached_tokens} : {})});
   }
   return json({turns, state:deflateRawSync(Buffer.from(JSON.stringify(history))).toString('base64url')});
 });
