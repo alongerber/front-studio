@@ -19,7 +19,7 @@
       // A chat taken by hand goes back to Noa, who reads what was written meanwhile. The older studio chat keeps its own button.
       var toggle=el('button',paused?'החזרה לנועה':'לקחת את השיחה ל־7 ימים',box);
       toggle.onclick=function(){toggle.disabled=true;if(paused)$('waStatus').textContent='מחזיר את השיחה לנועה…';api('',{contact_id:c.contact_id,action:paused?'noa':'pause'}).then(function(r){
-        if(r.noa)$('waStatus').textContent='השיחה חזרה לנועה. '+(r.noa.answered?'היא ענתה עכשיו להודעה האחרונה של הלקוח.':r.noa.waiting?'ההודעה האחרונה של הלקוח ממתינה לה, והיא תענה בהודעה הבאה שלו.':'היא תענה כשהלקוח יכתוב שוב.');
+        if(r.noa)$('waStatus').textContent='השיחה חזרה לנועה. '+(r.noa.answered?'היא ענתה עכשיו להודעה האחרונה של הלקוח.':r.noa.wrote?'היא כתבה עכשיו ללקוח והמשיכה מהמקום שבו השיחה נמצאת.':r.noa.waiting?'ההודעה האחרונה של הלקוח ממתינה לה, והיא תענה בהודעה הבאה שלו.':'היא תענה כשהלקוח יכתוב שוב.');
         return detail(c.contact_id);}).catch(function(e){$('waStatus').textContent=e.message;toggle.disabled=false;});};
       if(paused&&c.product==='ad_1290'){
         var old=el('button','החזרת המענה האוטומטי',box);old.style.marginInlineStart='8px';

@@ -28,9 +28,9 @@ export const POST=handle(async request=>{
   if(!await one('SELECT 1 FROM wa_chats WHERE environment=$1 AND contact_id=$2',[cfg.environment,b.contact_id]))throw httpError(404,'not_found');
   if(b.action==='noa'){
     // The chat is Noa's again even when her answer to the waiting message could not go out now: it stays waiting.
-    const noa=await returnChatToNoa(b.contact_id).catch(error=>{console.warn('[noa return]',error?.status||error?.name||'unavailable');return {waiting:true,answered:false};});
-    await q('INSERT INTO admin_audit (admin_user,action,details) VALUES ($1,$2,$3::jsonb)',[admin,'wa_noa',JSON.stringify({contact_id:b.contact_id,answered:!!noa?.answered})]);
-    return json({ok:true,noa:{waiting:!!noa?.waiting,answered:!!noa?.answered}});
+    const noa=await returnChatToNoa(b.contact_id).catch(error=>{console.warn('[noa return]',error?.status||error?.name||'unavailable');return {waiting:true,answered:false,wrote:false};});
+    await q('INSERT INTO admin_audit (admin_user,action,details) VALUES ($1,$2,$3::jsonb)',[admin,'wa_noa',JSON.stringify({contact_id:b.contact_id,answered:!!noa?.answered,wrote:!!noa?.wrote})]);
+    return json({ok:true,noa:{waiting:!!noa?.waiting,answered:!!noa?.answered,wrote:!!noa?.wrote}});
   }
   await transaction([
     {text:`UPDATE wa_chats SET paused_until=CASE WHEN $3='pause' THEN now()+interval '7 days' ELSE NULL END,

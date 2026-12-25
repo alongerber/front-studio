@@ -5,7 +5,7 @@ import { freshDb, sql, call, pg, basic } from './helpers.js';
 import { POST as inbound } from '../api/whatsapp/inbound.js';
 import { POST as manage } from '../api/admin/wa-customers.js';
 import { ownerMark } from '../lib/noa-page.js';
-import { wordsPlease } from '../lib/whatsapp.js';
+import { wordsPlease, handsBack } from '../lib/whatsapp.js';
 import { voiceMark, voiceNoteText } from '../lib/noa-voice.js';
 import { approvedDraftCode, isPlainYes, isOptOut } from '../lib/noa-warm.js';
 
@@ -213,7 +213,7 @@ test('a chat the owner answered by hand goes back to Noa, who reads what was wri
   await say('מעולה. ומה לגבי המחיר?');
   assert.equal((await lastIn()).status,'ignored');assert.equal(sent.length,before.sent);assert.equal(calls.length,before.calls);
   const r=await backToNoa(a);
-  assert.equal(r.status,200);assert.deepEqual(r.data.noa,{waiting:true,answered:true});
+  assert.equal(r.status,200);assert.deepEqual(r.data.noa,{waiting:true,answered:true,wrote:false});
   assert.equal(calls.length,before.calls+1);assert.equal(sent.length,before.sent+1);assert.equal(sent.at(-1).text.body,answer);
   // She was shown the owner's words, marked as his, and the customer's waiting message, and told how to continue.
   const read=JSON.stringify(calls.at(-1).messages);
@@ -232,13 +232,20 @@ test('a chat the owner answered by hand goes back to Noa, who reads what was wri
   assert.ok(!calls.at(-1).messages.some(m=>m.role==='system' && m.content.includes('כתב ללקוח ידנית')));
 });
 
-test('a hand-back sends nothing when the business wrote last, and makes a chat Noa\'s even if it never was',async()=>{
+test('after a hand-back Noa writes first when the owner wrote last, and a chat is hers even if it never was',async()=>{
   await say(site);
   await byHand('שלחתי לך דוגמה במייל.');
   let before={sent:sent.length,calls:calls.length};
   let r=await backToNoa(a);
-  assert.deepEqual(r.data.noa,{waiting:false,answered:false});
-  assert.equal(sent.length,before.sent);assert.equal(calls.length,before.calls);
+  // Nothing of the customer's is waiting: she continues the chat herself, at once.
+  assert.deepEqual(r.data.noa,{waiting:false,answered:false,wrote:true});
+  assert.equal(calls.length,before.calls+1);assert.equal(sent.length,before.sent+1);assert.equal(sent.at(-1).text.body,answer);
+  const asked=calls.at(-1).messages;
+  assert.equal(asked.at(-1).role,'user');assert.equal(asked.at(-1).content,'(הסטודיו החזיר אלייך את השיחה)');
+  assert.ok(JSON.stringify(asked).includes(ownerMark+'שלחתי לך דוגמה במייל.'));
+  const status=asked.filter(m=>m.role==='system').map(m=>m.content).join('\n');
+  assert.ok(status.includes('החזיר אלייך את השיחה ברגע זה'));assert.ok(status.includes('נועה כאן'));
+  assert.equal((await sql("SELECT noa_sales_review->>'kind' AS kind FROM wa_messages WHERE direction='out' ORDER BY created_at DESC LIMIT 1"))[0].kind,'return');
   // A customer whose first message could not be read, and whom the owner then answered himself.
   const c='972500008011';
   await other('unsupported',{errors:[{code:131051}]},c);
@@ -247,7 +254,7 @@ test('a hand-back sends nothing when the business wrote last, and makes a chat N
   assert.equal((await lastIn(c)).status,'ignored');
   before={sent:sent.length,calls:calls.length};
   r=await backToNoa(c);
-  assert.deepEqual(r.data.noa,{waiting:true,answered:true});
+  assert.deepEqual(r.data.noa,{waiting:true,answered:true,wrote:false});
   assert.equal(calls.length,before.calls+1);assert.equal(sent.at(-1).text.body,answer);
   const read=JSON.stringify(calls.at(-1).messages);
   assert.ok(read.includes(ownerMark+'היי, עכשיו נפתח. באיזה אזור אתה עובד?'));assert.ok(read.includes('חיפה והקריות, בעיקר אמבטיות'));
@@ -256,8 +263,58 @@ test('a hand-back sends nothing when the business wrote last, and makes a chat N
   // His next message is answered by Noa, not by the older studio chat.
   await say('כמה זה עולה?',c);
   assert.equal(calls.length,before.calls+2);assert.equal(sent.at(-1).text.body,answer);
+  // Outside WhatsApp's day nothing can be sent, and nothing is.
+  const d='972500008012';
+  await say(site,d);await byHand('נדבר מחר.',d);
+  await sql("UPDATE wa_chats SET last_inbound_at=now()-interval '25 hours' WHERE contact_id=$1",[d]);
+  before={sent:sent.length,calls:calls.length};
+  r=await backToNoa(d);
+  assert.deepEqual(r.data.noa,{waiting:false,answered:false,wrote:false});assert.equal(sent.length,before.sent);
   // Only the owner can hand a chat back.
   assert.equal((await call(manage,'POST','/api/admin/wa-customers',{body:{contact_id:c,action:'noa'}})).status,401);
+});
+
+test('a full stop from the owner in the chat gives it back to Noa at once, and his words are filed with the right chat',async()=>{
+  // A chat filed under WhatsApp's own id for the customer, as live chats are; the owner's words arrive by phone number.
+  const phone='972500008020', id='IL.8020';
+  const from=(text,p=phone,u=id)=>forward((key,t)=>({messages:[{id:key,from:p,from_user_id:u,type:'text',timestamp:t,text:{body:text}}]}));
+  await from(site);
+  await byHand('רגע, אני בודק לך משהו.',phone);
+  assert.deepEqual(await sql("SELECT contact_id FROM wa_messages WHERE direction='owner'"),[{contact_id:id}]);
+  assert.equal((await sql('SELECT count(*)::int n FROM wa_chats WHERE contact_id=$1',[phone]))[0].n,0);
+  let before={sent:sent.length,calls:calls.length};
+  await from('ומה המחיר בסוף?');
+  assert.equal(sent.length,before.sent);assert.equal(calls.length,before.calls);
+  // The full stop is all it takes: she answers what was waiting, having read what he wrote. The stop itself she never sees.
+  await byHand('.',phone);
+  assert.equal(calls.length,before.calls+1);assert.equal(sent.length,before.sent+1);assert.equal(sent.at(-1).text.body,answer);
+  let read=JSON.stringify(calls.at(-1).messages);
+  assert.ok(read.includes(ownerMark+'רגע, אני בודק לך משהו.'));assert.ok(read.includes('ומה המחיר בסוף?'));
+  assert.ok(!read.includes(ownerMark+'.'));
+  assert.equal((await sql('SELECT paused_until FROM wa_chats WHERE contact_id=$1',[id]))[0].paused_until,null);
+  // Any other message of his still takes the chat for a day.
+  await byHand('תודה, נדבר על זה.',phone);
+  assert.ok((await sql('SELECT paused_until FROM wa_chats WHERE contact_id=$1',[id]))[0].paused_until);
+  // He wrote last and sends the stop: she does not wait for the customer, she writes.
+  before={sent:sent.length,calls:calls.length};
+  await byHand(' . ',phone);
+  assert.equal(calls.length,before.calls+1);assert.equal(sent.length,before.sent+1);
+  assert.equal(calls.at(-1).messages.at(-1).content,'(הסטודיו החזיר אלייך את השיחה)');
+  read=JSON.stringify(calls.at(-1).messages);
+  assert.ok(read.includes(ownerMark+'תודה, נדבר על זה.'));assert.ok(!read.includes(ownerMark+'.'));
+  assert.equal((await sql('SELECT paused_until FROM wa_chats WHERE contact_id=$1',[id]))[0].paused_until,null);
+  assert.equal(handsBack('.'),true);assert.equal(handsBack(' .\n'),true);
+  assert.equal(handsBack('..'),false);assert.equal(handsBack('טוב.'),false);assert.equal(handsBack(''),false);assert.equal(handsBack(null),false);
+  // What he wrote before this change is filed under the phone number. She reads that as well.
+  const oldPhone='972500008021', oldId='IL.8021';
+  await from(site,oldPhone,oldId);
+  await sql("INSERT INTO wa_chats(environment,contact_id,phone,paused_until) VALUES ('test',$1,$1,now()+interval '1 day')",[oldPhone]);
+  await sql("INSERT INTO wa_messages(environment,id,contact_id,direction,body,message_at,status,is_test) VALUES ('test','old-owner',$1,'owner','היי, כאן הסטודיו.',now(),'recorded',false)",[oldPhone]);
+  await sql("UPDATE wa_chats SET paused_until=now()+interval '1 day' WHERE contact_id=$1",[oldId]);
+  await from('אז מה עכשיו?',oldPhone,oldId);
+  const r=await backToNoa(oldId);
+  assert.deepEqual(r.data.noa,{waiting:true,answered:true,wrote:false});
+  assert.ok(JSON.stringify(calls.at(-1).messages).includes(ownerMark+'היי, כאן הסטודיו.'));
 });
 
 test('words that were only spoken never approve, and a spoken stop is honoured',async()=>{
