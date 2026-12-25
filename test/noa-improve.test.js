@@ -208,6 +208,12 @@ test('she writes about herself in the feminine, and says she is an AI only when 
   for (const message of ['אני בן אדם, מה פתאום.','אני לא בוט.']) assert.match(voice(message,asked('את בוט?'))[0],/לא מכחישה שאת AI/u,message);
   assert.match(pageText(),/על עצמך את כותבת תמיד בלשון נקבה, גם כשאת פונה ללקוח בלשון זכר/u);
   assert.match(pageText(),/מי ששאל על הסרטון מקבל תשובה על הסרטון, בלי ״גם אני״\. על עצמך את עונה רק כשהשאלה היא עלייך\./u);
+  // The yes comes with a line of her own wit, and the wit never blurs the yes.
+  assert.match(pageText(),/שורה אחת שאומרת כן בבירור ומוסיפה לו טוויסט שנון משלך[^\n]+הכן בא ראשון והבדיחה לא מטשטשת אותו/u);
+  for (const message of ['AI, כן. מהסוג שלא שם אותך בהמתנה עם מוזיקה. איפה היינו?','כן, AI. מהסוג שקורא את ההודעה שלך עד הסוף. מה העסק?'])
+    assert.deepEqual(voice(message,asked('רגע, מי כותב לי, בן אדם או בוט?')),[],message);
+  assert.deepEqual(voice('כן, AI. לכן אף אחד לא איחר לצילומים. במה העסק עוסק?',video),[]);
+  assert.match(voice('AI, כן. אבל אני לא בוט של חברת כבלים.',asked('את בוט?'))[0],/לא מכחישה שאת AI/u);
 
   // On WhatsApp: the slip is sent back to her once with the reason, and the corrected message is what goes out.
   await say(site);
