@@ -2,6 +2,9 @@ import { q, one, transaction } from '../../lib/db.js';
 import { handle,json,readJson,httpError } from '../../lib/util.js';
 import { requireAdmin } from '../../lib/admin.js';
 import { cfg } from '../../lib/config.js';
+import { returnChatToNoa } from '../../lib/whatsapp.js';
+// Handing a chat back can end with Noa answering the customer's waiting message, which takes a model call.
+export const config = { maxDuration: 60 };
 export const GET=handle(async request=>{
   await requireAdmin(request);
   const p=new URL(request.url).searchParams, contact=p.get('contact'), tests=p.get('tests')==='1';
@@ -21,8 +24,14 @@ export const GET=handle(async request=>{
 });
 export const POST=handle(async request=>{
   const admin=await requireAdmin(request), b=await readJson(request,2048);
-  if(typeof b.contact_id!=='string'||!['pause','resume'].includes(b.action))throw httpError(400,'invalid_action');
+  if(typeof b.contact_id!=='string'||!['pause','resume','noa'].includes(b.action))throw httpError(400,'invalid_action');
   if(!await one('SELECT 1 FROM wa_chats WHERE environment=$1 AND contact_id=$2',[cfg.environment,b.contact_id]))throw httpError(404,'not_found');
+  if(b.action==='noa'){
+    // The chat is Noa's again even when her answer to the waiting message could not go out now: it stays waiting.
+    const noa=await returnChatToNoa(b.contact_id).catch(error=>{console.warn('[noa return]',error?.status||error?.name||'unavailable');return {waiting:true,answered:false};});
+    await q('INSERT INTO admin_audit (admin_user,action,details) VALUES ($1,$2,$3::jsonb)',[admin,'wa_noa',JSON.stringify({contact_id:b.contact_id,answered:!!noa?.answered})]);
+    return json({ok:true,noa:{waiting:!!noa?.waiting,answered:!!noa?.answered}});
+  }
   await transaction([
     {text:`UPDATE wa_chats SET paused_until=CASE WHEN $3='pause' THEN now()+interval '7 days' ELSE NULL END,
       handoff_at=CASE WHEN $3='resume' THEN NULL ELSE handoff_at END,

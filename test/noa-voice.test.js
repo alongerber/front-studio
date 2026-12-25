@@ -1,8 +1,10 @@
 import { beforeEach, afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
-import { freshDb, sql, call, pg } from './helpers.js';
+import { freshDb, sql, call, pg, basic } from './helpers.js';
 import { POST as inbound } from '../api/whatsapp/inbound.js';
+import { POST as manage } from '../api/admin/wa-customers.js';
+import { ownerMark } from '../lib/noa-page.js';
 import { wordsPlease } from '../lib/whatsapp.js';
 import { voiceMark, voiceNoteText } from '../lib/noa-voice.js';
 import { approvedDraftCode, isPlainYes, isOptOut } from '../lib/noa-warm.js';
@@ -63,6 +65,15 @@ const say=(text,from=a)=>forward((key,t)=>({messages:[{id:key,from,type:'text',t
 const voice=(from=a,id,audio={id:'aud-1',voice:true,mime_type:'audio/ogg; codecs=opus'},expect=200)=>
   forward((key,t)=>({messages:[{id:key,from,type:'audio',timestamp:t,audio}]}),id,expect);
 const other=(type,extra={},from=a)=>forward((key,t)=>({messages:[{id:key,from,type,timestamp:t,...extra}]}));
+// What the owner typed to a customer from the phone, as WhatsApp reports it back.
+const byHand=async(text,to=a)=>{
+  const t=String(Math.floor(Date.now()/1000)), id='owner-'+(++seq);
+  const raw=JSON.stringify({id,event:'smb_message_echoes',connection:{id:'connection-1'},value:{metadata:{phone_number_id:'12345'},
+    message_echoes:[{id,to,timestamp:t,type:'text',text:{body:text}}]}});
+  const signature=createHmac('sha256','forward-test').update(t+'.'+raw).digest('hex');
+  assert.equal((await call(inbound,'POST','/api/whatsapp/inbound',{raw,headers:{'x-ec-signature':'t='+t+',v1='+signature}})).status,200);
+};
+const backToNoa=contact=>call(manage,'POST','/api/admin/wa-customers',{headers:basic(),body:{contact_id:contact,action:'noa'}});
 const lastIn=async(from=a)=>(await sql("SELECT body,status FROM wa_messages WHERE contact_id=$1 AND direction='in' ORDER BY created_at DESC, id DESC LIMIT 1",[from]))[0];
 
 test('a voice note in a chat Noa is answering is transcribed and answered like a written message',async()=>{
@@ -192,6 +203,61 @@ test('nothing is assumed about a first message when the business already answere
     assert.equal((await lastIn(d)).body,null);assert.equal(sent.length,sentBefore+1);assert.equal(sent.at(-1).text.body,wordsPlease.other[0]);
     assert.equal(calls.length,n);
   } finally { delete process.env.NOA_ASSUME_AD_ENTRY; }
+});
+
+test('a chat the owner answered by hand goes back to Noa, who reads what was written meanwhile and answers what is waiting',async()=>{
+  await say(site);
+  await byHand('כאן הסטודיו. נדבר ביום ראשון בעשר.');
+  const before={sent:sent.length,calls:calls.length};
+  // Her answers are held while the owner has the chat: the customer's next message waits.
+  await say('מעולה. ומה לגבי המחיר?');
+  assert.equal((await lastIn()).status,'ignored');assert.equal(sent.length,before.sent);assert.equal(calls.length,before.calls);
+  const r=await backToNoa(a);
+  assert.equal(r.status,200);assert.deepEqual(r.data.noa,{waiting:true,answered:true});
+  assert.equal(calls.length,before.calls+1);assert.equal(sent.length,before.sent+1);assert.equal(sent.at(-1).text.body,answer);
+  // She was shown the owner's words, marked as his, and the customer's waiting message, and told how to continue.
+  const read=JSON.stringify(calls.at(-1).messages);
+  assert.ok(read.includes(ownerMark+'כאן הסטודיו. נדבר ביום ראשון בעשר.'));
+  assert.ok(read.includes('מעולה. ומה לגבי המחיר?'));
+  assert.ok(calls.at(-1).messages.some(m=>m.role==='system' && m.content.includes('כתב ללקוח ידנית')));
+  assert.equal((await lastIn()).status,'replied');
+  const [chat]=await sql('SELECT paused_until,handoff_at,noa_route_id FROM wa_chats WHERE contact_id=$1',[a]);
+  assert.equal(chat.paused_until,null);assert.equal(chat.handoff_at,null);assert.ok(chat.noa_route_id);
+  assert.equal((await sql("SELECT count(*)::int n FROM admin_audit WHERE action='wa_noa'"))[0].n,1);
+  // From here the chat is an ordinary one of hers, and the owner's words stay in what she reads.
+  await say('אז מתי מתחילים?');
+  assert.equal(calls.length,before.calls+2);assert.ok(JSON.stringify(calls.at(-1).messages).includes(ownerMark));
+  // A chat she was never shown the owner's hand in gets no such note.
+  await say(site,b);
+  assert.ok(!calls.at(-1).messages.some(m=>m.role==='system' && m.content.includes('כתב ללקוח ידנית')));
+});
+
+test('a hand-back sends nothing when the business wrote last, and makes a chat Noa\'s even if it never was',async()=>{
+  await say(site);
+  await byHand('שלחתי לך דוגמה במייל.');
+  let before={sent:sent.length,calls:calls.length};
+  let r=await backToNoa(a);
+  assert.deepEqual(r.data.noa,{waiting:false,answered:false});
+  assert.equal(sent.length,before.sent);assert.equal(calls.length,before.calls);
+  // A customer whose first message could not be read, and whom the owner then answered himself.
+  const c='972500008011';
+  await other('unsupported',{errors:[{code:131051}]},c);
+  await byHand('היי, עכשיו נפתח. באיזה אזור אתה עובד?',c);
+  await say('חיפה והקריות, בעיקר אמבטיות',c);
+  assert.equal((await lastIn(c)).status,'ignored');
+  before={sent:sent.length,calls:calls.length};
+  r=await backToNoa(c);
+  assert.deepEqual(r.data.noa,{waiting:true,answered:true});
+  assert.equal(calls.length,before.calls+1);assert.equal(sent.at(-1).text.body,answer);
+  const read=JSON.stringify(calls.at(-1).messages);
+  assert.ok(read.includes(ownerMark+'היי, עכשיו נפתח. באיזה אזור אתה עובד?'));assert.ok(read.includes('חיפה והקריות, בעיקר אמבטיות'));
+  const [chat]=await sql('SELECT noa_route_id,noa_channel FROM wa_chats WHERE contact_id=$1',[c]);
+  assert.ok(chat.noa_route_id);assert.equal(chat.noa_channel,'wa_direct');
+  // His next message is answered by Noa, not by the older studio chat.
+  await say('כמה זה עולה?',c);
+  assert.equal(calls.length,before.calls+2);assert.equal(sent.at(-1).text.body,answer);
+  // Only the owner can hand a chat back.
+  assert.equal((await call(manage,'POST','/api/admin/wa-customers',{body:{contact_id:c,action:'noa'}})).status,401);
 });
 
 test('words that were only spoken never approve, and a spoken stop is honoured',async()=>{
