@@ -4,7 +4,7 @@ import { cfg } from '../lib/config.js';
 import { warmNoaReply, reviewWarmSalesReply } from '../lib/noa-agent.js';
 import { pageNoaEnabled, pageNoaReply, approvalOpen } from '../lib/noa-page.js';
 import { noaTestSet } from '../lib/noa-test-set.js';
-import { roastPrice } from '../lib/noa-roast-text.js';
+import { roastPriceText, roastApprovedText } from '../lib/noa-roast-text.js';
 import { isNoContact, isOptOut, handoffReason, isPlainYes, approvalKind, launchPriceText, approvedDraftCode, scriptEnd } from '../lib/noa-warm.js';
 import { warmState } from '../lib/noa-warm-core.js';
 import { pacingPlan } from '../lib/noa-delay.js';
@@ -38,7 +38,7 @@ async function turn(history, brain, model, offer = 'business') {
     const code = draft ? sha256(draft.content).slice(0, 10).toUpperCase() : null;
     const lastIsDraft = !!draft && draft === sent.at(-1);
     if (code && approvalOpen(history, offer) && (approvedDraftCode(latest.content) === code || approvalKind(latest.content) === 'explicit' || (lastIsDraft && approvalKind(latest.content))))
-      return offer === 'roast' ? {reply:roastPrice + ' ₪ לכל החבורה.\n' + cfg.siteUrl + '/noa-order#w=sandbox\nהרוסט המלא נבנה על הטעימה שאישרת.', script:false, engine:'code'}
+      return offer === 'roast' ? {reply:roastPriceText + '.\n' + cfg.siteUrl + '/noa-order?offer=roast#w=sandbox\n' + roastApprovedText, script:false, engine:'code'}
         : {reply:launchPriceText + '.\n' + cfg.siteUrl + '/noa-order#w=sandbox\nהתסריט שאישרת הוא זה שנפיק.', script:false, engine:'code'};
     const started = Date.now();
     const result = await pageNoaReply(history, {draftCode:code, model, offer});

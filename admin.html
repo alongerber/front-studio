@@ -303,7 +303,7 @@ function load(){
     var cc=d.contacts||{};
     $('contactCounts').innerHTML=[['בקשות חזרה',cc.callbacks],['בקשות שטרם טופלו',cc.open_callbacks],['פניות תמיכה',cc.support_requests],['בדיקות — בנפרד',cc.test_requests]].map(function(p){return '<div class="tile"><b>'+esc(p[1]==null?'—':p[1])+'</b><span>'+p[0]+'</span></div>';}).join('');
     var DN={page_shell:'HTML נטען',app_ready:'קוד האתר מוכן',page_visible:'הדף בחלון פעיל',whatsapp_click:'לחיצות לוואטסאפ — לא הודעות',agent_requested:'בקשת פתיחת צ׳אט',agent_ui_ready:'הצ׳אט מוכן לכתיבה',agent_load_failed:'כשל טעינת צ׳אט',agent_config_failed:'כשל הגדרת צ׳אט',agent_render_timeout:'הצ׳אט לא הוצג בזמן'};
-    var routes={site_ad:'מודעה לאתר',site_direct:'אתר ללא הפניה מזוהה',site_other:'הפניה אחרת לאתר',wa_ad:'מודעה ישירות לוואטסאפ',wa_direct:'וואטסאפ ללא מודעה מזוהה',unknown:'מקור לא ידוע'};
+    var routes={site_ad:'מודעה לאתר',site_direct:'אתר ללא הפניה מזוהה',site_other:'הפניה אחרת לאתר',wa_ad:'מודעה ישירות לוואטסאפ',wa_roast:'רוסט לחתן',wa_direct:'וואטסאפ ללא מודעה מזוהה',unknown:'מקור לא ידוע'};
     var routeRows=Object.fromEntries((d.noa_routes||[]).map(function(r){return [r.channel,r];}));
     renderNoaMedia(d,routeRows);
     if(openNoa){openNoa=false;tab('measure');$('noa').scrollIntoView({block:'start'});}

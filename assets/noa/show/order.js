@@ -1,9 +1,12 @@
 import { showProduction } from './portal.js';
 import { showWorkshop } from './workshop.js';
+import { roastWords } from './roast.js';
 const F = window.FRONT;
 const el = id => document.getElementById(id);
 const form = el('details');
 const status = el('status');
+let roast = new URLSearchParams(location.search).get('offer') === 'roast';
+if (roast) roastWords();
 const newerDraft = 'בוואטסאפ מחכה טיוטה עדכנית. אפשר לאשר אותה שם ולקבל קישור חדש.';
 const params = new URLSearchParams(location.hash.slice(1));
 const supplied = params.has('o') || params.has('t');
@@ -56,6 +59,7 @@ function goToWhatsApp() {
 }
 function showOrder(data,own) {
   if (data.product !== 'noa_590' || Number(data.amount) !== 590 || data.currency !== 'ILS') throw Error('wrong_offer');
+  if (data.offer === 'roast' && !roast) { roast = true; roastWords(); }
   const locked = data.paid || data.refunded || data.status === 'pending';
   if (!locked && !data.noa_draft_approved && data.status === 'created') { goToWhatsApp(); return; }
   const approved = data.noa_draft_approved && !!data.brief?.approved_script;
@@ -73,7 +77,7 @@ function showOrder(data,own) {
     if (data.paid && data.delivery_url) el('video-link').href = data.delivery_url;
     el('heading').textContent = data.refunded ? 'ההזמנה הוחזרה' : data.paid ? 'התשלום התקבל' : 'ממתינים לאישור PayPal';
     status.textContent = data.refunded ? 'ההחזר נרשם להזמנה שלך.' : data.paid ?
-      (approved ? 'התשלום אומת. הסרטון יופק לפי התסריט שאישרת.' : data.brief_done ? 'הבריף המאושר שמור אצלנו.' : 'התשלום התקבל. אפשר לפתח איתי רעיונות או לאשר את הכיוון שכבר בחרת.') :
+      (approved ? roast ? 'התשלום אומת. הרוסט המלא נבנה על הטעימה שאישרת.' : 'התשלום אומת. הסרטון יופק לפי התסריט שאישרת.' : data.brief_done ? 'הבריף המאושר שמור אצלנו.' : 'התשלום התקבל. אפשר לפתח איתי רעיונות או לאשר את הכיוון שכבר בחרת.') :
       'אחרי שיגיע אישור התשלום אפשר יהיה להתקדם. אין צורך לשלם שוב.';
     if (data.paid && !data.refunded && !approved) showWorkshop(own,data);
     el('order-ref').textContent = 'מספר ההזמנה שלך: ' + data.order_id;
@@ -98,7 +102,7 @@ async function load() {
     const c = await F.config();
     if (c.product !== 'noa_590' || Number(c.amount)!==590 || c.currency !== 'ILS') throw Error('closed');
     el('service-choice').hidden=!c.service_updates;
-    el('delivery').textContent = [c.delivery_time, 'כלול סבב תיקונים אחד. מדיה והפצה בנפרד.'].filter(Boolean).join(' ');
+    if (!roast) el('delivery').textContent = [c.delivery_time, 'כלול סבב תיקונים אחד. מדיה והפצה בנפרד.'].filter(Boolean).join(' ');
     if (waLink) {
       const r = await F.api('/api/whatsapp/checkout',{token:waLink,product:'noa_590'});
       if (r.test_mode && !r.order) { cta.disabled = true; say('זה קישור של שיחת בדיקה. התשלום חסום כאן.'); return; }
