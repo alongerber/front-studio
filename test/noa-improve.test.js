@@ -210,7 +210,7 @@ test('she writes about herself in the feminine, and says she is an AI only when 
   assert.match(pageText(),/מי ששאל על הסרטון מקבל תשובה על הסרטון, בלי ״גם אני״\. על עצמך את עונה רק כשהשאלה היא עלייך\./u);
   // The yes comes with a line of her own wit, and the wit never blurs the yes.
   assert.match(pageText(),/שורה אחת שאומרת כן בבירור ומוסיפה לו טוויסט שנון משלך[^\n]+עקיצה קטנה על הרגע שביניכם, לא בדיחה על AI ולא משחק מילים על המקצוע שלו[^\n]+הכן בא ראשון והעקיצה לא מטשטשת אותו/u);
-  for (const message of ['AI, כן. שים לב שהיית צריך לשאול כדי לדעת. איפה היינו?','AI, כן. בן אדם היה עונה לך ביום ראשון. מה העסק?','כן, AI. אמיתית מספיק כדי שעצרת עליי באמצע הגלילה. מה העסק?'])
+  for (const message of ['AI, כן. בחורה אמיתית לא עונה לך כל כך מהר. איפה היינו?','AI, כן. שים לב שהיית צריך לשאול כדי לדעת. איפה היינו?','AI, כן. בן אדם היה עונה לך ביום ראשון. מה העסק?','כן, AI. אמיתית מספיק כדי שעצרת עליי באמצע הגלילה. מה העסק?'])
     assert.deepEqual(voice(message,asked('רגע, מי כותב לי, בן אדם או בוט?')),[],message);
   for (const message of ['כן, AI. ובכל זאת צפית עד הסוף וכתבת לי. משהו שם עבד. במה העסק עוסק?','כן, AI. ראית כמה זמן לקח לך לשאול? במה העסק עוסק?'])
     assert.deepEqual(voice(message,video),[],message);
