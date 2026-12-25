@@ -129,6 +129,8 @@ test('the business named in the opening line is looked up once, and Noa is told 
   assert.equal(searches[0].messages[0].content,researchBrief);
   assert.ok(pageCalls.at(-1).messages.filter(m=>m.role==='user').at(-1).content.endsWith(note));
   assert.match(pageText(),/שורה שמתחילה ב־\[מחקר\][^\n]*התשובה שלך היא עדיין לא תסריט/u);
+  // What she takes from it into a script is said aloud as an assumption, and a business name is not the owner's name.
+  assert.match(pageText(),/מחקר\.[^\n]*נחשב הנחה: אחרי התסריט את אומרת אותו במשפט אחד[^\n]*שם העסק הוא לא שם הלקוח/u);
   // Delivered again, and later messages: nothing is searched a second time.
   await say(site,a,'first-msg');
   await say('בעיקר מיזוג לפני הקיץ');
