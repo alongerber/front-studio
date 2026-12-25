@@ -192,10 +192,10 @@ test('nothing is assumed about a first message when the business already answere
   // The owner wrote to this customer from the phone: the chat is theirs, and Noa stays out of it.
   const c='972500008009';
   await other('unsupported',{errors:[{code:131051}]},c);
-  await sql("INSERT INTO wa_messages(environment,id,contact_id,direction,body,message_at,status,is_test) VALUES ('test','owner-1',$1,'owner','היי',now(),'recorded',false)",[c]);
+  await byHand('היי',c);
   const n=calls.length;
   await say('מה זה בדיוק?',c);
-  assert.equal(calls.length,n);
+  assert.equal(calls.length,n);assert.equal((await lastIn(c)).status,'ignored');
   process.env.NOA_ASSUME_AD_ENTRY='off';
   try {
     const d='972500008010', sentBefore=sent.length;
@@ -317,6 +317,52 @@ test('a full stop from the owner in the chat gives it back to Noa at once, and h
   assert.ok(JSON.stringify(calls.at(-1).messages).includes(ownerMark+'היי, כאן הסטודיו.'));
 });
 
+test('a chat nobody has claimed is answered by Noa, and the older studio chat keeps only what is its own',async()=>{
+  // The customer hit a key before sending the line her page wrote for her: it is still that line, from that source.
+  const c='972500008030', first={calls:calls.length,sent:sent.length};
+  await say('פהיי נועה, הגעתי מהמודעה דרך האתר. העסק שלי:',c);
+  assert.equal(calls.length,first.calls+1);assert.equal(sent.length,first.sent+1);assert.equal(sent.at(-1).text.body,answer);
+  assert.equal((await sql('SELECT noa_channel FROM wa_chats WHERE contact_id=$1',[c]))[0].noa_channel,'site_ad');
+  // No opening line at all, and no ad behind the message.
+  const d='972500008031';
+  await say('שלום, יש לי מספרה בחיפה ואני רוצה סרטון',d);
+  assert.equal(calls.length,first.calls+2);assert.equal(sent.at(-1).text.body,answer);
+  assert.ok(JSON.stringify(calls.at(-1).messages).includes('יש לי מספרה בחיפה'));
+  let [chat]=await sql('SELECT noa_channel,noa_route_id FROM wa_chats WHERE contact_id=$1',[d]);
+  assert.equal(chat.noa_channel,'wa_direct');assert.ok(chat.noa_route_id);
+  // A bare price question is hers too: there is one price to give.
+  const e='972500008032';
+  await say('כמה עולה?',e);
+  assert.equal(calls.length,first.calls+3);assert.equal(sent.at(-1).text.body,answer);
+  // A new customer's first recording is heard.
+  const f='972500008033', heardBefore=heard.length;
+  await voice(f);
+  assert.equal(heard.length,heardBefore+1);assert.equal(calls.length,first.calls+4);
+  // The older studio chat keeps a conversation it is in the middle of, a customer with an order of its product,
+  // and whoever asks for that product by name.
+  const n=calls.length;
+  const g='972500008034';
+  await sql(`INSERT INTO wa_chats(environment,contact_id,phone,last_inbound_at,conversation_id,conversation_started_at)
+    VALUES ('test',$1,$1,now(),'older-studio-conversation',now())`,[g]);
+  await say('יש חדש?',g);
+  const h='972500008035';
+  await say('הבושם',h);
+  assert.equal(calls.length,n);
+  for (const contact of [g,h]) assert.equal((await sql('SELECT noa_route_id FROM wa_chats WHERE contact_id=$1',[contact]))[0].noa_route_id,null);
+  // An ad that cannot be told apart still gets the question.
+  const i='972500008036';
+  await forward((key,t)=>({messages:[{id:key,from:i,type:'text',timestamp:t,text:{body:'שלום'},referral:{source_type:'ad',source_id:'999000111222'}}]}));
+  assert.match(sent.at(-1).text.body,/איזה סרטון ראית/u);assert.equal(calls.length,n);
+  // Switched back, an unclaimed chat is the older studio's again.
+  process.env.NOA_NEW_CHATS='studio';
+  try {
+    const j='972500008037';
+    await say('שלום, יש לי מוסך',j);
+    assert.equal(calls.length,n);
+    assert.equal((await sql('SELECT noa_route_id FROM wa_chats WHERE contact_id=$1',[j]))[0].noa_route_id,null);
+  } finally { delete process.env.NOA_NEW_CHATS; }
+});
+
 test('words that were only spoken never approve, and a spoken stop is honoured',async()=>{
   assert.equal(isPlainYes(voiceMark+'כן'),false);
   assert.equal(isPlainYes(voiceMark+'מאשר'),false);
@@ -375,11 +421,13 @@ test('a recording that is too long is never downloaded, and one from a foreign a
   assert.equal(sent.at(-1).text.body,wordsPlease.audio[0]);
 });
 
-test('voice notes are transcribed only where Noa is already answering, and can be switched off',async()=>{
+test('voice notes are not transcribed in a chat of the older studio, and can be switched off',async()=>{
+  await say(site);
+  await sql(`INSERT INTO wa_chats(environment,contact_id,phone,last_inbound_at,conversation_id,conversation_started_at)
+    VALUES ('test',$1,$1,now(),'older-studio-conversation',now())`,[b]);
   await voice(b);
   assert.equal(lookups.length,0);assert.equal(heard.length,0);
   assert.equal(sent.at(-1).text.body,wordsPlease.audio[0]);
-  await say(site);
   process.env.NOA_VOICE='off';
   await voice();
   assert.equal(heard.length,0);
