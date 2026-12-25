@@ -245,12 +245,14 @@ test('only so many pictures a day are read from one chat; the rest are asked for
   assert.equal(looked.length,imagesPerDay+1);assert.equal((await lastIn(b)).body,imageMark+sign);
 });
 
-test('pictures are read only where Noa is already answering, a video is not, and reading can be switched off',async()=>{
-  // No conversation with Noa yet: the picture is not fetched.
+test('pictures are not read in a chat of the older studio, a video is not read anywhere, and reading can be switched off',async()=>{
+  await say(site);
+  // A chat the older studio is in the middle of: the picture is not fetched.
+  await sql(`INSERT INTO wa_chats(environment,contact_id,phone,last_inbound_at,conversation_id,conversation_started_at)
+    VALUES ('test',$1,$1,now(),'older-studio-conversation',now())`,[b]);
   await picture(b);
   assert.equal(lookups.length,0);assert.equal(looked.length,0);
   assert.equal(sent.at(-1).text.body,mediaReply);
-  await say(site);
   await other('video',{video:{id:'vid-1'}});
   assert.equal(looked.length,0);assert.equal(lookups.length,0);
   assert.equal(sent.at(-1).text.body,wordsPlease.file[0]);
