@@ -4,10 +4,11 @@ import { cfg } from '../lib/config.js';
 import { warmNoaReply, reviewWarmSalesReply } from '../lib/noa-agent.js';
 import { pageNoaEnabled, pageNoaReply } from '../lib/noa-page.js';
 import { noaTestSet } from '../lib/noa-test-set.js';
-import { isNoContact, isOptOut, handoffReason, isPlainYes, launchPriceText, approvedDraftCode, scriptEnd } from '../lib/noa-warm.js';
+import { isNoContact, isOptOut, handoffReason, isPlainYes, approvalKind, launchPriceText, approvedDraftCode, scriptEnd } from '../lib/noa-warm.js';
 import { warmState } from '../lib/noa-warm-core.js';
 import { pacingPlan } from '../lib/noa-delay.js';
 import { linkIn, linkName, linkNoteText } from '../lib/noa-reading.js';
+import { businessNamed, researchNoteText, researchMark } from '../lib/noa-research.js';
 
 // Preview-only sandbox for Alon to chat with the new Noa.
 // No WhatsApp sends or payments. Disabled in production.
@@ -33,7 +34,7 @@ async function turn(history, brain, model) {
     const draft = sent.findLast(t => t.content.includes(scriptEnd));
     const code = draft ? sha256(draft.content).slice(0, 10).toUpperCase() : null;
     const lastIsDraft = !!draft && draft === sent.at(-1);
-    if (code && (approvedDraftCode(latest.content) === code || (lastIsDraft && isPlainYes(latest.content))))
+    if (code && (approvedDraftCode(latest.content) === code || approvalKind(latest.content) === 'explicit' || (lastIsDraft && approvalKind(latest.content))))
       return {reply:launchPriceText + '.\n' + cfg.siteUrl + '/noa-order#w=sandbox\nהתסריט שאישרת הוא זה שנפיק.', script:false, engine:'code'};
     const started = Date.now();
     const result = await pageNoaReply(history, {draftCode:code, model});
@@ -72,6 +73,8 @@ export const GET = handle(async request => {
     const url = linkIn(query.get('read'));
     return json({link:url ? linkName(url) : null, ...(url ? await linkNoteText(url) : {error:'no_address'})});
   }
+  // ?research=<name>: what Noa would be told about a business a customer named.
+  if (query.get('research')) return json({name:query.get('research').slice(0, 60), ...(await researchNoteText(query.get('research').slice(0, 60)))});
   let history = [];
   if (query.get('s')) {
     try { history = JSON.parse(inflateRawSync(Buffer.from(query.get('s'), 'base64url')).toString('utf8')); }

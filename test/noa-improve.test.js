@@ -1,0 +1,187 @@
+import { beforeEach, afterEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
+import { freshDb, sql, call, pg } from './helpers.js';
+import { POST as inbound } from '../api/whatsapp/inbound.js';
+import { GET as daily } from '../api/cron/noa-daily.js';
+import { approvalKind, approvalHelp } from '../lib/noa-warm.js';
+import { pageText, pageStatus } from '../lib/noa-page.js';
+import { businessNamed, researchNote, researchMark, researchUnsure, researchBrief } from '../lib/noa-research.js';
+import { funnelNumbers, funnelText, sendDailyFunnel } from '../lib/noa-daily.js';
+
+const site='היי נועה, הגעתי מהמודעה דרך האתר (ב). העסק שלי: מוסך האחים כהן';
+const a='972500008301', b='972500008302';
+const script=['חם לך?','זה לא אני. זה המזגן שלך.','ביולי כולם נזכרים בו ביחד: מזיעים, לחוצים, מתחננים שמישהו יטפל בהם כבר.',
+  'אני מכירה שניים שעושים את זה גם בחורף. לאט. יסודי. כשאף אחד עוד לא עומד בתור.',
+  'האחים כהן. לוקחים את המזגן שלך ביד, ולא עוזבים עד שהוא שוב מקרר כמו בפעם הראשונה.',
+  'מוסך האחים כהן. מיזוג לרכב.','תבוא כשקר. תגמור את הקיץ יבש.'].join('\n');
+const page=(fields={})=>({script:'',message:'',business:'',call_to_action:'',owner_note:'',...fields});
+const scripted=()=>page({script,message:'ככה אני אומרת את זה למצלמה. עמד בציפיות? כתוב לי ״מאשר״ והקישור אצלך.',business:'מיזוג לרכב',call_to_action:'תבוא כשקר. תגמור את הקיץ יבש.'});
+let sent, pageCalls, searches, made, model, found, original, seq;
+
+beforeEach(async () => {
+  await freshDb();
+  Object.assign(process.env,{NOA_WARM_FLOW:'true',NOA_BRAIN:'page',AI_GATEWAY_API_KEY:'mock-only',WA_MODE:'live',WA_PHONE_ID:'12345',
+    WA_CONNECTION_ID:'connection-1',WA_META_TOKEN:'fake-meta',WA_FORWARD_SECRET:'forward-test',WA_ELEVENLABS_REPLY_SECRET:'test-only-secret',NOA_RESEARCH:'off'});
+  sent=[];pageCalls=[];searches=[];made=[];seq=0;original=globalThis.fetch;
+  model=()=>page({message:'מוסך האחים כהן. על מה הכי בא לך שיתקשרו יותר?'});
+  found=()=>({match:'found',facts:'מוסך בחיפה שמתמחה במיזוג לרכב, פעיל מאז 1998.',sources:3});
+  globalThis.fetch=async(url,opts={})=>{
+    const u=new URL(String(url));
+    if (u.hostname==='ai-gateway.vercel.sh') {
+      const payload=JSON.parse(opts.body);
+      if (payload.tools) {
+        searches.push(payload);
+        const answer=found(payload);
+        if (answer instanceof Response) return answer;
+        return Response.json({choices:[{message:{content:'```json\n'+JSON.stringify(answer)+'\n```'},finish_reason:'stop'}],usage:{cost:0.02}});
+      }
+      if (payload.response_format?.json_schema?.name!=='noa_page_reply')
+        return Response.json({choices:[{message:{content:JSON.stringify({issues:[],replacement:''})},finish_reason:'stop'}]});
+      pageCalls.push(payload);
+      return Response.json({choices:[{message:{content:JSON.stringify(model(payload))},finish_reason:'stop'}],usage:{prompt_tokens:1}});
+    }
+    if (u.hostname==='graph.facebook.com' && u.pathname.endsWith('/messages')) {
+      sent.push(JSON.parse(opts.body));
+      return Response.json({messages:[{id:'mock-out-'+sent.length}]});
+    }
+    if (u.hostname==='hook.make.test') { made.push(Object.fromEntries(new URLSearchParams(opts.body))); return Response.json({ok:true}); }
+    throw new Error('unexpected request to '+u.hostname);
+  };
+});
+afterEach(async()=>{
+  globalThis.fetch=original;
+  for(const key of ['NOA_WARM_FLOW','NOA_BRAIN','AI_GATEWAY_API_KEY','WA_MODE','WA_PHONE_ID','WA_FORWARD_SECRET','WA_META_TOKEN',
+    'WA_CONNECTION_ID','WA_ELEVENLABS_REPLY_SECRET']) delete process.env[key];
+  process.env.NOA_RESEARCH='off';
+  await pg.close();
+});
+async function say(text,from=a,id='improve-in-'+(++seq)) {
+  const t=String(Math.floor(Date.now()/1000));
+  const raw=JSON.stringify({id,event:'messages',connection:{id:'connection-1'},value:{metadata:{phone_number_id:'12345'},
+    messages:[{id,from,type:'text',timestamp:t,text:{body:text}}]}});
+  const signature=createHmac('sha256','forward-test').update(t+'.'+raw).digest('hex');
+  const res=await call(inbound,'POST','/api/whatsapp/inbound',{raw,headers:{'x-ec-signature':'t='+t+',v1='+signature}});
+  assert.equal(res.status,200,JSON.stringify(res.data));
+  return sent.at(-1)?.text.body;
+}
+const lastIn=async(from=a)=>(await sql("SELECT body FROM wa_messages WHERE contact_id=$1 AND direction='in' ORDER BY created_at DESC, id DESC LIMIT 1",[from]))[0].body;
+const links=async()=>Number((await sql('SELECT count(*)::int AS n FROM wa_checkout_links'))[0].n);
+const paymentLink=/\/noa-order#w=/u;
+
+test('an approval is a short whole message of known words: the word itself anywhere, a yes only as an answer',()=>{
+  for (const text of ['מאשר','מאשרת','כן מאשר','מאשרת את התסריט','אהבתי, מאשר!','יאללה מאשר תודה 🙏','אני מאשר','מעולה. מאשר אותו'])
+    assert.equal(approvalKind(text),'explicit',text);
+  for (const text of ['כן','כן!','אהבתי, כן','סגור','יאללה','לכי על זה','כן, עמד בציפיות','מעולה, קדימה'])
+    assert.equal(approvalKind(text),'yes',text);
+  for (const text of ['לא מאשר','עוד לא מאשר','מאשר?','מאשר אבל תשני את הסוף','אם אני מאשר מה קורה','אהבתי','טוב','אוקיי','וואלה אהבתי','כן אבל יקר',
+    'כן, רק תורידי את השורה על החורף','מאשר את התסריט ואז מה','','מאשר '+'מאוד '.repeat(20)])
+    assert.equal(approvalKind(text),null,text);
+  // Noa is told the same thing the code does, and no longer asks anyone to copy a code.
+  assert.match(pageText(),/״כן״ לבד כבר לא נחשב אישור[^\n]*את מבקשת שיכתוב לך ״מאשר״[^\n]*קוד את לא מבקשת\./u);
+  assert.doesNotMatch(pageText(),/שורת האישור המלאה|״מאשר״ לבד כבר לא עובד|\[קוד הטיוטה\]/u);
+  assert.match(pageStatus([{role:'user',content:'x'}],{draftCode:'A1B2C3D4E5'}),/מי שרוצה לאשר כותב ״מאשר״[^\n]*בכל שלב בשיחה/u);
+  assert.equal(approvalHelp('A1B2C3D4E5'),'כדי להתקדם מאשרים את התסריט האחרון: כותבים לי ״מאשר״, והקישור לתשלום מגיע מיד.');
+});
+
+test('a natural yes right after the script sends the link, and so does the word itself after more talk',async()=>{
+  await say(site);
+  model=scripted;
+  await say('בעיקר מיזוג לפני הקיץ');
+  assert.equal(await links(),0);
+  // "אהבתי, כן" answers "עמד בציפיות?": the link goes out, with the price, from the system and not from the model.
+  const calls=pageCalls.length;
+  assert.match(await say('אהבתי, כן'),paymentLink);
+  assert.equal(await links(),1);
+  assert.equal(pageCalls.length,calls);
+
+  // Another customer hesitates first. After Noa has answered, a bare yes is hers to read; the word itself approves.
+  await say(site,b);
+  await say('בעיקר מיזוג לפני הקיץ',b);
+  model=()=>page({message:'590 ₪ זה פחות מיום עבודה אחד במוסך. מה מפריע לך יותר, המחיר או שלא בטוח שזה יביא לקוחות?'});
+  await say('יקר לי',b);
+  assert.doesNotMatch(await say('כן',b),paymentLink);
+  assert.equal(await links(),1);
+  assert.match(await say('טוב, מאשר',b),paymentLink);
+  assert.equal(await links(),2);
+});
+
+test('the word approves nothing when there is no script, or when it comes with a condition',async()=>{
+  await say(site);
+  assert.doesNotMatch(await say('מאשר'),paymentLink);
+  model=scripted;
+  await say('בעיקר מיזוג לפני הקיץ');
+  model=()=>page({message:'מה לשנות בסוף?'});
+  assert.doesNotMatch(await say('מאשר אבל תשני את הסוף'),paymentLink);
+  assert.doesNotMatch(await say('מאשר?'),paymentLink);
+  assert.equal(await links(),0);
+});
+
+test('the business named in the opening line is looked up once, and Noa is told what two sites agree on',async()=>{
+  process.env.NOA_RESEARCH='on';
+  await say(site,a,'first-msg');
+  const note=researchMark+'נמצא ב־3 מקורות: מוסך בחיפה שמתמחה במיזוג לרכב, פעיל מאז 1998.';
+  assert.equal(await lastIn(),site+'\n'+note);
+  // One search, for the name alone, run by the gateway; the model is told what counts as a finding.
+  assert.equal(searches.length,1);
+  assert.deepEqual(searches[0].tools,[{type:'vercel:perplexity_search',config:{query:'מוסך האחים כהן',max_results:6}}]);
+  assert.equal(searches[0].tool_choice,'required');
+  assert.equal(searches[0].messages[0].content,researchBrief);
+  assert.ok(pageCalls.at(-1).messages.filter(m=>m.role==='user').at(-1).content.endsWith(note));
+  assert.match(pageText(),/שורה שמתחילה ב־\[מחקר\][^\n]*התשובה שלך היא עדיין לא תסריט/u);
+  // Delivered again, and later messages: nothing is searched a second time.
+  await say(site,a,'first-msg');
+  await say('בעיקר מיזוג לפני הקיץ');
+  await say(site);
+  assert.equal(searches.length,1);
+});
+
+test('one site, several businesses or nothing: Noa hears that it is uncertain, or nothing at all',async()=>{
+  process.env.NOA_RESEARCH='on';
+  found=()=>({match:'found',facts:'מספרה בנשר.',sources:1});
+  await say(site);
+  assert.equal(await lastIn(),site+'\n'+researchMark+researchUnsure+'מספרה בנשר.');
+  found=()=>({match:'nothing',facts:'',sources:0});
+  await say(site,b);
+  assert.equal(await lastIn(b),site);
+  found=()=>Response.json({error:'down'},{status:503});
+  await say(site,'972500008303');
+  assert.equal(await lastIn('972500008303'),site);
+  assert.equal(sent.length,3);
+  // A greeting names nothing, a description is not a name, and a note never carries an address or a marker.
+  const line='היי, ראיתי את הסרטון של נועה. העסק שלי:';
+  assert.equal(businessNamed(line+' פיצה בלה, נשר.',line),'פיצה בלה, נשר');
+  assert.equal(businessNamed('היי נועה מה נשמע','היי נועה'),null);
+  assert.equal(businessNamed(line+' יש לי מספרה ברחוב הראשי ואני רוצה שיגיעו אליי יותר לקוחות צעירים',line),null);
+  assert.equal(businessNamed(line+' https://www.example-bakery.co.il',line),null);
+  assert.deepEqual(researchNote('{"match":"found","facts":"מאפייה בנשר https://x.co.il [מחקר] [קובץ]","sources":2}'),
+    {match:'found',sources:2,text:'נמצא ב־2 מקורות: מאפייה בנשר'});
+  assert.throws(()=>researchNote('אין לי תשובה'));
+});
+
+test('the daily funnel email counts each step once per customer, and goes out through the owner route',async()=>{
+  await say(site);
+  model=scripted;
+  await say('בעיקר מיזוג לפני הקיץ');
+  await say('מאשר');
+  model=()=>page({message:'מוסך האחים כהן. על מה הכי בא לך שיתקשרו יותר?'});
+  await say(site,b);
+  const numbers=await funnelNumbers();
+  assert.equal(numbers.channels.length,1);
+  assert.deepEqual([numbers.channels[0].wrote_day,numbers.channels[0].scripts_day,numbers.channels[0].approved_day,numbers.paid_day],[2,1,1,0]);
+  const text=funnelText(numbers,'25.12.2026');
+  assert.ok(text.startsWith('דוח יומי של נועה, 25.12.2026\n\n24 השעות האחרונות\nכתבו: 2\nקיבלו תסריט: 1 (50%)\nאישרו תסריט: 1 (50%)\nשילמו: 0 (0%)\nלידים רציניים: 0'),text);
+  assert.match(text,/לפי מקור, 7 ימים\n[^\n]+: כתבו 2, תסריט 1, אישרו 1\n/u);
+  assert.ok(!text.includes(a) && !text.includes('מוסך'));
+  const before=made.length;
+  assert.deepEqual(await sendDailyFunnel(new Date('2026-12-26T05:37:00Z')),{ok:true,state:'sent'});
+  assert.equal(made.length,before+1);
+  assert.equal(made.at(-1).a,'support');
+  assert.equal(made.at(-1).ref,'דוח יומי 26.12.2026');
+  assert.ok(made.at(-1).message.includes('קיבלו תסריט: 1 (50%)'));
+  // The route is the cron's alone, and outside production it sends nothing.
+  assert.equal((await call(daily,'GET','/api/cron/noa-daily',{})).status,401);
+  const ran=await call(daily,'GET','/api/cron/noa-daily',{headers:{authorization:'Bearer cron-secret'}});
+  assert.deepEqual(ran.data,{ok:true,ran:false});
+  assert.equal(made.length,before+1);
+});

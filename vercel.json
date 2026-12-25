@@ -17,6 +17,10 @@
     {
       "path": "/api/cron/noa-remind",
       "schedule": "*/2 * * * *"
+    },
+    {
+      "path": "/api/cron/noa-daily",
+      "schedule": "37 5 * * *"
     }
   ],
   "redirects": [

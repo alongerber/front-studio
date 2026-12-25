@@ -246,7 +246,8 @@ test('end-to-end: tagged WhatsApp → revised free draft → exact approval → 
   assert.deepEqual(calls.map(call=>call.model),['openai/gpt-6.2-sol','openai/gpt-6.2-sol']);
   assert.doesNotMatch(first,/https?:/);
   model=()=>({reply:'מחמאה לא עולה כסף. אם תרצה להפיק, השורה לאישור מחכה בטיוטה.',script:'',brief_quote:''});
-  assert.doesNotMatch(await say('אהבתי, כן'),/https?:/);
+  // A compliment is not an approval, and neither is asking for the link.
+  assert.doesNotMatch(await say('אהבתי'),/https?:/);
   assert.doesNotMatch(await say('שלחי לי קישור לתשלום'),/https?:/);
   model=()=>fixtureDraft(script.replace('מוזיקה','פלייליסט'));
   const second=await say('תכתבי טיוטה חדשה');

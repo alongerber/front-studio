@@ -170,8 +170,8 @@ test('the model reads this conversation without payment links, and learns the dr
   assert.ok(!read.includes('*') && !read.includes(scriptOpen) && !read.includes(scriptClose));
   // A script sent before the frame existed reads exactly the same.
   assert.equal(pageTurns([{role:'user',content:'מוסך'},{role:'assistant',content:script+'\n\n'+scriptEnd+tail}])[1].content,script+'\n\n'+tail);
-  assert.match(pageStatus(history,{draftCode:'AB12CD34EF'}),/קוד הטיוטה: AB12CD34EF.+״מאשר את התסריט AB12CD34EF״[\s\S]+כבר נשלח/u);
-  assert.match(pageStatus([{role:'user',content:'היי'}]),/עוד לא נשלח\. אין קוד[\s\S]+עוד לא נשלח\.$/u);
+  assert.match(pageStatus(history,{draftCode:'AB12CD34EF'}),/תסריט לאישור: נשלח[^\n]+כותב ״מאשר״[^\n]+קוד הטיוטה AB12CD34EF נשאר בתוקף[\s\S]+כבר נשלח/u);
+  assert.match(pageStatus([{role:'user',content:'היי'}]),/עוד לא נשלח, ולכן אין עדיין מה לאשר\.[\s\S]+עוד לא נשלח\.$/u);
 });
 
 test('end-to-end: the page brain talks, code stores the draft, a plain approval gets the link and the order holds only the script',async()=>{
@@ -191,13 +191,14 @@ test('end-to-end: the page brain talks, code stores the draft, a plain approval 
   assert.equal(draft.noa_action_quote,'תבוא כשקר. תגמור את הקיץ יבש.');
   assert.deepEqual([draft.noa_sales_review.stage,draft.noa_sales_review.engine],['flow','page']);
 
-  // An objection is answered by the model, which now knows the code and that a bare word no longer approves.
+  // An objection is answered by the model, which is told that the word itself approves and that the old code still holds.
   model=payload=>{
-    assert.match(payload.messages[1].content,new RegExp('״מאשר את התסריט '+draft.noa_draft_code+'״','u'));
-    return page({message:'590 זה כסף. עד עכשיו עליתי לך אפס, והתסריט כבר אצלך. כתוב לי: מאשר את התסריט '+draft.noa_draft_code});
+    assert.match(payload.messages[1].content,new RegExp('כותב ״מאשר״[^\\n]+קוד הטיוטה '+draft.noa_draft_code+' נשאר בתוקף','u'));
+    return page({message:'590 זה כסף. עד עכשיו עליתי לך אפס, והתסריט כבר אצלך. כתוב לי ״מאשר״, והקישור אצלך מיד.'});
   };
-  assert.match(await say('יקר לי'),/מאשר את התסריט/u);
-  model=()=>page({message:'כתוב לי: מאשר את התסריט '+draft.noa_draft_code});
+  assert.match(await say('יקר לי'),/כתוב לי ״מאשר״/u);
+  // After she has answered, a bare yes is hers to read and sends no link.
+  model=()=>page({message:'כתוב לי ״מאשר״, והקישור אצלך מיד.'});
   assert.doesNotMatch(await say('כן'),/https?:/u);
   assert.equal((await sql('SELECT count(*)::int AS n FROM wa_checkout_links'))[0].n,0);
 

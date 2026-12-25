@@ -14,6 +14,8 @@ Object.assign(process.env, {
   MAKE_NOTIFY_URL: 'https://hook.make.test/x',
   ADMIN_USER: ADMIN.user, ADMIN_PASSWORD_HASH: 'scrypt$' + salt.toString('hex') + '$' + scryptSync(ADMIN.pass, salt, 32).toString('hex'),
   CRON_SECRET: 'cron-secret',
+  // The web is not searched in tests unless a test switches it on.
+  NOA_RESEARCH: 'off',
 });
 
 export let pg;
