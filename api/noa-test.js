@@ -2,7 +2,7 @@ import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import { handle, json, httpError, sha256 } from '../lib/util.js';
 import { cfg } from '../lib/config.js';
 import { warmNoaReply, reviewWarmSalesReply } from '../lib/noa-agent.js';
-import { pageNoaEnabled, pageNoaReply } from '../lib/noa-page.js';
+import { pageNoaEnabled, pageNoaReply, approvalOpen } from '../lib/noa-page.js';
 import { noaTestSet } from '../lib/noa-test-set.js';
 import { roastPrice } from '../lib/noa-roast-text.js';
 import { isNoContact, isOptOut, handoffReason, isPlainYes, approvalKind, launchPriceText, approvedDraftCode, scriptEnd } from '../lib/noa-warm.js';
@@ -37,7 +37,7 @@ async function turn(history, brain, model, offer = 'business') {
     const draft = sent.findLast(t => t.content.includes(scriptEnd));
     const code = draft ? sha256(draft.content).slice(0, 10).toUpperCase() : null;
     const lastIsDraft = !!draft && draft === sent.at(-1);
-    if (code && (approvedDraftCode(latest.content) === code || approvalKind(latest.content) === 'explicit' || (lastIsDraft && approvalKind(latest.content))))
+    if (code && approvalOpen(history, offer) && (approvedDraftCode(latest.content) === code || approvalKind(latest.content) === 'explicit' || (lastIsDraft && approvalKind(latest.content))))
       return offer === 'roast' ? {reply:roastPrice + ' ₪ לכל החבורה.\n' + cfg.siteUrl + '/noa-order#w=sandbox\nהרוסט המלא נבנה על הטעימה שאישרת.', script:false, engine:'code'}
         : {reply:launchPriceText + '.\n' + cfg.siteUrl + '/noa-order#w=sandbox\nהתסריט שאישרת הוא זה שנפיק.', script:false, engine:'code'};
     const started = Date.now();
