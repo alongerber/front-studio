@@ -6,7 +6,7 @@ import { freshDb, sql, call, pg } from './helpers.js';
 import { POST as inbound } from '../api/whatsapp/inbound.js';
 import { POST as redeem } from '../api/whatsapp/checkout.js';
 import { scriptEnd, scriptOpen, scriptClose, dressScript, bareScript, handoffReason } from '../lib/noa-warm.js';
-import { pageText, pageIssues, packPageReply, pageTurns, pageStatus, pageRepeats, siteLink } from '../lib/noa-page.js';
+import { pageText, pageIssues, packPageReply, pageTurns, pageStatus, pageRepeats, siteLink, isLeadNote, leadNoteText, leadSubject, leadTranscript, ownerMark } from '../lib/noa-page.js';
 import { remindQuietNoaChats } from '../lib/whatsapp.js';
 import { cfg } from '../lib/config.js';
 
@@ -289,6 +289,66 @@ test('a request the studio must handle reaches the owner, and the switch turns t
   const before=pageCalls.length;
   await say(site,b);
   assert.equal(pageCalls.length,before);
+});
+
+test('a lead Noa marks as serious reaches the owner with the whole conversation, once in an hour',async()=>{
+  const made=[];
+  const before=globalThis.fetch;
+  globalThis.fetch=async(url,opts)=>{
+    if (String(url).startsWith('https://hook.make.test/')) { made.push(Object.fromEntries(new URLSearchParams(opts.body))); return Response.json({ok:true}); }
+    return before(url,opts);
+  };
+  await say(site);
+  model=()=>page({message:'על שלושה סרטונים אבדוק ואחזור אליך לכאן.',
+    owner_note:'ליד רציני: מוסך, רוצה שלושה סרטונים שמתבססים על האתר שלו'});
+  await say('יש לי אתר https://www.example-garage.co.il ואני רוצה שלושה סרטונים שמתבססים עליו');
+  const leads=await sql(`SELECT message FROM support_requests WHERE source='whatsapp'`);
+  assert.equal(leads.length,1);
+  const text=leads[0].message;
+  assert.ok(text.startsWith('פניית וואטסאפ שדורשת טיפול\nטלפון: '+a+'\n'+leadSubject+'\nנועה: מוסך, רוצה שלושה סרטונים שמתבססים על האתר שלו\n'),text);
+  assert.ok(!text.includes('נועה מבקשת טיפול'));
+  const chat=text.slice(text.indexOf('השיחה:\n'));
+  assert.match(chat,/^השיחה:\nלקוח: [^\n]*מוסך האחים כהן/u);
+  assert.ok(chat.includes('נועה: מוסך האחים כהן. על מה הכי בא לך שיתקשרו יותר?'));
+  assert.ok(chat.includes('לקוח: יש לי אתר https://www.example-garage.co.il ואני רוצה שלושה סרטונים'));
+  assert.ok(chat.trimEnd().endsWith('נועה: על שלושה סרטונים אבדוק ואחזור אליך לכאן.'));
+  // The email the owner gets holds all of it, though other requests are cut at 2,400 characters.
+  assert.equal(made.length,1);
+  assert.equal(made[0].message,text);
+  // She marks the same lead again a minute later: the owner is not written to twice.
+  await say('ומתי תחזרו אליי?');
+  assert.equal((await sql(`SELECT 1 FROM support_requests WHERE source='whatsapp'`)).length,1);
+  // An hour on, a new alert carries the conversation as it stands then.
+  await sql(`UPDATE support_requests SET created_at=now()-interval '61 minutes'`);
+  await say('שלחתי לכם גם את התוכנית המלאה');
+  const again=await sql(`SELECT message FROM support_requests WHERE source='whatsapp' ORDER BY id`);
+  assert.equal(again.length,2);
+  assert.ok(again[1].message.includes('לקוח: שלחתי לכם גם את התוכנית המלאה'));
+});
+
+test('the lead mark is read only at the start of the note, and the conversation is written out for the owner',()=>{
+  assert.equal(isLeadNote('ליד רציני: רוצה שיחה'),true);
+  assert.equal(isLeadNote('  ליד רציני - רוצה שיחה'),true);
+  assert.equal(isLeadNote('הלקוח רוצה יותר מפרסומת אחת'),false);
+  assert.equal(isLeadNote('לא ליד רציני'),false);
+  assert.equal(isLeadNote(''),false);
+  assert.equal(leadNoteText('ליד רציני: רוצה שיחה'),'רוצה שיחה');
+  assert.equal(leadNoteText('ליד רציני'),'');
+  // The page teaches her the mark, in the field the customer never sees.
+  assert.match(pageText(),/owner_note: [^\n]*פתחי את המשפט במילים ״ליד רציני:״/u);
+  const told=leadTranscript([
+    {role:'user',content:'העסק שלי: טיולי מרפא. האתר: https://www.example-tours.co.il/plan?id=7'},
+    {role:'assistant',content:dressScript('שורה ראשונה\nשורה שנייה')+'\n\n'+scriptEnd+'עמד בציפיות?'},
+    {role:'assistant',content:'590 ₪.\n'+cfg.siteUrl+'/noa-order#w=secret-token\nהתסריט שאישרת הוא זה שנפיק.'},
+    {role:'assistant',content:ownerMark+'כאן הסטודיו, ראיתי את האתר'},
+  ],'אבדוק ואחזור אליך לכאן.');
+  assert.equal(told,['לקוח: העסק שלי: טיולי מרפא. האתר: https://www.example-tours.co.il/plan?id=7',
+    'נועה: תסריט:\nשורה ראשונה\nשורה שנייה\nעמד בציפיות?','נועה: 590 ₪.\n[קישור תשלום]\nהתסריט שאישרת הוא זה שנפיק.',
+    'הסטודיו: כאן הסטודיו, ראיתי את האתר','נועה: אבדוק ואחזור אליך לכאן.'].join('\n'));
+  assert.ok(!told.includes('secret-token') && !told.includes('*') && !told.includes(scriptOpen) && !told.includes(scriptEnd));
+  // A very long conversation keeps its end and says that its beginning was cut.
+  const long=leadTranscript(Array.from({length:30},(_, i)=>({role:i%2?'assistant':'user',content:'הודעה '+i+' '+'מילה '.repeat(120)})));
+  assert.ok(long.length<6600 && long.startsWith('[תחילת השיחה קוצרה]\n') && long.includes('הודעה 29 ') && !long.includes('הודעה 0 '));
 });
 
 test('customer pages name the studio and never the owner, and asking for the studio still reaches a person',async()=>{
