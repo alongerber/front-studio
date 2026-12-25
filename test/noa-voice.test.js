@@ -145,6 +145,55 @@ test('a message from one of Noa\'s ads that arrives without its words is answere
   assert.equal(calls.length,n);
 });
 
+test('a new customer\'s first message that Meta withholds is answered by Noa as an ad opening, not with a request for words',async()=>{
+  const general='היי, ראיתי את הסרטון של נועה. העסק שלי:';
+  const c='972500008006', first={calls:calls.length,sent:sent.length};
+  // What arrives is the notice only: no words, and nothing about the ad the customer came from.
+  await other('unsupported',{errors:[{code:131060}],unsupported:{type:'unknown'}},c);
+  assert.deepEqual(await lastIn(c),{body:general,status:'replied'});
+  assert.equal(calls.length,first.calls+1);assert.equal(sent.length,first.sent+1);assert.equal(sent.at(-1).text.body,answer);
+  assert.ok(!JSON.stringify(calls.at(-1).messages).includes(general));
+  let [chat]=await sql('SELECT noa_channel,noa_route_id FROM wa_chats WHERE contact_id=$1',[c]);
+  assert.equal(chat.noa_channel,'wa_ad');assert.ok(chat.noa_route_id);
+  // The same notice later in the chat is not a first message: Noa asks for words, as before.
+  await other('unsupported',{errors:[{code:131060}]},c);
+  assert.equal((await lastIn(c)).body,null);assert.equal(sent.at(-1).text.body,wordsPlease.other[0]);
+  // A new customer whose first message could not be read for another reason is asked for words,
+  // and when the words come it is Noa who answers them.
+  const d='972500008007';
+  await other('unsupported',{errors:[{code:131051}]},d);
+  assert.equal(sent.at(-1).text.body,wordsPlease.other[0]);
+  const n=calls.length;
+  await say('מה זה בדיוק?',d);
+  assert.equal(calls.length,n+1);assert.equal(sent.at(-1).text.body,answer);
+  assert.ok(JSON.stringify(calls.at(-1).messages).includes('מה זה בדיוק?'));
+  [chat]=await sql('SELECT noa_channel,noa_route_id FROM wa_chats WHERE contact_id=$1',[d]);
+  assert.equal(chat.noa_channel,'wa_ad');assert.ok(chat.noa_route_id);
+  // A recording sent instead of the words is heard by Noa too.
+  const e='972500008008';
+  await other('unsupported',{errors:[{code:131051}]},e);
+  const heardBefore=heard.length, m=calls.length;
+  await voice(e);
+  assert.equal(heard.length,heardBefore+1);assert.equal(calls.length,m+1);assert.equal(sent.at(-1).text.body,answer);
+});
+
+test('nothing is assumed about a first message when the business already answered by hand, or when it is switched off',async()=>{
+  // The owner wrote to this customer from the phone: the chat is theirs, and Noa stays out of it.
+  const c='972500008009';
+  await other('unsupported',{errors:[{code:131051}]},c);
+  await sql("INSERT INTO wa_messages(environment,id,contact_id,direction,body,message_at,status,is_test) VALUES ('test','owner-1',$1,'owner','היי',now(),'recorded',false)",[c]);
+  const n=calls.length;
+  await say('מה זה בדיוק?',c);
+  assert.equal(calls.length,n);
+  process.env.NOA_ASSUME_AD_ENTRY='off';
+  try {
+    const d='972500008010', sentBefore=sent.length;
+    await other('unsupported',{errors:[{code:131060}]},d);
+    assert.equal((await lastIn(d)).body,null);assert.equal(sent.length,sentBefore+1);assert.equal(sent.at(-1).text.body,wordsPlease.other[0]);
+    assert.equal(calls.length,n);
+  } finally { delete process.env.NOA_ASSUME_AD_ENTRY; }
+});
+
 test('words that were only spoken never approve, and a spoken stop is honoured',async()=>{
   assert.equal(isPlainYes(voiceMark+'כן'),false);
   assert.equal(isPlainYes(voiceMark+'מאשר'),false);
