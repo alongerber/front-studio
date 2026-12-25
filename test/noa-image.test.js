@@ -255,8 +255,9 @@ test('pictures are not read in a chat of the older studio, a video is not read a
   assert.equal(sent.at(-1).text.body,mediaReply);
   await other('video',{video:{id:'vid-1'}});
   assert.equal(looked.length,0);assert.equal(lookups.length,0);
-  assert.equal(sent.at(-1).text.body,wordsPlease.file[0]);
-  assert.ok(/תמונה אני כן רואה/u.test(sent.at(-1).text.body));
+  // Where Noa also reads PDF files, the reply names both things she does read.
+  assert.equal(sent.at(-1).text.body,wordsPlease.otherFile[0]);
+  assert.ok(/תמונה וקובץ PDF אני כן רואה/u.test(sent.at(-1).text.body));
   await say('טוב');
   process.env.NOA_IMAGE='off';
   await picture();

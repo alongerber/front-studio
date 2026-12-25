@@ -7,6 +7,7 @@ import { noaTestSet } from '../lib/noa-test-set.js';
 import { isNoContact, isOptOut, handoffReason, isPlainYes, launchPriceText, approvedDraftCode, scriptEnd } from '../lib/noa-warm.js';
 import { warmState } from '../lib/noa-warm-core.js';
 import { pacingPlan } from '../lib/noa-delay.js';
+import { linkIn, linkName, linkNoteText } from '../lib/noa-reading.js';
 
 // Preview-only sandbox for Alon to chat with the new Noa.
 // No WhatsApp sends or payments. Disabled in production.
@@ -66,6 +67,11 @@ export const POST = handle(async request => {
 export const GET = handle(async request => {
   if (process.env.VERCEL_ENV === 'production') throw httpError(404, 'not_found');
   const query = new URL(request.url).searchParams;
+  // ?read=<address>: what Noa would be told about the page or the PDF behind a link.
+  if (query.get('read')) {
+    const url = linkIn(query.get('read'));
+    return json({link:url ? linkName(url) : null, ...(url ? await linkNoteText(url) : {error:'no_address'})});
+  }
   let history = [];
   if (query.get('s')) {
     try { history = JSON.parse(inflateRawSync(Buffer.from(query.get('s'), 'base64url')).toString('utf8')); }
