@@ -5,7 +5,7 @@ import { freshDb, sql, call, pg } from './helpers.js';
 import { POST as inbound } from '../api/whatsapp/inbound.js';
 import { GET as daily } from '../api/cron/noa-daily.js';
 import { approvalKind, approvalHelp } from '../lib/noa-warm.js';
-import { pageText, pageStatus } from '../lib/noa-page.js';
+import { pageText, pageStatus, pageVoice } from '../lib/noa-page.js';
 import { businessNamed, researchNote, researchMark, researchUnsure, researchBrief } from '../lib/noa-research.js';
 import { funnelNumbers, funnelText, sendDailyFunnel } from '../lib/noa-daily.js';
 
@@ -186,4 +186,45 @@ test('the daily funnel email counts each step once per customer, and goes out th
   const ran=await call(daily,'GET','/api/cron/noa-daily',{headers:{authorization:'Bearer cron-secret'}});
   assert.deepEqual(ran.data,{ok:true,ran:false});
   assert.equal(made.length,before+1);
+});
+
+test('she writes about herself in the feminine, and says she is an AI only when that is what was asked',async()=>{
+  const asked=(...said)=>said.map(content=>({role:'user',content}));
+  const voice=(message,history=asked('היי'))=>pageVoice({message},history);
+  // Her own words in the masculine, with or without "I"; the customer may still be addressed in the masculine.
+  for (const message of ['מבין, וזה לא מחייב. מה נשמע לך מחייב?','אני יודע שזה נשמע מוזר.','שמח לשמוע. מה העסק?','מבין שזה מפתיע. מה העסק?','מסכים איתך. מה העסק?','אני לא בטוח שהבנתי.','כשאני כותב תסריט חסר לי שם.'])
+    assert.match(voice(message)[0],/כתבת על עצמך בלשון זכר/u,message);
+  for (const message of ['מבינה, וזה לא מחייב.','אני יודעת שזה נשמע מוזר.','אתה מבין, זה פשוט.','מבין למה אני שואלת?','מבין? יופי. מה העסק?','חג שמח. מה העסק?','אני רוצה לדעת מה אתה מוכר.',
+    'דניאל כתב לנו: ״אני בדרך כלל מעביר את הסרטונים״. מה העסק?','יודע מה? כתוב לי רק את השם.'])
+    assert.deepEqual(voice(message),[],message);
+  // Asked about the video, she answers about the video. Asked who is writing, she says so and never denies it.
+  const video=asked('היי','זה רק תסריט','זה איי איי הסירטון\n[מחקר] לא ודאי: בוט');
+  assert.match(voice('כן, AI. גם אני. את התסריט אתה קורא לפני שמשלמים.',video)[0],/לא שאלו אותך אם את AI/u);
+  assert.match(voice('כן, אני AI. מה העסק?',asked('מה המחיר?'))[0],/לא שאלו אותך אם את AI/u);
+  assert.deepEqual(voice('כן, הסרטון נעשה ב־AI. את התסריט אתה קורא לפני שמשלמים.',video),[]);
+  for (const question of ['רגע, מי כותב לי, בן אדם או בוט?','זה AI?','אני מדבר עם איי איי?'])
+    assert.deepEqual(voice('כן, אני AI. איפה היינו?',asked(question)),[],question);
+  assert.deepEqual(voice('אוהב פיצה? גם אני. מה העסק?',asked('פיצה')),[]);
+  for (const message of ['אני בן אדם, מה פתאום.','אני לא בוט.']) assert.match(voice(message,asked('את בוט?'))[0],/לא מכחישה שאת AI/u,message);
+  assert.match(pageText(),/על עצמך את כותבת תמיד בלשון נקבה, גם כשאת פונה ללקוח בלשון זכר/u);
+  assert.match(pageText(),/מי ששאל על הסרטון מקבל תשובה על הסרטון, בלי ״גם אני״\. על עצמך את עונה רק כשהשאלה היא עלייך\./u);
+  // The yes comes with a line of her own wit, and the wit never blurs the yes.
+  assert.match(pageText(),/שורה אחת שאומרת כן בבירור ומוסיפה לו טוויסט שנון משלך[^\n]+הכן בא ראשון והבדיחה לא מטשטשת אותו/u);
+  for (const message of ['AI, כן. מהסוג שלא שם אותך בהמתנה עם מוזיקה. איפה היינו?','כן, AI. מהסוג שקורא את ההודעה שלך עד הסוף. מה העסק?'])
+    assert.deepEqual(voice(message,asked('רגע, מי כותב לי, בן אדם או בוט?')),[],message);
+  assert.deepEqual(voice('כן, AI. לכן אף אחד לא איחר לצילומים. במה העסק עוסק?',video),[]);
+  assert.match(voice('AI, כן. אבל אני לא בוט של חברת כבלים.',asked('את בוט?'))[0],/לא מכחישה שאת AI/u);
+
+  // On WhatsApp: the slip is sent back to her once with the reason, and the corrected message is what goes out.
+  await say(site);
+  const calls=pageCalls.length;
+  model=payload=>pageCalls.length===calls+1
+    ? page({message:'כן, AI. גם אני. מבין שזה מפתיע. על איזה עסק אני כותבת?'})
+    : (assert.match(payload.messages.at(-1).content,/לא נשלחה ללקוח[\s\S]+בלשון זכר \(״מבין״\)[\s\S]+לא שאלו אותך אם את AI/u),
+      page({message:'כן, הסרטון נעשה ב־AI. את התסריט קוראים לפני שמשלמים. מה המוסך הכי רוצה למכור?'}));
+  assert.equal(await say('זה איי איי הסירטון'),'כן, הסרטון נעשה ב־AI. את התסריט קוראים לפני שמשלמים. מה המוסך הכי רוצה למכור?');
+  assert.equal(pageCalls.length,calls+2);
+  // A second slip is not a reason to hand the chat to the old flow: her message still goes out.
+  model=()=>page({message:'מבין. מה המוסך הכי רוצה למכור עכשיו?'});
+  assert.equal(await say('אני יחכה'),'מבין. מה המוסך הכי רוצה למכור עכשיו?');
 });
