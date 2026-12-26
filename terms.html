@@ -100,6 +100,8 @@ p,li{color:var(--ink2)}ul{padding-inline-start:22px;display:grid;gap:6px}
 <script>
 const query = new URLSearchParams(location.search), fromChat = query.get('from') === 'chat';
 if (query.get('offer') === 'scene') {
+  // The home page sells other films at other prices: this customer goes back to the chat.
+  document.querySelectorAll('a[href="/"]').forEach(link => {link.href = 'https://wa.me/972559501280'; if (!link.classList.contains('brand')) link.textContent = 'חזרה לוואטסאפ';});
   document.getElementById('scene').hidden = false;
   document.getElementById('standard-terms').hidden = document.getElementById('noa').hidden = document.getElementById('terms-date').hidden = true;
   document.querySelector('h1 + p + p').hidden = true;
