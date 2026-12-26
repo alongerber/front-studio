@@ -252,3 +252,15 @@ test('״מאושר״ right after the script is an approval: the price and the li
   assert.match(await say('טוב, התסריט מאושר מצידי',b),paymentLink);
   assert.equal(await links(),2);
 });
+
+test('she diagnoses before she writes: one message with her read of the business and a question of taste',()=>{
+  const text=pageText();
+  assert.match(text,/לאבחן, בלי לחקור\. תסריט לא נכתב לפני שאת יודעת מי מולך ומה הטעם שלו/u);
+  assert.match(text,/הודעת אבחון אחת[^\n]+שאלת טעם אחת שעונים עליה במילה, בין שתי אפשרויות/u);
+  assert.match(text,/לכל היותר שתי הודעות שלך לפני התסריט/u);
+  assert.match(text,/מי שכותב ״פשוט תכתבי״[^\n]+מקבל תסריט מיד/u);
+  assert.match(text,/״נקי״ הוא אותו מבנה ואותה חדות, בלי פלירטוט ובלי כפל משמעות/u);
+  // The old rule that sent a script at once is gone, and a chat reply may be two short messages.
+  assert.doesNotMatch(text,/כתבי את התסריט מיד\.|ולכל היותר שתי שאלות לפני התסריט/u);
+  assert.match(text,/שורה ריקה בין שני חלקים היא שתי הודעות נפרדות אצל הלקוח/u);
+});
