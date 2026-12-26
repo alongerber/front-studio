@@ -16,6 +16,8 @@ import { POST as scenePage } from '../api/noa/scene.js';
 import { adOpening, againOpening, friendOpening, noaEntry, referralOffer, saysThief, thiefChannel, thiefOpening } from '../lib/noa-channel.js';
 import { addressIssues, cleanScene, customerIs, packScene, readScene, sceneIssues, sceneStuck, sceneText } from '../lib/noa-scene.js';
 import { friendCode } from '../lib/noa-scene-order.js';
+import { GET as filmGet } from '../api/noa/film.js';
+import { exampleCaption, filmPage, filmPageUrl } from '../lib/noa-film-page.js';
 import { scenePage as instructions } from '../lib/noa-scene-text.js';
 import { pageText } from '../lib/noa-page.js';
 import { noaLaunchPlacesLeft } from '../lib/noa-checkout.js';
@@ -29,7 +31,7 @@ const film = (fields = {}) => ({scene:null, message:'', business:'', owner_note:
 const page = (fields = {}) => ({script:'', message:'', business:'', call_to_action:'', owner_note:'', ...fields});
 const scripted = () => film({scene, message:'מי שיראה את זה בסלון כבר שוכב. זה זה? תכתבו לי ״מאשרים״ והקישור אצלכם.', business:'מזרנים'});
 const settings = ['NOA_WARM_FLOW','NOA_BRAIN','AI_GATEWAY_API_KEY','WA_MODE','WA_PHONE_ID','WA_FORWARD_SECRET','WA_META_TOKEN','WA_CONNECTION_ID','WA_ELEVENLABS_REPLY_SECRET',
-  'NOA_THIEF','NOA_SCENE_PAGE','NOA_SCENE_PRICE','NOA_SCENE_EXTRA','NOA_SCENE_AGAIN','NOA_SCENE_REFERRAL','WA_THIEF_AD_IDS','NOA_ASSUME_AD_ARM'];
+  'NOA_THIEF','NOA_SCENE_PAGE','NOA_SCENE_PRICE','NOA_SCENE_EXTRA','NOA_SCENE_AGAIN','NOA_SCENE_REFERRAL','WA_THIEF_AD_IDS','NOA_ASSUME_AD_ARM','NOA_FILM_PAGE','NOA_FILM_VIDEO','NOA_EXAMPLE_FILM'];
 let sent, calls, model, original, seq, refuse;
 
 beforeEach(async () => {
@@ -368,4 +370,62 @@ test('the shapes of an ordinary script never reach the thief film\'s customers',
   const message = 'איך קוראים לגן?';
   assert.deepEqual(voiceOf({script:'שנייה 0', scene:{}, message}, history), []);
   assert.equal(voiceOf({script:'שורה', message}, history).length, 1);
+});
+
+const texts = () => sent.filter(body => body.type === 'text').map(body => body.text.body);
+const filmFile = 'https://films.example/pizza.mp4';
+test('the page of the offer: off until switched on, one price, and the promises she makes herself', async () => {
+  const off = await filmGet(new Request('https://front.test/film'));
+  assert.equal(off.status, 302);
+  assert.doesNotMatch(pageText('scene'), /מקבל את הדף שבמצב השיחה|הסרטון לדוגמה/u);
+  process.env.NOA_FILM_PAGE = 'on';
+  process.env.NOA_SCENE_PRICE = '420';
+  const on = await filmGet(new Request('https://front.test/film')), html = await on.text();
+  assert.equal(on.status, 200);
+  assert.match(on.headers.get('x-robots-tag'), /noindex/u);
+  const amounts = [...html.replace(/<[^>]+>/gu, ' ').matchAll(/(\d[\d,]*)\s*₪/gu)].map(found => found[1]);
+  assert.deepEqual([...new Set(amounts)].sort(), ['0', '420']);
+  assert.match(html, /אין ביטול ואין החזר/u);
+  assert.match(html, /עד 7 ימי עסקים/u);
+  assert.equal(noaEntry(decodeURIComponent(html.match(/wa\.me\/\d+\?text=([^"]+)/u)[1]))?.channel, thiefChannel);
+  assert.doesNotMatch(filmPage({film:null}), /<script|<button/u);
+});
+
+test('the link to the page goes only to who asked for something to read', async () => {
+  process.env.NOA_FILM_PAGE = 'on';
+  let first = true;
+  model = () => first ? (first = false, film({message:'הכול כאן: ' + filmPageUrl()})) : film({message:'מה אתם מוכרים שם?'});
+  await say(thiefOpening + ' מוסך');
+  assert.doesNotMatch(texts().join(' '), /\/film/u);
+  model = () => film({message:'הכול כתוב כאן: ' + filmPageUrl()});
+  await say('יש לכם אתר?');
+  assert.ok(texts().at(-1).includes(filmPageUrl()));
+});
+
+test('who asks for an example gets the film as a file, once, and it is kept in the chat', async () => {
+  await say(thiefOpening + ' מוסך');
+  assert.doesNotMatch(JSON.stringify(calls.at(-1).response_format), /send_example/u);
+  process.env.NOA_EXAMPLE_FILM = filmFile;
+  model = () => film({message:'יש אחד בסגנון אחר, שם אני מדברת למצלמה.', send_example:true});
+  await say('אפשר לראות דוגמה?');
+  const videos = () => sent.filter(body => body.type === 'video');
+  assert.deepEqual(videos().map(body => body.video), [{link:filmFile, caption:exampleCaption}]);
+  assert.equal(sent.at(-1).type, 'video');
+  model = payload => /הסרטון לדוגמה כבר נשלח/u.test(JSON.stringify(payload.messages)) ? film({message:'עוד אחד אין לי כאן.', send_example:false}) : film({message:'לא ידעתי', send_example:false});
+  await say('יש עוד דוגמאות?');
+  assert.equal(videos().length, 1);
+  assert.equal(texts().at(-1), 'עוד אחד אין לי כאן.');
+});
+
+test('an example nobody asked for is not sent, and one that cannot be sent is told to the owner', async () => {
+  process.env.NOA_EXAMPLE_FILM = filmFile;
+  let first = true;
+  model = () => first ? (first = false, film({message:'הנה סרטון.', send_example:true})) : film({message:'מה הכי מוזר שקרה שם?', send_example:false});
+  await say(thiefOpening + ' מוסך');
+  assert.equal(sent.filter(body => body.type === 'video').length, 0);
+  refuse = body => body.type === 'video';
+  model = () => film({message:'יש אחד בסגנון אחר.', send_example:true});
+  await say('תראו לי דוגמה');
+  assert.match(texts().at(-1), /סגנון אחר/u);
+  assert.equal((await sql(`SELECT status FROM wa_messages WHERE asset_id='pizza-bella'`))[0].status, 'failed');
 });

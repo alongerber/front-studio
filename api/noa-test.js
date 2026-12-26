@@ -5,6 +5,7 @@ import { warmNoaReply, reviewWarmSalesReply } from '../lib/noa-agent.js';
 import { pageNoaEnabled, pageNoaReply } from '../lib/noa-page.js';
 import { noaTestSet } from '../lib/noa-test-set.js';
 import { isNoContact, isOptOut, handoffReason, isPlainYes, approvalKind, launchPriceText, approvedDraftCode, scriptEnd } from '../lib/noa-warm.js';
+import { exampleCaption } from '../lib/noa-film-page.js';
 import { sceneAfterLink, sceneApproved, scenePrice } from '../lib/noa-scene.js';
 import { warmState } from '../lib/noa-warm-core.js';
 import { pacingPlan } from '../lib/noa-delay.js';
@@ -42,7 +43,7 @@ async function turn(history, brain, model, offer = 'business') {
     const started = Date.now();
     const result = await pageNoaReply(history, {draftCode:code, model, offer});
     if (result) return {reply:result.text, script:result.script, engine:'page', model:result.model, usage:result.usage,
-      ms:Date.now() - started, ...(code ? {draft_code:code} : {}), ...(result.scene ? {scene:result.scene} : {}), ...(result.ownerNote ? {owner_note:result.ownerNote} : {})};
+      ms:Date.now() - started, ...(code ? {draft_code:code} : {}), ...(result.scene ? {scene:result.scene} : {}), ...(result.example ? {example_film:true} : {}), ...(result.ownerNote ? {owner_note:result.ownerNote} : {})};
     // The older engine knows only her own film: no answer is better than an answer about another offer.
     if (offer === 'scene') return {reply:'', script:false, engine:'none'};
   }
@@ -112,6 +113,7 @@ export const GET = handle(async request => {
     history = clean([...history, {role:'user', content:said}]);
     const {reply, usage, ...rest} = await turn(history, query.get('brain'), modelName(query.get('model')), offerName(query.get('offer')));
     history.push({role:'assistant', content:reply});
+    if (rest.example_film) history.push({role:'assistant', content:exampleCaption});
     turns.push({customer:said, noa:reply, ...rest, ...(named ? {research:research.text ? research.match : research.error} : {}),
       ...(usage ? {cost:usage.cost, cached:usage.prompt_tokens_details?.cached_tokens} : {})});
   }

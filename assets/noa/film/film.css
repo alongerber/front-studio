@@ -1,0 +1,119 @@
+/* The offer of the thief film, on one page. It continues the film itself: the green tailor's shop at night, the black
+   and coral of its closing card, and the tailor's tape, which here measures what the customer has paid so far. */
+@font-face{font-family:Heebo;src:url('/assets/noa/media-v2/heebo.woff') format('woff');font-weight:100 900;font-display:swap}
+:root{--black:#141210;--shop:#1d2a22;--cream:#f6eedf;--dim:#c1b7a5;--coral:#ff6b3d;--tape:#f4c430;--ink:#1d1a16;--mint:#b9d0b4;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%;background:var(--black);scroll-behavior:smooth}
+body{margin:0;background:var(--black);color:var(--cream);font:400 1.125rem/1.55 Heebo,Arial,sans-serif;overflow-x:clip}
+h1,h2,h3,p,ol,ul,dl,dd,figure{margin:0;padding:0}
+ol,ul{list-style:none}
+img,video{display:block;width:100%}
+a{color:inherit;text-underline-offset:4px}
+:focus-visible{outline:3px solid var(--tape);outline-offset:3px}
+h1,h2{font-weight:900;letter-spacing:-.035em;line-height:1;text-wrap:balance}
+h2{font-size:clamp(2.3rem,7.6vw,4.4rem)}
+section,footer{padding:clamp(56px,9vw,104px) max(20px,calc(50vw - 560px))}
+.lead{margin-top:16px;color:var(--dim);font-size:1.2rem;max-width:34em;text-wrap:pretty}
+.go{display:inline-flex;align-items:center;justify-content:center;min-height:62px;padding:10px 30px;border-radius:99px;background:var(--coral);color:var(--ink);font-weight:800;font-size:1.3rem;line-height:1.15;text-decoration:none;text-align:center}
+.go:hover{background:#ff8258}
+.go:active{transform:scale(.985)}
+.under{margin-top:12px;font-size:1rem;color:var(--dim)}
+.sample{background:var(--tape);color:var(--ink);text-align:center;font-weight:600;font-size:.95rem;padding:7px 16px}
+
+/* First screen: the film, and the whole offer beside it. */
+.open{position:relative;padding-block:0;display:grid}
+.film{position:relative;margin-inline:calc(50% - 50vw);height:min(66svh,620px);overflow:hidden;background:#0b0d0b}
+.film>*{height:100%;object-fit:cover;object-position:50% 34%}
+.film video{object-fit:contain;background:#0b0d0b}
+.film button{position:absolute;inset:0;width:100%;border:0;background:linear-gradient(transparent 62%,var(--black));cursor:pointer;color:var(--ink);font:800 1.05rem/1 Heebo,Arial,sans-serif}
+.film button span{position:absolute;inset-inline-start:20px;top:20px;display:flex;align-items:center;gap:10px;padding:12px 18px;border-radius:99px;background:var(--tape)}
+.film button svg{width:16px;height:16px}
+.offer{position:relative;margin-top:-34px;padding-bottom:52px}
+h1{font-size:clamp(2.75rem,12.4vw,5.6rem);line-height:.95}
+.offer .lead{color:var(--cream)}
+.offer .lead b{color:var(--coral);font-weight:800;white-space:nowrap}
+.offer .go{width:100%;margin-top:26px}
+
+/* What usually stops an owner, each with what we did about it. */
+.stops{background:var(--mint);color:var(--ink)}
+.stops dl{margin-top:36px;border-top:3px solid var(--ink)}
+.stops div{padding:22px 0;border-bottom:1.5px solid rgba(29,26,22,.35);display:grid;gap:6px}
+.stops dt{font-weight:800;font-size:1.55rem;line-height:1.2;letter-spacing:-.02em}
+.stops dd{font-size:1.15rem;line-height:1.5;text-wrap:pretty}
+
+/* The tape: nothing paid until the script is approved. */
+.tape{margin-top:40px;position:relative;padding-inline-start:64px}
+.tape::before{content:"";position:absolute;inset-block:0;inset-inline-start:0;width:42px;background:
+  repeating-linear-gradient(var(--ink) 0 2px,transparent 2px 60px) 100% 0/22px 100% no-repeat,
+  repeating-linear-gradient(var(--ink) 0 1.5px,transparent 1.5px 12px) 100% 0/12px 100% no-repeat,var(--tape)}
+.tape li{padding-bottom:34px}
+.tape li:last-child{padding-bottom:6px}
+.tape b{display:block;font-weight:800;font-size:1.45rem;line-height:1.2}
+.tape span{color:var(--dim)}
+.tape i{display:block;font-style:normal;font-weight:900;font-size:1.15rem;color:var(--tape)}
+.tape .pay{margin:0 -8px 34px;padding:18px 20px 20px;background:var(--coral);color:var(--ink);border-radius:4px 22px 22px 22px}
+.tape .pay i,.tape .pay span{color:var(--ink)}
+.tape .pay i{font-size:2.6rem;line-height:1;letter-spacing:-.04em}
+
+/* A script as it arrives. */
+.script{background:var(--shop)}
+.script .who{font-weight:700;color:var(--tape);font-size:1.15rem;margin-top:22px}
+.shots{margin:18px calc(50% - 50vw) 0;padding-inline:max(20px,calc(50vw - 560px));display:flex;gap:14px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-inline:max(20px,calc(50vw - 560px));padding-bottom:14px}
+.shots li{flex:0 0 min(74vw,268px);scroll-snap-align:start;background:var(--black);border-radius:6px 6px 22px 22px;overflow:hidden;font-size:1.05rem;line-height:1.45}
+.shots img{aspect-ratio:4/5;object-fit:cover}
+.shots p{padding:14px 16px 0}
+.shots p:last-child{padding-bottom:20px}
+.shots b{display:block;color:var(--tape);font-weight:800}
+.shots q{quotes:none;font-weight:800;color:var(--coral);font-size:1.25rem}
+.shots .end{display:grid;place-content:center;text-align:center;padding:24px 14px;background:#0d0c0a}
+.shots .end strong{font-weight:900;font-size:2rem;line-height:1.05;letter-spacing:-.03em}
+.shots .end em{font-style:normal;color:var(--coral);font-weight:700;margin-top:10px}
+
+/* The offer itself. */
+.deal{background:var(--cream);color:var(--ink)}
+.deal-in{display:grid;gap:36px}
+.deal ul{border-top:3px solid var(--ink)}
+.deal li{padding:15px 0;border-bottom:1.5px solid rgba(29,26,22,.22);line-height:1.4}
+.deal li b{font-weight:800;font-size:1.25rem;display:block}
+.price{font-weight:900;font-size:clamp(6rem,30vw,11rem);line-height:.8;letter-spacing:-.05em;color:#d9441a}
+.price+p{margin-top:22px;font-weight:700;font-size:1.3rem}
+.deal .why{margin-top:12px;color:#5b5348}
+.promise{margin-top:28px;padding:24px 24px 26px;background:var(--ink);color:var(--cream);border-radius:4px 26px 26px 26px}
+.promise h3{font-weight:900;font-size:1.9rem;line-height:1.08;letter-spacing:-.025em}
+.promise p{margin-top:10px;color:var(--dim)}
+.deal .go{width:100%;margin-top:22px}
+
+.fit{display:grid;gap:44px}
+.fit h2{font-size:clamp(1.9rem,5.4vw,2.9rem)}
+.fit li{padding:14px 0;border-bottom:1px solid #3b342c}
+.fit ul{margin-top:16px}
+.fit div+div{color:var(--dim)}
+
+.ask{background:var(--shop)}
+.ask dl{margin-top:26px}
+.ask dt{font-weight:800;font-size:1.35rem;margin-top:26px;line-height:1.25}
+.ask dd{margin-top:4px;color:#d9dccb;max-width:38em;text-wrap:pretty}
+
+.last{position:relative;isolation:isolate;overflow:hidden;min-height:min(92svh,820px);display:flex;flex-direction:column;justify-content:flex-end}
+.last img{position:absolute;z-index:-2;inset:0;height:100%;object-fit:cover;object-position:50% 40%}
+.last::before{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(rgba(20,18,16,.15),rgba(20,18,16,.72) 52%,var(--black))}
+.last h2{font-size:clamp(2.7rem,10.6vw,5.4rem);max-width:9em}
+.last .lead{color:var(--cream)}
+.last .go{align-self:flex-start;margin-top:26px}
+footer{align-items:center;padding-block:26px 34px;color:var(--dim);font-size:1rem;display:flex;flex-wrap:wrap;gap:8px 24px}
+footer a{display:inline-block;padding:10px 0}
+
+@media (max-width:480px){.last .go{width:100%}}
+@media (min-width:860px){
+  .open{grid-template-columns:minmax(0,1fr) minmax(0,min(40vw,440px));gap:56px;align-items:center;min-height:min(100svh,780px);padding-block:40px}
+  .film{order:2;margin:0;height:min(80svh,700px);border-radius:6px 6px 34px 34px}
+  .film button{background:none}
+  .offer{margin:0;padding:0}
+  .offer .go{width:auto}
+  .stops div{grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:40px;align-items:baseline}
+  .deal-in{grid-template-columns:minmax(0,6fr) minmax(0,5fr);gap:72px;align-items:start}
+  .fit{grid-template-columns:1fr 1fr;gap:72px}
+  .tape-in{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:72px}
+  .tape{margin-top:0}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
