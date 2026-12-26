@@ -63,13 +63,13 @@ try{if(/(^|[#&])w=/.test(location.hash)||/[?&]test=1(&|$)/.test(location.search)
 <div class="pay-slip" id="slip">
 <details id="approved-script" hidden><summary>התסריט שאישרת</summary><p id="approved-copy"></p></details>
 <form id="details" hidden>
-<label>שם העסק<input name="business" autocomplete="organization" minlength="2" maxlength="120" required></label>
+<label id="order-name"><span>שם העסק</span><input name="business" autocomplete="organization" minlength="2" maxlength="120" required></label>
 <label id="order-direction">מה נפרסם בסרטון? <textarea name="direction" minlength="2" maxlength="900" rows="2" required placeholder="למשל, מגשי בוקר לישיבות צוות"></textarea></label>
 <div class="duo"><label>השם שלך<input name="name" autocomplete="name" minlength="2" maxlength="80" required></label>
 <label id="order-phone">מספר הטלפון שלך<input name="phone" dir="ltr" type="tel" autocomplete="tel" minlength="9" maxlength="20" required></label></div>
 <label>אימייל לקבלת אישור ההזמנה<input name="email" dir="ltr" type="email" autocomplete="email" maxlength="120" required></label>
 <p id="delivery"></p>
-<label class="agree" id="service-choice" hidden><input type="checkbox" name="service_updates"><span>אני רוצה לקבל בוואטסאפ אישור תשלום ועדכון כשהסרטון מוכן.</span></label><label class="agree"><input type="checkbox" name="accepted" required> <span>קראתי את <a href="/terms?offer=noa#noa" target="_blank" rel="noopener">תנאי ההזמנה</a>. אישרתי את התסריט והתשלום הוא עבור הפקת הסרטון לפיו.</span></label>
+<label class="agree" id="service-choice" hidden><input type="checkbox" name="service_updates"><span>אני רוצה לקבל בוואטסאפ אישור תשלום ועדכון כשהסרטון מוכן.</span></label><label class="agree"><input type="checkbox" name="accepted" required> <span>קראתי את <a href="/terms?offer=noa#noa" target="_blank" rel="noopener">תנאי ההזמנה</a>. <span id="agree-what">אישרתי את התסריט והתשלום הוא עבור הפקת הסרטון לפיו.</span></span></label>
 <p id="form-msg" role="status" aria-live="polite"></p>
 <button class="button" type="submit">המשך לתשלום · 590 ₪</button></form>
 <section id="pay" hidden aria-labelledby="paytitle"><h2 id="paytitle">לתשלום <bdi>590 ₪</bdi></h2><p id="purchase-direction"></p>
@@ -87,6 +87,6 @@ try{if(/(^|[#&])w=/.test(location.hash)||/[?&]test=1(&|$)/.test(location.search)
   <p id="work-status" role="status"></p></section>
 <div id="after" hidden><p id="order-ref"></p><p id="delivery-file" hidden><a class="button" id="video-link" target="_blank" rel="noopener noreferrer">פתיחת הסרטון (MP4)</a></p><p><button id="refresh" type="button" class="text-button">בדיקת מצב ההזמנה</button> <button id="another" type="button" class="text-button" hidden>להזמנת סרטון נוסף</button></p></div>
 </section></main><div class="wrap consent-slot" data-consent-slot></div>
-<script src="/assets/front.js?v=noa10"></script><script src="/assets/diagnostics.js?v=11"></script><script type="module" src="/assets/noa/show/order.js?v=9"></script>
+<script src="/assets/front.js?v=noa10"></script><script src="/assets/diagnostics.js?v=11"></script><script type="module" src="/assets/noa/show/order.js?v=10"></script>
 </body></html>
 

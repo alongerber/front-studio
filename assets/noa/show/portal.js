@@ -38,16 +38,22 @@ export function showProduction(data,own) {
   document.body.classList.add('customer');
   show('production',true);
   el('production').prepend(el('order-ref'));
-  const copy=stateCopy[p.stage]||[p.label,'התשלום התקבל. אפשר לפנות אלינו בכל שאלה.'];
+  const copy=[...(stateCopy[p.stage]||[p.label,'התשלום התקבל. אפשר לפנות אלינו בכל שאלה.'])];
   text('heading',p.approved?'הסרטון אושר':copy[0]);
+  const roast=data.offer==='roast';
+  if(roast&&p.stage==='quality_check')copy[1]='אנחנו בודקים את הקול, הכתוביות והתמונה.';
+  if(roast&&['ready_for_production','in_production'].includes(p.stage))copy[1]='הרוסט המלא נבנה על הטעימה שאישרת.';
   text('status',p.delayed?'ממתינים לחומרים או לאישור ממך. אפשר לברר מה חסר עם הסטודיו.':copy[1]);
   text('eta',p.delayed?'יעד המסירה יעודכן בסיום ההמתנה':p.due?'מסירה ראשונה משוערת · '+formatDay(p.due):'');
   show('eta',!data.delivery_url && !!p.due);
   timeline(p);
   el('contact-owner').href=wa('אשמח לדבר עם הסטודיו לגבי הזמנה '+data.order_id);
   document.querySelector('.order-help').href=el('contact-owner').href;
+  if(roast)el('another').remove();
+  else {
   el('another').textContent='בקשת סרטון נוסף לאותו עסק';
   el('another').onclick=()=>location.assign(wa('אשמח לדבר עם הסטודיו על סרטון נוסף לעסק '+(data.brief.business_name||'')+' לפי הזמנה '+data.order_id+'. הרעיון החדש שלי הוא '));
+  }
   show('document',!!p.document);
   if(p.document) text('document-ref','מסמך חשבונאי מס׳ '+p.document);
   if(p.documentUrl){el('document-link').href=p.documentUrl;show('document-link',true);}

@@ -2,8 +2,9 @@ import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import { handle, json, httpError, sha256 } from '../lib/util.js';
 import { cfg } from '../lib/config.js';
 import { warmNoaReply, reviewWarmSalesReply } from '../lib/noa-agent.js';
-import { pageNoaEnabled, pageNoaReply } from '../lib/noa-page.js';
+import { pageNoaEnabled, pageNoaReply, approvalOpen } from '../lib/noa-page.js';
 import { noaTestSet } from '../lib/noa-test-set.js';
+import { roastPriceText, roastApprovedText } from '../lib/noa-roast-text.js';
 import { isNoContact, isOptOut, handoffReason, isPlainYes, approvalKind, launchPriceText, approvedDraftCode, scriptEnd } from '../lib/noa-warm.js';
 import { warmState } from '../lib/noa-warm-core.js';
 import { pacingPlan } from '../lib/noa-delay.js';
@@ -22,24 +23,29 @@ function paced(reply, script, extra = {}) {
 }
 
 // One sandbox turn. `brain` picks the engine: 'page', 'legacy', or the deployment's own setting.
-async function turn(history, brain, model) {
+// `offer` picks what she sells: her business page, or the groom roast that exists only here.
+const offerName = value => value === 'roast' ? 'roast' : 'business';
+async function turn(history, brain, model, offer = 'business') {
   const latest = history.at(-1);
   if (!latest || latest.role !== 'user') throw httpError(400, 'no_message');
   if (isOptOut(latest.content)) return {reply:'הדגמה בלבד. בוואטסאפ בקשת הסרה עוצרת את המענה.', script:false};
   if (handoffReason(latest.content)) return {reply:'הדגמה בלבד. בוואטסאפ הבקשה נשמרת לטיפול בכתב.', script:false};
   if (isNoContact(latest.content)) return {reply:'עוצרת כאן. אם תרצה לחזור לזה בהמשך, אני פה.', script:false};
-  if (brain === 'page' || (brain !== 'legacy' && pageNoaEnabled())) {
+  if (offer === 'roast' || brain === 'page' || (brain !== 'legacy' && pageNoaEnabled())) {
     // The sandbox has no stored drafts: a page draft is the message that carries the script marker.
     const sent = history.filter(t => t.role === 'assistant');
     const draft = sent.findLast(t => t.content.includes(scriptEnd));
     const code = draft ? sha256(draft.content).slice(0, 10).toUpperCase() : null;
     const lastIsDraft = !!draft && draft === sent.at(-1);
-    if (code && (approvedDraftCode(latest.content) === code || approvalKind(latest.content) === 'explicit' || (lastIsDraft && approvalKind(latest.content))))
-      return {reply:launchPriceText + '.\n' + cfg.siteUrl + '/noa-order#w=sandbox\nהתסריט שאישרת הוא זה שנפיק.', script:false, engine:'code'};
+    if (code && approvalOpen(history, offer) && (approvedDraftCode(latest.content) === code || approvalKind(latest.content) === 'explicit' || (lastIsDraft && approvalKind(latest.content))))
+      return offer === 'roast' ? {reply:roastPriceText + '.\n' + cfg.siteUrl + '/noa-order?offer=roast#w=sandbox\n' + roastApprovedText, script:false, engine:'code'}
+        : {reply:launchPriceText + '.\n' + cfg.siteUrl + '/noa-order#w=sandbox\nהתסריט שאישרת הוא זה שנפיק.', script:false, engine:'code'};
     const started = Date.now();
-    const result = await pageNoaReply(history, {draftCode:code, model});
+    const result = await pageNoaReply(history, {draftCode:code, model, offer});
     if (result) return {reply:result.text, script:result.script, engine:'page', model:result.model, usage:result.usage,
       ms:Date.now() - started, ...(code ? {draft_code:code} : {}), ...(result.ownerNote ? {owner_note:result.ownerNote} : {})};
+    // The older engine knows nothing about the roast: no answer is better than an answer about a business.
+    if (offer === 'roast') return {reply:'', script:false, engine:'none'};
   }
   const state = warmState(history);
   if (isPlainYes(latest.content) && state.brief.lastDraft >= 0 && state.brief.lastDraft === state.history.length - 2)
@@ -58,7 +64,7 @@ const modelName = value => typeof value === 'string' && /^[a-z0-9-]+\/[a-z0-9.-]
 export const POST = handle(async request => {
   if (process.env.VERCEL_ENV === 'production') throw httpError(404, 'not_found');
   const body = await request.json().catch(() => ({}));
-  const {reply, script, ...extra} = await turn(clean(body.history), body.brain, modelName(body.model));
+  const {reply, script, ...extra} = await turn(clean(body.history), body.brain, modelName(body.model), offerName(body.offer));
   return paced(reply, script, extra);
 });
 
@@ -88,7 +94,7 @@ export const GET = handle(async request => {
     const draft = history.filter(t => t.role === 'assistant').findLast(t => t.content.includes(scriptEnd));
     if (message === '{silence}') {
       const started = Date.now();
-      const nudge = await pageNoaReply(history, {nudge:true, model:modelName(query.get('model')),
+      const nudge = await pageNoaReply(history, {nudge:true, model:modelName(query.get('model')), offer:offerName(query.get('offer')),
         draftCode:draft ? sha256(draft.content).slice(0, 10).toUpperCase() : null});
       if (nudge?.text) history.push({role:'assistant', content:nudge.text});
       turns.push({customer:'(עשר דקות בלי תשובה)', noa:nudge?.text || '', engine:nudge?.text ? 'page' : nudge?.skip ? 'closed' : 'none',
@@ -105,7 +111,7 @@ export const GET = handle(async request => {
       if (research.text) said += '\n' + researchMark + research.text;
     }
     history = clean([...history, {role:'user', content:said}]);
-    const {reply, usage, ...rest} = await turn(history, query.get('brain'), modelName(query.get('model')));
+    const {reply, usage, ...rest} = await turn(history, query.get('brain'), modelName(query.get('model')), offerName(query.get('offer')));
     history.push({role:'assistant', content:reply});
     turns.push({customer:said, noa:reply, ...rest, ...(named ? {research:research.text ? research.match : research.error} : {}),
       ...(usage ? {cost:usage.cost, cached:usage.prompt_tokens_details?.cached_tokens} : {})});
