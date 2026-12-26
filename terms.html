@@ -42,6 +42,18 @@ p,li{color:var(--ink2)}ul{padding-inline-start:22px;display:grid;gap:6px}
 </ul>
 <p><a href="/noa#cta">לכתוב לנועה או לבקש לדבר עם הסטודיו</a></p>
 </section>
+<section id="scene" hidden>
+<h2>סרטון קולנועי לעסק</h2>
+<ul>
+<li>התסריט נכתב בוואטסאפ, בחינם. המחיר הוא המחיר שמופיע בעמוד ההזמנה שלכם, והוא סופי. הוא כולל סרטון אחד של כ־30 שניות לפי התסריט שאושר: דמויות ומקום שנוצרים ב־AI, קולות, עריכה, מוזיקה, כתוביות ולוגו קיים אם סיפקתם אותו.</li>
+<li>עד 7 ימי עסקים למסירה ראשונה. הספירה מתחילה ביום העסקים שאחרי התשלום המאומת. ימי המתנה לחומרים חיוניים שסוכמו עוצרים את הספירה.</li>
+<li>כלול סבב הערות מרוכז אחד, בתוך התסריט שאושר. טעות שלנו מתוקנת בלי להיספר. שינוי בסיפור אחרי האישור הוא הפקה חדשה. הפצה וניהול מדיה לא כלולים.</li>
+<li>תוספת שסימנתם בעמוד ההזמנה נמסרת יחד עם הסרטון, במחיר שהופיע לידה.</li>
+<li>אפשר לסיים אחרי קבלת התסריט, בלי תשלום. ההפקה מתחילה עם התשלום, ולכן אחרי התשלום אין ביטול ואין החזר. זכויותיכם לפי הדין נשמרות.</li>
+<li>אחרי התשלום אפשר לפרסם את הסרטון בעסק וברשתות. FRONT תבקש אישור לפני שתציג אותו אצלה.</li>
+<li>אישור תשלום וקישור להזמנה נשלחים לאימייל שמסרתם. מסמך חשבונאי נשלח בנפרד.</li>
+</ul>
+</section>
 <div id="standard-terms"><section id="standard-package"><h2>ההפקה המותאמת של FRONT</h2>
 <ul>
 <li>פרסומת אחת למוצר או לשירות: 1,290 ₪. זה המחיר הסופי, בלי תוספות.</li>
@@ -87,7 +99,11 @@ p,li{color:var(--ink2)}ul{padding-inline-start:22px;display:grid;gap:6px}
 </main>
 <script>
 const query = new URLSearchParams(location.search), fromChat = query.get('from') === 'chat';
-if (fromChat || query.get('offer') === 'noa') {
+if (query.get('offer') === 'scene') {
+  document.getElementById('scene').hidden = false;
+  document.getElementById('standard-terms').hidden = document.getElementById('noa').hidden = document.getElementById('terms-date').hidden = true;
+  document.querySelector('h1 + p + p').hidden = true;
+} else if (fromChat || query.get('offer') === 'noa') {
   document.getElementById('standard-terms').hidden = true;
   document.getElementById('terms-date').textContent = 'עודכן ב־25 בדצמבר 2026';
   document.querySelector('h1').textContent = 'תנאי ההזמנה עם נועה';
