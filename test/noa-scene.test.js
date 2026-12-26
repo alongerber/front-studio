@@ -1,5 +1,6 @@
 // The film of the thief ad on Noa's number: who is taken into it, what it costs them, how the script is read and
 // approved, and that everybody else's conversation and price stay what they were.
+import { pageStatus as statusOf, pageVoice as voiceOf } from '../lib/noa-page.js';
 import { beforeEach, afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
@@ -357,4 +358,14 @@ test('how to approve comes with the scene that carries the name, and never while
   assert.doesNotMatch(said('איך קוראים למספרה? אכניס את השם לסוף, ואז נשאר רק לאשר.'), /מאשרים/u);
   assert.match(said('השם בפנים. זה הסיפור שלכם?'), /המילה ״מאשרים״, והקישור לתשלום מגיע\./u);
   assert.equal(said('זה זה? תכתבו לי ״מאשרים״.').match(/מאשרים/gu).length, 1);
+});
+
+test('the shapes of an ordinary script never reach the thief film\'s customers', () => {
+  const history = [{role:'user', content:'היי, ראיתי את הסרטון של הגנב. העסק שלי: גן ילדים'}];
+  assert.match(statusOf(history), /צורת התסריט בשיחה הזאת/u);
+  assert.doesNotMatch(statusOf(history, {scene:true}), /צורת התסריט|ההודעה שאחרי התסריט/u);
+  // Asking only for the name after a scene is right here; after an ordinary script the word that approves is missing.
+  const message = 'איך קוראים לגן?';
+  assert.deepEqual(voiceOf({script:'שנייה 0', scene:{}, message}, history), []);
+  assert.equal(voiceOf({script:'שורה', message}, history).length, 1);
 });
