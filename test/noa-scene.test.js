@@ -13,7 +13,7 @@ import { POST as capture } from '../api/paypal/capture.js';
 import { GET as orderGet } from '../api/order.js';
 import { POST as scenePage } from '../api/noa/scene.js';
 import { adOpening, againOpening, friendOpening, noaEntry, referralOffer, saysThief, thiefChannel, thiefOpening } from '../lib/noa-channel.js';
-import { addressIssues, cleanScene, customerIs, readScene, sceneIssues, sceneStuck, sceneText } from '../lib/noa-scene.js';
+import { addressIssues, cleanScene, customerIs, packScene, readScene, sceneIssues, sceneStuck, sceneText } from '../lib/noa-scene.js';
 import { friendCode } from '../lib/noa-scene-order.js';
 import { scenePage as instructions } from '../lib/noa-scene-text.js';
 import { pageText } from '../lib/noa-page.js';
@@ -338,6 +338,10 @@ test('man, woman or not known yet: from their own words only', () => {
   assert.ok(addressIssues('אתם רוצים?', 'she').length);
   assert.deepEqual(addressIssues('זה זה? כתבי לי ״מאשרת״ והקישור אצלך.', 'she'), []);
   assert.deepEqual(addressIssues('תכתבו לי ״מאשרים״ והקישור אצלכם.', null), []);
+  // About herself she writes in the feminine, also in the middle of a sentence; a question to him is not about her.
+  assert.ok(addressIssues('זה כסף שכואב לשרוף, מבין למה אין לך אמון.', 'he').length);
+  assert.deepEqual(addressIssues('זה כסף שכואב לשרוף, מבינה למה אין לך אמון.', 'he'), []);
+  assert.deepEqual(addressIssues('אפשר לעצור עכשיו, מבין?', 'he'), []);
 });
 
 test('her two pages stay apart: neither says the other’s price, and reading files, links, voice and pictures is in both', () => {
@@ -345,4 +349,12 @@ test('her two pages stay apart: neither says the other’s price, and reading fi
   assert.doesNotMatch(thief, /590|990|\{\{|לעשרת העסקים|יש לך קטן/u);
   assert.doesNotMatch(hers, /390|הגנב/u);
   for (const mark of ['[הודעה קולית]','[תמונה]','[קובץ]','[תוכן הקישור]','[מחקר]']) assert.ok(thief.includes(mark) && hers.includes(mark), mark);
+});
+
+test('how to approve comes with the scene that carries the name, and never while the name is still asked for', () => {
+  const scene = {business:'המספרה', title:'רק לסדר', closing:'יש לנו זמן.', shots:[{seconds:7, see:'ספר משקה ראש של לקוח.', hear:'טפטוף.', who:'', line:''}]};
+  const said = message => packScene({scene, message, business:'', ownerNote:''}, null).text;
+  assert.doesNotMatch(said('איך קוראים למספרה? אכניס את השם לסוף, ואז נשאר רק לאשר.'), /מאשרים/u);
+  assert.match(said('השם בפנים. זה הסיפור שלכם?'), /המילה ״מאשרים״, והקישור לתשלום מגיע\./u);
+  assert.equal(said('זה זה? תכתבו לי ״מאשרים״.').match(/מאשרים/gu).length, 1);
 });
