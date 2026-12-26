@@ -391,6 +391,7 @@ test('how to approve comes with the scene that carries the name, and never while
   const scene = {business:'המספרה', title:'רק לסדר', closing:'יש לנו זמן.', shots:[{seconds:7, see:'ספר משקה ראש של לקוח.', hear:'טפטוף.', who:'', line:''}]};
   const said = message => packScene({scene, message, business:'', ownerNote:''}, null).text;
   assert.doesNotMatch(said('איך קוראים למספרה? אכניס את השם לסוף, ואז נשאר רק לאשר.'), /מאשרים/u);
+  assert.doesNotMatch(said('אם הסוף הזה יושב לכם טוב, חסר רק השם של בית הקפה. תכתבו לי אותו, ואחריו נשאר רק לאשר.'), /מאשרים/u);
   assert.match(said('השם בפנים. זה הסיפור שלכם?'), /המילה ״מאשרים״, והקישור לתשלום מגיע\./u);
   assert.equal(said('זה זה? תכתבו לי ״מאשרים״.').match(/מאשרים/gu).length, 1);
 });
