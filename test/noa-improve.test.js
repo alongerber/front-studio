@@ -285,6 +285,8 @@ test('each conversation is dealt a shape for its script and a way to close the m
   const text=pageText();
   for (const [name] of scriptShapes) assert.ok(text.includes('  '+name+': '),name);
   assert.match(text,/הפרסומת שלמעלה היא קנה מידה לחוצפה, לא תבנית/u);
+  // The shape serves the business: a forced one is swapped for another, and not for the old default.
+  assert.match(text,/אם הצורה שכתובה לך יוצאת מאולצת על העסק הזה, עברי לצורה אחרת מהרשימה[^\n]+ולא ל״שאלה ותשובה״ כברירת מחדל/u);
   assert.match(text,/היא לא אותה הודעה אחרי כל תסריט: איך לפתוח אותה הפעם כתוב לך במצב השיחה/u);
   assert.match(text,/אם יש בהודעה שאלה, היא שאלת האישור ורק היא/u);
   assert.doesNotMatch(text,/את שואלת ״עמד בציפיות\?״|אחרי ״עמד בציפיות\?״ את מבקשת/u);
