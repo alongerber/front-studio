@@ -1,4 +1,6 @@
 /* The order page for the film of the thief ad: the black, cream, coral and tailor's yellow of the ad and of the script's page. */
+/* The page is written for Noa's own film. Until its words are replaced, none of them show here, the other price least of all. */
+html.scene:not(.scene-words) :is(.mark, .order-help, .order-summary, .pay-copy, .pay-slip) { visibility: hidden; }
 html.scene .order-card img, html.scene .pay-noa { display: none; }
 html.scene.pay {
   --bottle: #141210; --moss: #211d19; --pine: #4b433a; --lime: #ff6b3d; --cream: #f6eedf; --cream-dim: #b9ae9c; --ink: #1d1a16;

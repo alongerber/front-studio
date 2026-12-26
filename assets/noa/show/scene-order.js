@@ -12,7 +12,7 @@ export function sceneTotal(amount) {
   document.querySelector('.pay-sub').textContent = shekels(amount) + ', מחיר סופי. מכאן זה עלינו.';
 }
 export function sceneWords(data) {
-  document.documentElement.classList.add('scene');
+  document.documentElement.classList.add('scene', 'scene-words');
   if (!started) {
     started = true;
     document.title = 'הזמנת הסרטון · פרונט';
@@ -29,6 +29,9 @@ export function sceneWords(data) {
     document.querySelector('.order-includes').textContent = 'לפי התסריט שאושר: דמויות, קולות, עריכה, מוזיקה וכתוביות.';
     document.querySelector('.order-extras').textContent = 'כולל סבב תיקונים אחד.';
     document.querySelector('#details .agree a').href = '/terms?offer=scene#scene';
+    // Until the order is open its price is not known, and the other film's price is not this customer's.
+    el('details').querySelector('button[type=submit]').textContent = 'המשך לתשלום';
+    document.querySelector('#paytitle bdi').textContent = '';
   }
   if (data) sceneTotal(data.amount);
 }

@@ -84,6 +84,13 @@ h1{font-size:clamp(3.7rem,18.4vw,7rem);line-height:.82}
 .scenes b{font:700 4.6rem/.7 Karantina,sans-serif;color:var(--glow)}
 .scenes p{font-size:1.3rem;line-height:1.35;font-weight:500;max-width:22em;margin-top:10px;text-wrap:pretty}
 .scenes .hear{color:var(--glow);font-weight:400;font-size:1.12rem;margin-top:6px}
+.hers{padding-bottom:0}
+.hers .page{position:relative;margin-top:30px;border-radius:8px;overflow:hidden}
+.hers .page img{width:100%;height:auto;display:block}
+.hers .lines{position:relative;margin-top:-34%;padding:120px 20px 8px;background:linear-gradient(transparent,#07100b 38%)}
+.hers .lines p{font:700 clamp(2.9rem,13vw,4.6rem)/.88 Karantina,Heebo,sans-serif;color:var(--cream);text-wrap:balance}
+.hers .lines p+p{margin-top:16px}
+.hers .lines p:last-child{color:var(--glow)}
 .title-card{position:relative;background:#000;text-align:center;padding:clamp(90px,24vw,170px) 22px}
 .title-card .shop{font-size:clamp(5rem,25vw,11rem);line-height:.8;color:var(--cream)}
 .title-card p+p{margin-top:14px;font-size:1.3rem;color:var(--glow)}
@@ -202,3 +209,4 @@ footer a{display:inline-block;padding:11px 0}
   .last .shot::after{background:linear-gradient(transparent 70%,var(--night))}
 }
 @media (prefers-reduced-motion:reduce){.bulbs{animation:none;opacity:0}.name i{animation:none}.bar{transition:none}}
+@media(min-width:900px){.hers .page{display:grid;grid-template-columns:440px 1fr;align-items:center}.hers .lines{margin:0;padding:0 56px;background:none}}

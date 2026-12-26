@@ -50,7 +50,8 @@ function toOpenStep() {
 if (waLink || test) root.classList.add('pay');
 payLook(root.classList.contains('pay'));
 function resumeLocation(credentials) {
-  history.replaceState(null, '', F.resumeUrl(credentials));
+  // The address keeps saying which film this is, so a page opened again never starts with the other one's words and price.
+  history.replaceState(null, '', F.resumeUrl(credentials) + (scene ? '&offer=scene' : ''));
 }
 function goToWhatsApp() {
   form.hidden = true;

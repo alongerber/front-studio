@@ -1,6 +1,6 @@
 // The film of the thief ad on Noa's number: who is taken into it, what it costs them, how the script is read and
 // approved, and that everybody else's conversation and price stay what they were.
-import { pageStatus as statusOf, pageVoice as voiceOf } from '../lib/noa-page.js';
+import { pageIssues, pageStatus as statusOf, pageVoice as voiceOf } from '../lib/noa-page.js';
 import { beforeEach, afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
@@ -17,7 +17,7 @@ import { adOpening, againOpening, friendOpening, noaEntry, referralOffer, saysTh
 import { addressIssues, cleanScene, customerIs, packScene, readScene, sceneIssues, sceneStuck, sceneText } from '../lib/noa-scene.js';
 import { friendCode } from '../lib/noa-scene-order.js';
 import { GET as filmGet } from '../api/noa/film.js';
-import { codeName, exampleCaption, filmPageUrl, nameCode, withName, writtenName } from '../lib/noa-film-page.js';
+import { codeName, codeOffer, exampleCaption, filmPageUrl, nameCode, offerCode, ownPage, plainFilmUrl, writtenName } from '../lib/noa-film-page.js';
 import { filmPage } from '../lib/film-page.js';
 import { backLine } from '../lib/film-offer.js';
 import { scenePage as instructions } from '../lib/noa-scene-text.js';
@@ -33,7 +33,7 @@ const film = (fields = {}) => ({scene:null, message:'', business:'', owner_note:
 const page = (fields = {}) => ({script:'', message:'', business:'', call_to_action:'', owner_note:'', ...fields});
 const scripted = () => film({scene, message:'מי שיראה את זה בסלון כבר שוכב. זה זה? תכתבו לי ״מאשרים״ והקישור אצלכם.', business:'מזרנים'});
 const settings = ['NOA_WARM_FLOW','NOA_BRAIN','AI_GATEWAY_API_KEY','WA_MODE','WA_PHONE_ID','WA_FORWARD_SECRET','WA_META_TOKEN','WA_CONNECTION_ID','WA_ELEVENLABS_REPLY_SECRET',
-  'NOA_THIEF','NOA_SCENE_PAGE','NOA_SCENE_PRICE','NOA_SCENE_EXTRA','NOA_SCENE_AGAIN','NOA_SCENE_REFERRAL','WA_THIEF_AD_IDS','NOA_ASSUME_AD_ARM','NOA_FILM_PAGE','NOA_FILM_VIDEO','NOA_FILM_PRICE','NOA_EXAMPLE_FILM'];
+  'NOA_THIEF','NOA_SCENE_PAGE','NOA_SCENE_PRICE','NOA_SCENE_EXTRA','NOA_SCENE_AGAIN','NOA_SCENE_REFERRAL','WA_THIEF_AD_IDS','NOA_ASSUME_AD_ARM','NOA_FILM_PAGE','NOA_FILM_VIDEO','NOA_EXAMPLE_FILM'];
 let sent, calls, model, original, seq, refuse;
 
 beforeEach(async () => {
@@ -381,12 +381,13 @@ test('the page of the offer: off until switched on, one price, and the promises 
   assert.equal(off.status, 302);
   assert.doesNotMatch(pageText('scene'), /מקבל את הדף שבמצב השיחה|הסרטון לדוגמה/u);
   process.env.NOA_FILM_PAGE = 'on';
-  process.env.NOA_FILM_PRICE = '420';
-  const on = await filmGet(new Request('https://front.test/film')), html = await on.text();
+  const query = (offer, price) => '?o=' + offerCode(offer, price);
+  const amounts = html => [...new Set([...html.replace(/<[^>]+>/gu, ' ').matchAll(/(\d[\d,]*)\s*₪/gu)].map(found => found[1]))].sort();
+  const open = async query => (await filmGet(new Request('https://front.test/film' + query))).text();
+  const on = await filmGet(new Request('https://front.test/film' + query('scene', '420.00'))), html = await on.text();
   assert.equal(on.status, 200);
   assert.match(on.headers.get('x-robots-tag'), /noindex/u);
-  const amounts = [...html.replace(/<[^>]+>/gu, ' ').matchAll(/(\d[\d,]*)\s*₪/gu)].map(found => found[1]);
-  assert.deepEqual([...new Set(amounts)].sort(), ['0', '420']);
+  assert.deepEqual(amounts(html), ['0', '420']);
   assert.match(html, /אין ביטול ואין החזר/u);
   assert.match(html.replace(/<[^>]+>/gu, ' '), /7\s+ימי עסקים לכל\s+היותר/u);
   // Every button goes back to the same chat, with a line that opens nothing and changes no route.
@@ -394,12 +395,51 @@ test('the page of the offer: off until switched on, one price, and the promises 
   assert.ok(lines.length > 2);
   assert.deepEqual([...new Set(lines)], [backLine]);
   assert.equal(noaEntry(backLine), null);
-  // With no price set there is no sum to get wrong: the page points to the one in the chat.
-  delete process.env.NOA_FILM_PRICE;
-  const plain = (await (await filmGet(new Request('https://front.test/film'))).text()).replace(/<[^>]+>/gu, ' ');
-  assert.deepEqual([...new Set([...plain.matchAll(/(\d[\d,]*)\s*₪/gu)].map(found => found[1]))], ['0']);
-  assert.match(plain, /המחיר שנועה כתבה לכם בשיחה/u);
-  assert.doesNotMatch(plain, /בונוס/u);
+  // A customer of Noa's own film sees that film and its price, and nothing of the other one.
+  const hers = await open(query('business'));
+  assert.deepEqual(amounts(hers), ['0', '590', '990']);
+  assert.match(hers, /נועה, במקומכם/u);
+  assert.doesNotMatch(hers, /גנב/u);
+  assert.doesNotMatch(html, /590|990|1,?290/u);
+  // Without the code, or with one that was changed, there is no sum at all: the page points to the one in the chat.
+  for (const changed of ['', '?o=s100', query('scene', 390).replace('s390', 's100'), query('business').replace('b590', 's590')]) {
+    const plain = await open(changed);
+    assert.deepEqual(amounts(plain), ['0'], changed);
+    assert.match(plain, /המחיר שנועה כתבה לכם בשיחה/u);
+    assert.doesNotMatch(plain, /בונוס/u);
+  }
+});
+
+test('nothing on the way of the thief film leads to the site or shows its prices', async () => {
+  // Switched off, a link sent earlier leads back to the chat.
+  assert.equal((await filmGet(new Request('https://front.test/film'))).headers.get('location'), 'https://wa.me/972559501280');
+  process.env.NOA_FILM_PAGE = 'on';
+  const file = name => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
+  for (const offer of ['scene', 'business']) {
+    const html = await (await filmGet(new Request('https://front.test/film?o=' + offerCode(offer)))).text();
+    const ways = [...new Set([...html.matchAll(/<a [^>]*href="([^"]+)"/gu)].map(found => found[1].replaceAll('&amp;', '&')))];
+    for (const way of ways) assert.match(way, /^(?:https:\/\/wa\.me\/|\/(?:terms|privacy|accessibility)\?from=film&offer=(?:scene#scene|noa#noa)$)/u);
+  }
+  // The legal pages, run as the browser runs them, for whoever came from the page.
+  const run = (name, search) => {
+    const html = file(name), links = [...html.matchAll(/<a([^>]*)href="([^"#][^"]*)"[^>]*>([^<]*)/gu)].map(([, attributes, href, textContent]) => ({href, textContent, classList:{contains:c => attributes.includes(c)}}));
+    const node = {hidden:false, textContent:''};
+    const matches = (link, part) => { const [, sign, value] = part.match(/href(\^?=)"([^"]+)"/u); return sign === '=' ? link.href === value : link.href.startsWith(value); };
+    const document = {querySelectorAll:list => links.filter(link => list.split(',').some(part => matches(link, part))), querySelector:() => node, getElementById:() => node};
+    new Function('document', 'location', html.match(/<script>([^]*?)<\/script>/u)[1])(document, {search});
+    return links.map(link => link.href).filter(href => !href.startsWith('mailto:'));
+  };
+  const away = {'terms.html':'/?help=terms'};   // stays inside the part of the terms that is hidden from these customers
+  for (const name of ['terms.html', 'privacy.html', 'accessibility.html']) for (const offer of ['scene', 'noa']) {
+    const left = run(name, '?from=film&offer=' + offer).filter(href => !/^https:\/\/wa\.me\/|^\/terms\?from=film&offer=/u.test(href) && href !== away[name] && !(offer === 'scene' && href === '/noa#cta'));
+    assert.deepEqual(left, [], name + ' ' + offer);
+  }
+  // Whoever is on the site itself finds the pages as they were.
+  assert.ok(run('privacy.html', '').includes('/'));
+  assert.ok(run('accessibility.html', '').includes('/?help=accessibility'));
+  // She cannot send them there either.
+  for (const url of ['https://front-studio.vercel.app/?help=contact', 'https://front-studio.vercel.app/terms?from=chat', 'https://front-studio.vercel.app/noa?from=chat'])
+    assert.ok(pageIssues({message:'הנה: ' + url, script:''}, {offer:'scene'}).some(issue => /כתובת/u.test(issue)), url);
 });
 
 test('the sign of the page carries the name the customer wrote, and nothing else a link can carry', async () => {
@@ -413,7 +453,10 @@ test('the sign of the page carries the name the customer wrote, and nothing else
   assert.equal(codeName('%%%'), '');
   assert.equal(writtenName(['היי', thiefOpening + ' המוסך של דוד']), 'המוסך של דוד');
   for (const said of ['', ' כמה זה עולה?', ' מה זה', ' יש לי מוסך קטן בחיפה ואני מחפש משהו שיביא לקוחות']) assert.equal(writtenName([thiefOpening + said]), '');
-  assert.match(withName('הכול כאן: ' + filmPageUrl(), 'המוסך של דוד'), /\/film\?n=/u);
+  const own = ownPage('הכול כאן: ' + filmPageUrl(), {named:'המוסך של דוד', offer:'scene', price:'290.00'}).split(' ').at(-1);
+  assert.equal(codeName(new URL(own).searchParams.get('n')), 'המוסך של דוד');
+  assert.deepEqual(codeOffer(new URL(own).searchParams.get('o')), {offer:'scene', price:'290'});
+  assert.equal(plainFilmUrl(own), filmPageUrl());
 });
 
 test('the link to the page goes only to who asked for something to read', async () => {
@@ -426,6 +469,12 @@ test('the link to the page goes only to who asked for something to read', async 
   await say('יש לכם אתר?');
   assert.ok(texts().at(-1).includes(filmPageUrl()));
   assert.equal(codeName(new URL(texts().at(-1).match(/https?:\/\/\S+/u)[0]).searchParams.get('n')), 'מוסך');
+  assert.deepEqual(codeOffer(new URL(texts().at(-1).match(/https?:\/\/\S+/u)[0]).searchParams.get('o')), {offer:'scene', price:'390'});
+  // The same question from a customer of Noa's own film gets the same page at that film's price.
+  model = () => page({message:'הכול כתוב כאן: ' + filmPageUrl()});
+  await say('היי, ראיתי את הסרטון של נועה. העסק שלי: מאפייה', b);
+  await say('יש לכם אתר?', b);
+  assert.deepEqual(codeOffer(new URL(texts().at(-1).match(/https?:\/\/\S+/u)[0]).searchParams.get('o')), {offer:'business', price:'590'});
 });
 
 test('who asks for an example gets the film as a file, once, and it is kept in the chat', async () => {
