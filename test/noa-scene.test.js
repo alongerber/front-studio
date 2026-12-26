@@ -12,6 +12,8 @@ import { POST as prepare } from '../api/noa/prepare.js';
 import { POST as create } from '../api/paypal/create.js';
 import { POST as capture } from '../api/paypal/capture.js';
 import { GET as orderGet } from '../api/order.js';
+import { flushNotify } from '../lib/notify.js';
+import { POST as portalPost } from '../api/noa/portal.js';
 import { POST as scenePage } from '../api/noa/scene.js';
 import { adOpening, againOpening, friendOpening, noaEntry, referralOffer, saysThief, thiefChannel, thiefOpening } from '../lib/noa-channel.js';
 import { addressIssues, cleanScene, customerIs, packScene, readScene, sceneIssues, sceneStuck, sceneText } from '../lib/noa-scene.js';
@@ -33,7 +35,7 @@ const film = (fields = {}) => ({scene:null, message:'', business:'', owner_note:
 const page = (fields = {}) => ({script:'', message:'', business:'', call_to_action:'', owner_note:'', ...fields});
 const scripted = () => film({scene, message:'מי שיראה את זה בסלון כבר שוכב. זה זה? תכתבו לי ״מאשרים״ והקישור אצלכם.', business:'מזרנים'});
 const settings = ['NOA_WARM_FLOW','NOA_BRAIN','AI_GATEWAY_API_KEY','WA_MODE','WA_PHONE_ID','WA_FORWARD_SECRET','WA_META_TOKEN','WA_CONNECTION_ID','WA_ELEVENLABS_REPLY_SECRET',
-  'NOA_THIEF','NOA_SCENE_PAGE','NOA_SCENE_PRICE','NOA_SCENE_EXTRA','NOA_SCENE_AGAIN','NOA_SCENE_REFERRAL','WA_THIEF_AD_IDS','NOA_ASSUME_AD_ARM','NOA_FILM_PAGE','NOA_FILM_VIDEO','NOA_EXAMPLE_FILM'];
+  'NOA_THIEF','NOA_SCENE_PAGE','NOA_SCENE_PRICE','NOA_SCENE_EXTRA','NOA_SCENE_AGAIN','NOA_SCENE_REFERRAL','WA_THIEF_AD_IDS','NOA_ASSUME_AD_ARM','NOA_FILM_PAGE','NOA_FILM_VIDEO','NOA_EXAMPLE_FILM','MAKE_NOTIFY_URL','NOTIFY_TEST_RECIPIENTS'];
 let sent, calls, model, original, seq, refuse;
 
 beforeEach(async () => {
@@ -265,6 +267,35 @@ test('after delivery: a second film for two weeks, a friend’s credit once the 
   const second = await open(await say('מאשר'));
   assert.equal(Number(second.order.amount), 290);
   assert.equal((await sql('SELECT brief FROM orders WHERE order_id=$1', [second.order_id]))[0].brief.scene.deal, 'again');
+});
+
+test('after payment: the closing slide comes filled in, is the customer’s to change, and reaches the studio in words', async () => {
+  Object.assign(process.env, {MAKE_NOTIFY_URL:'https://hook.example/mail', NOTIFY_TEST_RECIPIENTS:details.email});
+  await toScript();
+  const opened = await open(await say('מאשרים'));
+  // The name is in the approved scene, so the payment form does not ask for it again.
+  assert.equal(opened.order.brief.business_name, 'מזרני שנ״צ');
+  await (await pay(opened)).finish();
+  const view = async () => (await call(orderGet, 'GET', '/api/order?order_id=' + opened.order_id, {headers:{'x-order-token':opened.token}})).data.order.portal;
+  const first = await view();
+  assert.equal(first.canUpload, true);
+  assert.equal(first.slide.name, 'מזרני שנ״צ');
+  assert.equal(first.slide.line, scene.closing);
+  assert.equal(first.slide.details, '');
+  assert.match(first.slide.phone, /^05\d-\d{7}$/u);
+  const send = body => call(portalPost, 'POST', '/api/noa/portal', {body:{order_id:opened.order_id, action:'materials', note:'לבטא שנץ', ...body}, headers:{'x-order-token':opened.token}});
+  assert.equal((await send({slide:{name:'  ', line:'באים\nלנסות.', details:'הרצל 12 ' + 'א'.repeat(300)}})).status, 200);
+  const [order] = await sql('SELECT noa_materials_note,brief FROM orders');
+  assert.match(order.noa_materials_note, /^השקופית בסוף: מזרני שנ״צ\nשורה: באים לנסות\.\nפרטים: הרצל 12 א+\nלבטא שנץ$/u);
+  assert.ok(order.brief.slide.details.length <= 140);
+  assert.ok(order.brief.approved_script.includes(scene.closing));
+  const after = await view();
+  assert.equal(after.slide.saved, true); assert.equal(after.note, 'לבטא שנץ'); assert.equal(after.canUpload, false);
+  // The mails: one to the customer, in the words of this film, and the studio's copy to the studio alone.
+  await flushNotify();
+  const mails = Object.fromEntries(mock.calls.filter(call => call.url === process.env.MAKE_NOTIFY_URL).map(call => new URLSearchParams(call.body)).map(mail => [mail.get('a'), Object.fromEntries(mail)]));
+  assert.equal(mails.receipt.source, 'scene'); assert.equal(mails.receipt.email, details.email); assert.match(mails.receipt.link, /&offer=scene$/u);
+  assert.equal(mails.finish.source, 'scene'); assert.equal(mails.finish.email, ''); assert.equal(mails.finish.business, 'מזרני שנ״צ');
 });
 
 test('the script page: a card in the chat, the scene on the page, one approval, and the link in both places', async () => {

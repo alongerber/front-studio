@@ -42,6 +42,7 @@ test('private multi-part upload, no public files, authenticated byte-for-byte ad
   const info=await read();
   assert.equal(info.portal.files.length,1);
   assert.equal(info.portal.note,'את הלוגו בסוף');
+  assert.equal('slide' in info.portal,false);
   assert.equal(info.portal.canUpload,false);
   const path='/api/admin/noa-part?order_id='+id+'&id='+file+'&part=';
   assert.equal((await part(req('GET',path+0,{headers}))).status,401);

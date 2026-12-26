@@ -49,3 +49,51 @@ export function sceneExtra(data, form) {
   form.querySelector('#delivery').before(label, total);
   show();
 }
+// The slide that closes the film, on the customer's own page after payment. It arrives filled in from the approved
+// script, is drawn as it is typed, and nothing in it has to be touched. Returns what to send with the materials.
+export function sceneSlide(slide, open) {
+  const node = (tag, props = {}, ...inside) => { const n = Object.assign(document.createElement(tag), props); n.append(...inside); return n; };
+  const name = node('strong'), line = node('span'), details = node('small'), logo = node('img', {alt:'', hidden:true});
+  const card = node('figure', {className:'slide'}, node('div', {className:'slide-card'}, logo, name, line, details),
+    node('figcaption', {textContent:'הדמיה. העיצוב הסופי יתאים לסרטון.'}));
+  const draw = now => {
+    name.textContent = now.name || slide.name; line.textContent = now.line; details.textContent = now.details;
+    name.classList.toggle('long', name.textContent.length > 12 || name.textContent.split(' ').some(word => word.length > 7));
+  };
+  if (!open) {
+    draw(slide);
+    el('material-summary').before(card);
+    return null;
+  }
+  const field = (label, value, most, hint) => {
+    const input = node('input', {type:'text', value, maxLength:most, placeholder:hint || ''});
+    return [node('label', {}, label, input), input];
+  };
+  const [nameLabel, nameInput] = field('שם העסק, בדיוק כמו שכותבים אותו', slide.name, 40);
+  const [lineLabel, lineInput] = field('השורה מתחת לשם', slide.line, 90);
+  const [detailsLabel, detailsInput] = field('פרטים לשקופית: טלפון, כתובת או אתר', slide.details, 140, 'אפשר להשאיר ריק');
+  const now = () => ({name:nameInput.value.trim(), line:lineInput.value.trim(), details:detailsInput.value.trim()});
+  const inputs = [nameInput, lineInput, detailsInput];
+  inputs.forEach(input => { input.oninput = () => draw(now()); });
+  if (slide.phone) {
+    const add = node('button', {type:'button', className:'text-button', textContent:'להוסיף את הטלפון ' + slide.phone});
+    add.onclick = () => { if (!detailsInput.value.includes(slide.phone)) detailsInput.value = [detailsInput.value.trim(), slide.phone].filter(Boolean).join(' · ').slice(0, 140); add.hidden = true; draw(now()); };
+    detailsLabel.append(add);
+  }
+  const panel = el('materials');
+  panel.classList.add('with-slide');
+  panel.querySelector('h2').textContent = 'השקופית שסוגרת את הסרטון';
+  panel.querySelector('p').textContent = 'מילאנו לפי התסריט שאישרתם. נכון? אפשר להתקדם בלי לגעת בכלום.';
+  panel.querySelector('p').after(card, nameLabel, lineLabel, detailsLabel);
+  const pick = panel.querySelector('.pick');
+  pick.firstChild.textContent = 'לוגו, תמונות או סרטונים, אם יש';
+  // The logo is shown from the customer's own device; the first picture is taken for it unless one is called a logo.
+  pick.addEventListener('change', event => {
+    const pictures = [...event.target.files || []].filter(file => /^image\//.test(file.type));
+    const chosen = pictures.find(file => /logo|לוגו/i.test(file.name)) || (logo.hidden && pictures[0]);
+    if (chosen) { logo.src = URL.createObjectURL(chosen); logo.hidden = false; }
+  }, true);
+  panel.querySelector('label[for=material-note]').textContent = 'עוד משהו שחשוב לנו לדעת?';
+  draw(now());
+  return now;
+}
