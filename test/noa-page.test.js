@@ -171,7 +171,7 @@ test('the model reads this conversation without payment links, and learns the dr
   // A script sent before the frame existed reads exactly the same.
   assert.equal(pageTurns([{role:'user',content:'מוסך'},{role:'assistant',content:script+'\n\n'+scriptEnd+tail}])[1].content,script+'\n\n'+tail);
   assert.match(pageStatus(history,{draftCode:'AB12CD34EF'}),/תסריט לאישור: נשלח[^\n]+כותב ״מאשר״[^\n]+קוד הטיוטה AB12CD34EF נשאר בתוקף[\s\S]+כבר נשלח/u);
-  assert.match(pageStatus([{role:'user',content:'היי'}]),/עוד לא נשלח, ולכן אין עדיין מה לאשר\.[\s\S]+עוד לא נשלח\.$/u);
+  assert.match(pageStatus([{role:'user',content:'היי'}]),/עוד לא נשלח, ולכן אין עדיין מה לאשר\.[\s\S]+קישור תשלום: עוד לא נשלח\.\n• צורת התסריט בשיחה הזאת: ״[^״]+״\. [^\n]+\n• ההודעה שאחרי התסריט הפעם, ״[^״]+״: [^\n]+\.$/u);
 });
 
 test('end-to-end: the page brain talks, code stores the draft, a plain approval gets the link and the order holds only the script',async()=>{

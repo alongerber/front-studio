@@ -5,7 +5,8 @@ import { freshDb, sql, call, pg } from './helpers.js';
 import { POST as inbound } from '../api/whatsapp/inbound.js';
 import { GET as daily } from '../api/cron/noa-daily.js';
 import { approvalKind, approvalHelp } from '../lib/noa-warm.js';
-import { pageText, pageStatus, pageVoice } from '../lib/noa-page.js';
+import { pageText, pageStatus, pageVoice, scriptPlan, scriptShapes, scriptClosings } from '../lib/noa-page.js';
+import { scriptEnd } from '../lib/noa-warm.js';
 import { businessNamed, researchNote, researchMark, researchUnsure, researchBrief } from '../lib/noa-research.js';
 import { funnelNumbers, funnelText, sendDailyFunnel } from '../lib/noa-daily.js';
 
@@ -263,4 +264,32 @@ test('she diagnoses before she writes: one message with her read of the business
   // The old rule that sent a script at once is gone, and a chat reply may be two short messages.
   assert.doesNotMatch(text,/כתבי את התסריט מיד\.|ולכל היותר שתי שאלות לפני התסריט/u);
   assert.match(text,/שורה ריקה בין שני חלקים היא שתי הודעות נפרדות אצל הלקוח/u);
+});
+
+test('each conversation is dealt a shape for its script and a way to close the message after it',()=>{
+  const opened=name=>[{role:'user',content:'היי נועה, ראיתי את הסרטון. העסק שלי: '+name}];
+  // The same conversation always gets the same deal; across businesses every shape and every closing comes up.
+  assert.deepEqual(scriptPlan(opened('מוסך אבי')),scriptPlan(opened('מוסך אבי')));
+  const shapes=new Set(), closings=new Set();
+  for (let i=0;i<200;i++) { const plan=scriptPlan(opened('עסק '+i)); shapes.add(plan.shape[0]); closings.add(plan.closing[0]); }
+  assert.equal(shapes.size,scriptShapes.length);
+  assert.equal(closings.size,scriptClosings.length);
+  // What the customer writes later does not change the shape, and she is told it in the status of every turn.
+  const first=opened('מוסך אבי'), later=[...first,{role:'assistant',content:'נראה לי ש... חצוף, או נקי?'},{role:'user',content:'חצוף'}];
+  const plan=scriptPlan(later);
+  assert.match(pageStatus(later),new RegExp('צורת התסריט בשיחה הזאת: ״'+plan.shape[0]+'״\\. [^\\n]+\\n• ההודעה שאחרי התסריט הפעם, ״'+plan.closing[0]+'״','u'));
+  // After a script: a fix keeps its shape, and the next script message is not closed the way the first was told to be.
+  const sent=[...later,{role:'assistant',content:'— התסריט —\n*שורה*\n— סוף התסריט —\n\n'+scriptEnd+'זה התסריט. ״מאשר״, ואני שולחת מחיר וקישור.'},{role:'user',content:'תשני את הסוף'}];
+  assert.match(pageStatus(sent,{draftCode:'AB12CD34EF'}),/תיקון של התסריט שנשלח שומר על הצורה שלו\. אם הלקוח ביקש כיוון אחר לגמרי, הצורה של התסריט החדש: ״/u);
+  assert.equal(scriptPlan(sent).sent,1);
+  const text=pageText();
+  for (const [name] of scriptShapes) assert.ok(text.includes('  '+name+': '),name);
+  assert.match(text,/הפרסומת שלמעלה היא קנה מידה לחוצפה, לא תבנית/u);
+  assert.match(text,/היא לא אותה הודעה אחרי כל תסריט: איך לפתוח אותה הפעם כתוב לך במצב השיחה/u);
+  assert.match(text,/אם יש בהודעה שאלה, היא שאלת האישור ורק היא/u);
+  assert.doesNotMatch(text,/את שואלת ״עמד בציפיות\?״|אחרי ״עמד בציפיות\?״ את מבקשת/u);
+  // However she closes it, the message after a script says how to approve.
+  const script='שורה אחת של תסריט שנכתב ללקוח הזה.';
+  assert.match(pageVoice({script,message:'השורה האחרונה היא האהובה עליי. מה אתה אומר?'},first)[0],/חסרה הבקשה לכתוב ״מאשר״/u);
+  assert.deepEqual(pageVoice({script,message:'זה התסריט. ״מאשר״, ואני שולחת מחיר וקישור.'},first),[]);
 });
