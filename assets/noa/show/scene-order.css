@@ -1,0 +1,25 @@
+/* The order page for the film of the thief ad: the black, cream, coral and tailor's yellow of the ad and of the script's page. */
+html.scene .order-card img, html.scene .pay-noa { display: none; }
+html.scene.pay {
+  --bottle: #141210; --moss: #211d19; --pine: #4b433a; --lime: #ff6b3d; --cream: #f6eedf; --cream-dim: #b9ae9c; --ink: #1d1a16;
+}
+html.scene .mark { font: 900 1.6rem/1 Heebo, Arial, sans-serif; letter-spacing: -.03em; text-decoration: none; }
+html.scene.pay .mark { color: var(--cream); }
+html.scene.pay .pay-hero {
+  grid-template-rows: 1fr; align-items: end; min-height: 74vh; min-height: 74svh; padding-inline-start: 38px;
+  background: repeating-linear-gradient(#1d1a16 0 2px, transparent 2px 60px) 100% 0/20px 100% no-repeat,
+    repeating-linear-gradient(#1d1a16 0 1.5px, transparent 1.5px 12px) 100% 0/11px 100% no-repeat,
+    linear-gradient(#f4c430, #f4c430) 100% 0/38px 100% no-repeat, var(--bottle);
+}
+html.scene.pay header .nav { padding-inline-start: 58px; }
+html.scene.pay .pay-copy { margin-top: 90px; }
+html.scene.pay #heading { font-size: clamp(3rem, 14.5vw, 5.4rem); line-height: .98; letter-spacing: -.045em; text-shadow: none; text-wrap: balance; }
+html.scene.pay .pay-sub { font-size: 1.3rem; font-weight: 700; margin-top: 16px; }
+html.scene.pay .pay-sub:empty { display: none; }
+html.scene.pay .pay-cta, html.scene.pay .pay-slip .button, html.scene.pay #return-to-noa .button { border-radius: 99px; }
+html.scene.pay .pay-cta:disabled { background: #8f523c; }
+html.scene.pay .pay-slip .button, html.scene.pay .pay-slip .button:hover { background: var(--coral, #ff6b3d); color: var(--ink); }
+html.scene.pay .pay-slip :is(input:not([type=checkbox]), textarea) { border-radius: 8px; }
+html.scene .extra { font-weight: 700; padding: 14px; background: #f4c430; border-radius: 10px; }
+html.scene #extra-total { margin: -6px 0 0; font-weight: 800; font-size: 1.2rem; }
+@media (min-width: 760px) { html.scene.pay .pay-copy { max-width: 720px; margin-inline: auto; width: 100%; } }

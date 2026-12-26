@@ -1,5 +1,6 @@
 import { showProduction } from './portal.js';
 import { showWorkshop } from './workshop.js';
+import { sceneWords, sceneExtra, sceneTotal } from './scene-order.js';
 const F = window.FRONT;
 const el = id => document.getElementById(id);
 const form = el('details');
@@ -14,6 +15,9 @@ const cta = el('pay-now');
 const slip = el('slip');
 const formMsg = el('form-msg');
 const lookKey = 'front_noa_pay_look';
+// The film of the thief ad is ordered on this same page, in its own words and at the order's own price.
+let scene = params.get('offer') === 'scene';
+if (scene) sceneWords();
 let processing = false;
 let ready = false, tapped = false;
 // The payment look belongs to an order that can be paid now. A paid order keeps the customer view.
@@ -55,7 +59,8 @@ function goToWhatsApp() {
   noPayment();
 }
 function showOrder(data,own) {
-  if (data.product !== 'noa_590' || Number(data.amount) !== 590 || data.currency !== 'ILS') throw Error('wrong_offer');
+  if (data.offer === 'scene') { scene = true; sceneWords(data); }
+  if (data.product !== 'noa_590' || (!scene && Number(data.amount) !== 590) || (scene && !(Number(data.amount) > 0)) || data.currency !== 'ILS') throw Error('wrong_offer');
   const locked = data.paid || data.refunded || data.status === 'pending';
   if (!locked && !data.noa_draft_approved && data.status === 'created') { goToWhatsApp(); return; }
   const approved = data.noa_draft_approved && !!data.brief?.approved_script;
@@ -88,12 +93,16 @@ function showOrder(data,own) {
   for (const [k,v] of Object.entries({name:c.name, phone:c.phone, email:c.email, business:b.business_name, direction:b.promote})) {
     if (v) form.elements[k].value = v;
   }
+  if (scene) sceneExtra(data, form);
   say('');
   ready = true;
   if (tapped) toOpenStep();
 }
 async function load() {
-  if (test) { cta.disabled = true; say('זו תצוגת בדיקה. התשלום חסום כאן.'); return; }
+  if (test) {
+    if (scene) showOrder((await import('./scene-sample.js')).sceneSample(params.get('view')), {});
+    cta.disabled = true; say('זו תצוגת בדיקה. התשלום חסום כאן.'); return;
+  }
   try {
     const c = await F.config();
     if (c.product !== 'noa_590' || Number(c.amount)!==590 || c.currency !== 'ILS') throw Error('closed');
@@ -134,7 +143,8 @@ form.addEventListener('submit', async event => {
     const own = F.order;
     if (!own) { goToWhatsApp(); return; }
     const fields = Object.fromEntries(new FormData(form));
-    await F.api('/api/noa/prepare',{...own,...fields,service_updates:form.elements.service_updates.checked,accepted:form.elements.accepted.checked});
+    const saved = await F.api('/api/noa/prepare',{...own,...fields,service_updates:form.elements.service_updates.checked,accepted:form.elements.accepted.checked,...(scene ? {extra:!!form.elements.extra?.checked} : {})});
+    if (scene) sceneTotal(saved.amount);
     resumeLocation(own);
     // This payment must stay bound to the order whose details the customer just approved.
     F.diagnostic?.('order_ready');
@@ -158,5 +168,5 @@ el('edit').onclick = () => { el('pay').hidden=true; form.hidden=false; form.elem
 // A tap before the order has opened is kept and acted on once it has.
 cta.onclick = () => { if (ready) toOpenStep(); else tapped = true; };
 el('refresh').onclick = () => location.reload();
-el('another').onclick = () => { F.saveOrder(null); location.assign('/noa#cta'); };
+el('another').onclick = () => { F.saveOrder(null); location.assign(scene ? el('return-to-noa').firstElementChild.href : '/noa#cta'); };
 load();

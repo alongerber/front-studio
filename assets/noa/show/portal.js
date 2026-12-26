@@ -51,6 +51,11 @@ export function showProduction(data,own) {
   show('document',!!p.document);
   if(p.document) text('document-ref','מסמך חשבונאי מס׳ '+p.document);
   if(p.documentUrl){el('document-link').href=p.documentUrl;show('document-link',true);}
+  // After delivery: a second film with the same characters while it is open, and a line to pass on to a friend.
+  const offerLink=(id,words,label,href)=>{const a=document.createElement('a');a.href=href;a.target='_blank';a.rel='noopener noreferrer';a.textContent=label;el(id).replaceChildren(words+' ',a);show(id,true);};
+  if(p.again) offerLink('next-again','סרטון שני עם אותן דמויות: '+Number(p.again.amount)+' ₪, עד '+formatDay(p.again.until.slice(0,10))+'.','לבקש תסריט בחינם',p.again.link);
+  if(p.friend) offerLink('next-friend','חבר עם עסק? כשההזמנה שלו משולמת, יורדים '+Number(p.friend.amount)+' ₪ מהסרטון הבא שלכם.','הקישור להעברה',p.friend.link);
+  show('next',!!(p.again||p.friend));
   const post=body=>window.FRONT.api('/api/noa/portal',{order_id:own.order_id,...body},{token:own.token,timeout:40000});
   let busy=false;
   async function run(fn) {

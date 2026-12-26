@@ -1,0 +1,71 @@
+/* The customer's own script, as a film. It continues the closing card of the ad they came from:
+   the same black, cream and coral. The tailor's tape measures the film in seconds. */
+@font-face{font-family:Heebo;src:url('/assets/noa/media-v2/heebo.woff') format('woff');font-weight:100 900;font-display:swap}
+:root{--black:#141210;--cream:#f6eedf;--dim:#b9ae9c;--coral:#ff6b3d;--tape:#f4c430;--ink:#1d1a16;--side:22px;--tape-w:38px;color-scheme:dark}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;background:var(--black)}
+body{margin:0;background:var(--black);color:var(--cream);font:400 1.125rem/1.5 Heebo,Arial,sans-serif;overflow-x:hidden}
+h1,p,ol{margin:0;padding:0}
+ol{list-style:none}
+[hidden]{display:none!important}
+a{color:inherit;text-underline-offset:4px}
+:focus-visible{outline:3px solid var(--tape);outline-offset:3px}
+main,.act>*{max-width:600px;margin-inline:auto}
+main{padding-bottom:132px}
+.note{background:var(--tape);color:var(--ink);text-align:center;font-weight:600;font-size:.95rem;padding:7px 16px}
+
+.open{position:relative;display:flex;align-items:flex-end;min-height:74svh;overflow:hidden}
+.open-art{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 38%}
+.open-art:not([hidden])+.open-words{padding-top:170px;background:linear-gradient(transparent,rgba(20,18,16,.72) 42%,var(--black) 92%)}
+.open-words{position:relative;width:100%;padding:56px var(--side) 34px}
+.for{font-size:1.2rem;font-weight:500}
+h1{font-weight:900;font-size:clamp(3.5rem,19vw,7rem);line-height:.92;letter-spacing:-.045em;margin:6px 0 16px;overflow-wrap:break-word;text-wrap:balance}
+h1.long{font-size:clamp(2.7rem,13.5vw,5rem);line-height:.96}
+.title{font-size:1.5rem;font-weight:700;line-height:1.25;color:var(--tape)}
+
+.shots{position:relative;padding-inline-start:var(--tape-w)}
+/* The tape hangs along the whole film. Its marks are seconds. */
+.shots::before{content:"";position:absolute;inset-block:0;inset-inline-start:0;width:var(--tape-w);background:
+  repeating-linear-gradient(var(--ink) 0 2px,transparent 2px 60px) 100% 0/20px 100% no-repeat,
+  repeating-linear-gradient(var(--ink) 0 1.5px,transparent 1.5px 12px) 100% 0/11px 100% no-repeat,var(--tape);
+  clip-path:inset(0 0 calc(100% - var(--unrolled,100%)) 0)}
+.shot{position:relative;padding:0 0 46px}
+.sec{position:absolute;z-index:1;top:0;inset-inline-start:calc(var(--tape-w)*-1);width:var(--tape-w);padding:9px 0;text-align:center;color:var(--ink);font-weight:800;font-size:1.2rem;line-height:1;background:var(--tape);font-variant-numeric:tabular-nums}
+.shot.first .shot-words{padding-top:8px}
+.frame{display:block;width:100%;aspect-ratio:4/5;object-fit:cover;object-position:50% 40%}
+.shot-words{padding:20px 20px 0 var(--side)}
+.see{font-size:1.5rem;font-weight:700;line-height:1.32;letter-spacing:-.012em;text-wrap:pretty}
+.shots.bare .shot{padding:34px 0 40px;border-top:1px solid #39332c}
+.shots.bare .shot:first-child{border-top:0}
+.shots.bare .sec{top:30px}
+.open:has(.open-art[hidden]){min-height:0}
+.open:has(.open-art[hidden]) .open-words{padding-top:88px}
+.shots.bare .shot-words{padding-top:0}
+.shots.bare .see{font-size:clamp(1.75rem,7.7vw,2.5rem);font-weight:800;line-height:1.18;letter-spacing:-.025em}
+.hear{margin-top:12px;color:var(--dim);font-size:1.125rem}
+.hear b{color:var(--cream);font-weight:600}
+/* The only words anyone says in the film. */
+.said{margin:24px 20px 0 var(--side);padding:18px 20px 22px;background:var(--coral);color:var(--ink);border-radius:4px 26px 26px 26px}
+.said q{quotes:none;display:block;font-weight:900;font-size:clamp(2.1rem,10vw,3.3rem);line-height:1.02;letter-spacing:-.035em;text-wrap:balance}
+.said span{display:block;font-weight:600;margin-bottom:6px}
+
+.card{display:grid;place-content:center;text-align:center;min-height:62svh;padding:40px var(--side);background:#0d0c0a}
+.card-name{font-weight:900;font-size:clamp(2.6rem,13vw,4.6rem);line-height:1;letter-spacing:-.04em;text-wrap:balance}
+.card-line{margin-top:18px;font-size:1.5rem;font-weight:700;line-height:1.3;color:var(--coral);text-wrap:balance}
+
+.deal{padding:52px var(--side) 40px}
+.deal-price{font-weight:900;font-size:clamp(4.6rem,25vw,8rem);line-height:.9;letter-spacing:-.055em;color:var(--coral)}
+.deal-line{margin-top:18px;font-size:1.35rem;font-weight:700;line-height:1.35;text-wrap:balance}
+.deal-line.soft{margin-top:10px;font-size:1.125rem;font-weight:400;color:var(--dim)}
+.deal-line.soft a{color:var(--cream)}
+
+.act{position:fixed;z-index:3;inset:auto 0 0;padding:26px var(--side) calc(14px + env(safe-area-inset-bottom));background:linear-gradient(transparent,var(--black) 34%)}
+.act button{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:62px;padding:8px 24px;border:0;border-radius:99px;background:var(--coral);color:var(--ink);font:800 1.32rem/1.1 Heebo,Arial,sans-serif;cursor:pointer}
+.act button:hover{background:#ff7f56}
+.act button:active{transform:scale(.985)}
+.act button:disabled{opacity:.6;cursor:wait}
+.act p:not(:empty){margin-top:10px;text-align:center;font-weight:600}
+.state{padding:30vh var(--side) 0;text-align:center;font-size:1.35rem;font-weight:700;line-height:1.4;max-width:600px;margin-inline:auto;text-wrap:balance}
+.state:empty{display:none}
+.state a{display:inline-block;margin-top:18px}
+@media (min-width:760px){.open{min-height:640px;margin-top:0}.open-art{object-position:50% 30%}h1{font-size:6.6rem}h1.long{font-size:4.8rem}}

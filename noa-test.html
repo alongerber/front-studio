@@ -31,11 +31,13 @@
 <form id="f"><input id="i" placeholder="כתוב לנועה…" autocomplete="off"><button>שלח</button></form>
 <script>
 const chat=document.getElementById('chat'),input=document.getElementById('i'),history=[];
-const starters=['אני צריך פרטים עליכם','חסרים פרטים לא?','מסורת יבוסית','מה המחיר?','מוגזם','זה נראה AI','באיזה כלים?','אין לי זמן','צריך לשאול את השותפה','שם העסק שלי מחמצת העיר, אנחנו מוכרים לחם שיפון לסופי שבוע'];
-for(const s of starters){const b=document.createElement('button');b.textContent=s;b.onclick=()=>send(s);document.getElementById('chips').append(b);}
+const scene=new URLSearchParams(location.search).get('offer')==='scene';
+const starters=scene?['היי, ראיתי את הסרטון של הגנב. העסק שלי: ','כמה זה עולה?','יקר לי','זה AI?','אפשר לראות דוגמה?','אני אעשה את זה לבד','אני צריכה לחשוב על זה','אין לי עסק, סתם צחקתי','מאשרים']:['אני צריך פרטים עליכם','חסרים פרטים לא?','מסורת יבוסית','מה המחיר?','מוגזם','זה נראה AI','באיזה כלים?','אין לי זמן','צריך לשאול את השותפה','שם העסק שלי מחמצת העיר, אנחנו מוכרים לחם שיפון לסופי שבוע'];
+for(const s of starters){const b=document.createElement('button');b.textContent=s;b.onclick=()=>{if(s.endsWith(' ')){input.value=s;input.focus();}else send(s);};document.getElementById('chips').append(b);}
 function add(text,cls,script){const d=document.createElement('div');d.className='msg '+cls+(script?' script':'');d.textContent=text;chat.append(d);chat.scrollTop=chat.scrollHeight;return d;}
-const OPENING='היי, אני נועה מ־FRONT. אני כותבת ומגישה פרסומות קצרות. את התסריט לעסק שלך קוראים בחינם. מה העסק שלך מוכר?';
-add(OPENING,'noa'); history.push({role:'assistant',content:OPENING});
+const OPENING=scene?'':'היי, אני נועה מ־FRONT. אני כותבת ומגישה פרסומות קצרות. את התסריט לעסק שלך קוראים בחינם. מה העסק שלך מוכר?';
+if(scene){document.title='מודעת הגנב — בדיקה';document.querySelector('header').firstChild.textContent='נועה למי שהגיע ממודעת הגנב · סביבת בדיקה';}
+else{add(OPENING,'noa'); history.push({role:'assistant',content:OPENING});}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 let busy=false;
 async function send(text){
@@ -46,7 +48,7 @@ async function send(text){
   let wait=add('','noa typing'); wait.innerHTML='נועה מקלידה<i></i><i></i><i></i>';
   const started=Date.now();
   try{
-    const r=await fetch('/api/noa-test',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({history:history.slice(-60),brain:new URLSearchParams(location.search).get('brain')||undefined})});
+    const r=await fetch('/api/noa-test',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({history:history.slice(-60),brain:new URLSearchParams(location.search).get('brain')||undefined,offer:scene?'scene':undefined})});
     const d=await r.json();
     const bubbles=(d.bubbles&&d.bubbles.length)?d.bubbles:[{text:d.reply||'שגיאה: '+JSON.stringify(d),delayMs:2000}];
     let first=true;
@@ -61,6 +63,7 @@ async function send(text){
       first=false;
       if(bubbles.indexOf(b)<bubbles.length-1)wait=add('','noa typing');
     }
+    if(d.scene){localStorage.setItem('front_scene_trial',JSON.stringify({state:'open',price:390,scene:d.scene}));const a=document.createElement('a');a.href='/script?trial=1';a.target='_blank';a.textContent='לראות את התסריט כדף';a.style.color='#53bdeb';const box=add('','noa');box.append(a);}
     history.push({role:'assistant',content:d.reply||bubbles.map(b=>b.text).join(' ')});
   }catch(e){wait.className='msg noa';wait.textContent='שגיאת רשת: '+e.message;}
   busy=false; chat.scrollTop=chat.scrollHeight; input.focus();

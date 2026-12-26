@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="he" dir="rtl"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#141210"><title>התסריט שלכם · פרונט</title>
+<link rel="preload" href="/assets/noa/media-v2/heebo.woff" as="font" type="font/woff" crossorigin>
+<link rel="stylesheet" href="/assets/noa/scene/scene.css?v=1">
+</head><body>
+<p class="note" id="sample-note" hidden>דוגמה לעיצוב. העסק הזה לא קיים.</p>
+<main id="film" hidden>
+  <header class="open">
+    <img class="open-art" id="cover" alt="" hidden>
+    <div class="open-words">
+      <p class="for">תסריט לסרטון של</p>
+      <h1 id="business"></h1>
+      <p class="title" id="title"></p>
+    </div>
+  </header>
+  <ol class="shots" id="shots"></ol>
+  <section class="card" aria-label="הסיום">
+    <p class="card-name" id="card-name"></p>
+    <p class="card-line" id="closing"></p>
+  </section>
+  <section class="deal" aria-label="המחיר">
+    <p class="deal-price"><bdi id="price" dir="rtl"></bdi></p>
+    <p class="deal-line">אהבתם? מאשרים כאן, ועוברים לתשלום.</p>
+    <p class="deal-line soft">רוצים לשנות משהו? <a id="change" href="https://wa.me/">כותבים לי בוואטסאפ</a>, ואני מתקנת לפני שמשלמים.</p>
+  </section>
+</main>
+<p class="state" id="state" role="status" aria-live="polite">רגע, פותחת את התסריט.</p>
+<div class="act" id="act" hidden><button id="approve" type="button"><span>לאשר את התסריט</span><bdi id="act-price" dir="rtl"></bdi></button><p id="act-msg" role="status" aria-live="polite"></p></div>
+<script type="module" src="/assets/noa/scene/scene.js?v=1"></script>
+</body></html>
