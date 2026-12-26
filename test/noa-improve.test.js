@@ -70,12 +70,15 @@ const links=async()=>Number((await sql('SELECT count(*)::int AS n FROM wa_checko
 const paymentLink=/\/noa-order#w=/u;
 
 test('an approval is a short whole message of known words: the word itself anywhere, a yes only as an answer',()=>{
-  for (const text of ['מאשר','מאשרת','כן מאשר','מאשרת את התסריט','אהבתי, מאשר!','יאללה מאשר תודה 🙏','אני מאשר','מעולה. מאשר אותו'])
+  for (const text of ['מאשר','מאשרת','כן מאשר','מאשרת את התסריט','אהבתי, מאשר!','יאללה מאשר תודה 🙏','אני מאשר','מעולה. מאשר אותו',
+    // What people write in place of the verb.
+    'מאושר','מאושר!','התסריט מאושר','מאושר מצידי','מאושרת','אישרתי','אושר','יש אישור','approved'])
     assert.equal(approvalKind(text),'explicit',text);
-  for (const text of ['כן','כן!','אהבתי, כן','סגור','יאללה','לכי על זה','כן, עמד בציפיות','מעולה, קדימה'])
+  for (const text of ['כן','כן!','אהבתי, כן','סגור','יאללה','לכי על זה','כן, עמד בציפיות','מעולה, קדימה','מקובל','מקובל עליי','מתאים לי','מסכים','בוא נתקדם','סגור מבחינתי'])
     assert.equal(approvalKind(text),'yes',text);
   for (const text of ['לא מאשר','עוד לא מאשר','מאשר?','מאשר אבל תשני את הסוף','אם אני מאשר מה קורה','אהבתי','טוב','אוקיי','וואלה אהבתי','כן אבל יקר',
-    'כן, רק תורידי את השורה על החורף','מאשר את התסריט ואז מה','','מאשר '+'מאוד '.repeat(20)])
+    'כן, רק תורידי את השורה על החורף','מאשר את התסריט ואז מה','',
+    'לא מאושר','מאושר?','מאושר אבל תשני את הסוף','מאושר רק אם זה 400','צריך אישור של השותף','אין אישור','לא מתאים לי','לא מקובל עליי','מתאים לי אבל יקר','מאשר '+'מאוד '.repeat(20)])
     assert.equal(approvalKind(text),null,text);
   // Noa is told the same thing the code does, and no longer asks anyone to copy a code.
   assert.match(pageText(),/״כן״ לבד כבר לא נחשב אישור[^\n]*את מבקשת שיכתוב לך ״מאשר״[^\n]*קוד את לא מבקשת\./u);
@@ -228,4 +231,24 @@ test('she writes about herself in the feminine, and says she is an AI only when 
   // A second slip is not a reason to hand the chat to the old flow: her message still goes out.
   model=()=>page({message:'מבין. מה המוסך הכי רוצה למכור עכשיו?'});
   assert.equal(await say('אני יחכה'),'מבין. מה המוסך הכי רוצה למכור עכשיו?');
+});
+
+test('״מאושר״ right after the script is an approval: the price and the link go out, and she is not asked',async()=>{
+  await say(site);
+  model=scripted;
+  await say('בעיקר מיזוג לפני הקיץ');
+  const calls=pageCalls.length;
+  const reply=await say('מאושר');
+  assert.match(reply,paymentLink);
+  assert.match(reply,/590/u);
+  assert.equal(await links(),1);
+  assert.equal(pageCalls.length,calls);
+  // Later in the chat too, in a customer's own words, and never when it is a question or comes with a condition.
+  await say(site,b);
+  await say('בעיקר מיזוג לפני הקיץ',b);
+  model=()=>page({message:'590 ₪ זה פחות מיום עבודה אחד במוסך. מה מפריע לך יותר, המחיר או שלא בטוח שזה יביא לקוחות?'});
+  await say('יקר לי',b);
+  assert.doesNotMatch(await say('מאושר רק אם זה 400',b),paymentLink);
+  assert.match(await say('טוב, התסריט מאושר מצידי',b),paymentLink);
+  assert.equal(await links(),2);
 });
