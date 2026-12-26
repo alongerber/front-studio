@@ -39,4 +39,6 @@ test('a roast is approved only after she asked for it, so a party that is too cl
   assert.equal(approvalOpen(close), true);
   assert.match(pageStatus(close, {draftCode:'AB12CD34EF', offer:'roast'}), /עוד לא ביקשת אישור/u);
   assert.doesNotMatch(pageStatus(far, {draftCode:'AB12CD34EF', offer:'roast'}), /עוד לא ביקשת אישור/u);
+  // The script shapes of the business advertisement never reach a roast.
+  assert.doesNotMatch(pageStatus(far, {draftCode:'AB12CD34EF', offer:'roast'}), /צורת התסריט|הצורה של התסריט|ההודעה שאחרי התסריט הפעם/u);
 });
