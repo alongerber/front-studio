@@ -16,6 +16,8 @@ Object.assign(process.env, {
   CRON_SECRET: 'cron-secret',
   // The web is not searched in tests unless a test switches it on.
   NOA_RESEARCH: 'off',
+  // Replies go out at once and whole unless a test asks for the pacing.
+  NOA_PACING: 'off',
 });
 
 export let pg;

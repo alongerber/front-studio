@@ -70,12 +70,15 @@ const links=async()=>Number((await sql('SELECT count(*)::int AS n FROM wa_checko
 const paymentLink=/\/noa-order#w=/u;
 
 test('an approval is a short whole message of known words: the word itself anywhere, a yes only as an answer',()=>{
-  for (const text of ['מאשר','מאשרת','כן מאשר','מאשרת את התסריט','אהבתי, מאשר!','יאללה מאשר תודה 🙏','אני מאשר','מעולה. מאשר אותו'])
+  for (const text of ['מאשר','מאשרת','כן מאשר','מאשרת את התסריט','אהבתי, מאשר!','יאללה מאשר תודה 🙏','אני מאשר','מעולה. מאשר אותו',
+    // What people write in place of the verb.
+    'מאושר','מאושר!','התסריט מאושר','מאושר מצידי','מאושרת','אישרתי','אושר','יש אישור','approved'])
     assert.equal(approvalKind(text),'explicit',text);
-  for (const text of ['כן','כן!','אהבתי, כן','סגור','יאללה','לכי על זה','כן, עמד בציפיות','מעולה, קדימה'])
+  for (const text of ['כן','כן!','אהבתי, כן','סגור','יאללה','לכי על זה','כן, עמד בציפיות','מעולה, קדימה','מקובל','מקובל עליי','מתאים לי','מסכים','בוא נתקדם','סגור מבחינתי'])
     assert.equal(approvalKind(text),'yes',text);
   for (const text of ['לא מאשר','עוד לא מאשר','מאשר?','מאשר אבל תשני את הסוף','אם אני מאשר מה קורה','אהבתי','טוב','אוקיי','וואלה אהבתי','כן אבל יקר',
-    'כן, רק תורידי את השורה על החורף','מאשר את התסריט ואז מה','','מאשר '+'מאוד '.repeat(20)])
+    'כן, רק תורידי את השורה על החורף','מאשר את התסריט ואז מה','',
+    'לא מאושר','מאושר?','מאושר אבל תשני את הסוף','מאושר רק אם זה 400','צריך אישור של השותף','אין אישור','לא מתאים לי','לא מקובל עליי','מתאים לי אבל יקר','מאשר '+'מאוד '.repeat(20)])
     assert.equal(approvalKind(text),null,text);
   // Noa is told the same thing the code does, and no longer asks anyone to copy a code.
   assert.match(pageText(),/״כן״ לבד כבר לא נחשב אישור[^\n]*את מבקשת שיכתוב לך ״מאשר״[^\n]*קוד את לא מבקשת\./u);
@@ -209,10 +212,11 @@ test('she writes about herself in the feminine, and says she is an AI only when 
   assert.match(pageText(),/על עצמך את כותבת תמיד בלשון נקבה, גם כשאת פונה ללקוח בלשון זכר/u);
   assert.match(pageText(),/מי ששאל על הסרטון מקבל תשובה על הסרטון, בלי ״גם אני״\. על עצמך את עונה רק כשהשאלה היא עלייך\./u);
   // The yes comes with a line of her own wit, and the wit never blurs the yes.
-  assert.match(pageText(),/שורה אחת שאומרת כן בבירור ומוסיפה לו טוויסט שנון משלך[^\n]+הכן בא ראשון והבדיחה לא מטשטשת אותו/u);
-  for (const message of ['AI, כן. מהסוג שלא שם אותך בהמתנה עם מוזיקה. איפה היינו?','כן, AI. מהסוג שקורא את ההודעה שלך עד הסוף. מה העסק?'])
+  assert.match(pageText(),/שורה אחת שאומרת כן בבירור ומוסיפה לו טוויסט שנון משלך[^\n]+עקיצה קטנה על הרגע שביניכם, לא בדיחה על AI ולא משחק מילים על המקצוע שלו[^\n]+הכן בא ראשון והעקיצה לא מטשטשת אותו/u);
+  for (const message of ['AI, כן. בחורה אמיתית לא עונה לך כל כך מהר. איפה היינו?','AI, כן. שים לב שהיית צריך לשאול כדי לדעת. איפה היינו?','AI, כן. בן אדם היה עונה לך ביום ראשון. מה העסק?','כן, AI. אמיתית מספיק כדי שעצרת עליי באמצע הגלילה. מה העסק?'])
     assert.deepEqual(voice(message,asked('רגע, מי כותב לי, בן אדם או בוט?')),[],message);
-  assert.deepEqual(voice('כן, AI. לכן אף אחד לא איחר לצילומים. במה העסק עוסק?',video),[]);
+  for (const message of ['כן, AI. ובכל זאת צפית עד הסוף וכתבת לי. משהו שם עבד. במה העסק עוסק?','כן, AI. ראית כמה זמן לקח לך לשאול? במה העסק עוסק?'])
+    assert.deepEqual(voice(message,video),[],message);
   assert.match(voice('AI, כן. אבל אני לא בוט של חברת כבלים.',asked('את בוט?'))[0],/לא מכחישה שאת AI/u);
 
   // On WhatsApp: the slip is sent back to her once with the reason, and the corrected message is what goes out.
@@ -227,4 +231,36 @@ test('she writes about herself in the feminine, and says she is an AI only when 
   // A second slip is not a reason to hand the chat to the old flow: her message still goes out.
   model=()=>page({message:'מבין. מה המוסך הכי רוצה למכור עכשיו?'});
   assert.equal(await say('אני יחכה'),'מבין. מה המוסך הכי רוצה למכור עכשיו?');
+});
+
+test('״מאושר״ right after the script is an approval: the price and the link go out, and she is not asked',async()=>{
+  await say(site);
+  model=scripted;
+  await say('בעיקר מיזוג לפני הקיץ');
+  const calls=pageCalls.length;
+  const reply=await say('מאושר');
+  assert.match(reply,paymentLink);
+  assert.match(reply,/590/u);
+  assert.equal(await links(),1);
+  assert.equal(pageCalls.length,calls);
+  // Later in the chat too, in a customer's own words, and never when it is a question or comes with a condition.
+  await say(site,b);
+  await say('בעיקר מיזוג לפני הקיץ',b);
+  model=()=>page({message:'590 ₪ זה פחות מיום עבודה אחד במוסך. מה מפריע לך יותר, המחיר או שלא בטוח שזה יביא לקוחות?'});
+  await say('יקר לי',b);
+  assert.doesNotMatch(await say('מאושר רק אם זה 400',b),paymentLink);
+  assert.match(await say('טוב, התסריט מאושר מצידי',b),paymentLink);
+  assert.equal(await links(),2);
+});
+
+test('she diagnoses before she writes: one message with her read of the business and a question of taste',()=>{
+  const text=pageText();
+  assert.match(text,/לאבחן, בלי לחקור\. תסריט לא נכתב לפני שאת יודעת מי מולך ומה הטעם שלו/u);
+  assert.match(text,/הודעת אבחון אחת[^\n]+שאלת טעם אחת שעונים עליה במילה, בין שתי אפשרויות/u);
+  assert.match(text,/לכל היותר שתי הודעות שלך לפני התסריט/u);
+  assert.match(text,/מי שכותב ״פשוט תכתבי״[^\n]+מקבל תסריט מיד/u);
+  assert.match(text,/״נקי״ הוא אותו מבנה ואותה חדות, בלי פלירטוט ובלי כפל משמעות/u);
+  // The old rule that sent a script at once is gone, and a chat reply may be two short messages.
+  assert.doesNotMatch(text,/כתבי את התסריט מיד\.|ולכל היותר שתי שאלות לפני התסריט/u);
+  assert.match(text,/שורה ריקה בין שני חלקים היא שתי הודעות נפרדות אצל הלקוח/u);
 });
