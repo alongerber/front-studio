@@ -68,6 +68,15 @@ export const POST = handle(async request => {
   return paced(reply, script, extra);
 });
 
+// &film=on in a scripted check: her answers to who asks for a site or for an example, while both are still switched off
+// everywhere. Nothing is sent, and the address of the film is made up.
+const trial = {NOA_THIEF:'on', NOA_FILM_PAGE:'on', NOA_EXAMPLE_FILM:'https://example.com/example.mp4'};
+const own = Object.fromEntries(Object.keys(trial).map(name => [name, process.env[name]]));
+const filmTrial = on => Object.keys(trial).forEach(name => {
+  const value = on ? trial[name] : own[name];
+  if (value === undefined) delete process.env[name]; else process.env[name] = value;
+});
+
 // The same turns for scripted checks: ?set=<a conversation of the fixed test set>, or ?m=<customer message>
 // repeated for several turns in a row ({silence} = ten minutes with no answer),
 // &s=<state from the previous answer> to continue. {code} in a message stands for the standing draft code.
@@ -86,6 +95,7 @@ export const GET = handle(async request => {
     try { history = JSON.parse(inflateRawSync(Buffer.from(query.get('s'), 'base64url')).toString('utf8')); }
     catch { throw httpError(400, 'bad_state'); }
   }
+  filmTrial(query.get('film') === 'on');
   const messages = (noaTestSet[query.get('set')] || query.getAll('m')).map(m => m.trim()).filter(Boolean);
   if (!messages.length) throw httpError(400, 'no_message');
   const began = Date.now(), turns = [];
