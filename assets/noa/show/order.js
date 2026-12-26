@@ -99,7 +99,10 @@ function showOrder(data,own) {
   if (tapped) toOpenStep();
 }
 async function load() {
-  if (test) { cta.disabled = true; say('זו תצוגת בדיקה. התשלום חסום כאן.'); return; }
+  if (test) {
+    if (scene) showOrder((await import('./scene-sample.js')).sceneSample(params.get('view')), {});
+    cta.disabled = true; say('זו תצוגת בדיקה. התשלום חסום כאן.'); return;
+  }
   try {
     const c = await F.config();
     if (c.product !== 'noa_590' || Number(c.amount)!==590 || c.currency !== 'ILS') throw Error('closed');
