@@ -32,7 +32,7 @@ export function play({scene, price, was, chat}, {act, onEnd = () => {}} = {}) {
 
   const list = node('ul', 'gets', ...included(scene).map(line => node('li', '', line)));
   const deal = node('section', 'offer', node('h2', '', 'עכשיו עושים מזה סרטון.'), list,
-    node('p', 'sum', was && node('s', '', was + ' ₪'), node('bdi', '', price + ' ₪')),
+    node('p', 'sum', was && node('s', '', was + ' ₪'), Object.assign(node('bdi', '', price + ' ₪'), {dir:'rtl'})),
     node('p', 'sum-note', was ? 'מחיר השקה לעשרת העסקים הראשונים. מחיר סופי.' : 'מחיר סופי.'),
     node('p', 'calm', 'עד עכשיו לא שילמתם כלום. ' + (noa ? 'כל מילה כבר קראתם, ואלה המילים שנועה תגיד.' : 'את הסיפור כבר ראיתם, וזה הסיפור שמופק.')),
     node('ol', 'steps', node('li', '', 'לוחצים ״מפיקים״.'), node('li', '', 'שם, מייל ותשלום בכרטיס אשראי או בפייפאל.'), node('li', '', 'הסרטון אצלכם עד 7 ימי עסקים. מכם לא צריך כלום.')),

@@ -67,3 +67,5 @@
   .stage{width:min(100%,calc(100svh*9/16));margin-inline:auto}
 }
 @media (prefers-reduced-motion:reduce){.pic,.bars b,.end-in *{animation:none!important}.bars .run b{width:100%}}
+.watch .note{position:absolute;z-index:4;inset:0 0 auto;padding:4px 12px;font-size:.82rem}
+.watch .note:not([hidden])~main .bars{top:38px}
