@@ -26,6 +26,9 @@ import { scenePage as instructions } from '../lib/noa-scene-text.js';
 import { pageText } from '../lib/noa-page.js';
 import { noaLaunchPlacesLeft } from '../lib/noa-checkout.js';
 import { remindQuietNoaChats } from '../lib/whatsapp.js';
+import { checkAdEvents, sendAdEvents } from '../lib/noa-ad-events.js';
+import { funnelNumbers, funnelText } from '../lib/noa-daily.js';
+import { cfg } from '../lib/config.js';
 import { scriptEnd } from '../lib/noa-warm.js';
 
 const a = '972500009201', b = '972500009202';
@@ -35,7 +38,7 @@ const film = (fields = {}) => ({scene:null, message:'', business:'', owner_note:
 const page = (fields = {}) => ({script:'', message:'', business:'', call_to_action:'', owner_note:'', ...fields});
 const scripted = () => film({scene, message:'מי שיראה את זה בסלון כבר שוכב. זה זה? תכתבו לי ״מאשרים״ והקישור אצלכם.', business:'מזרנים'});
 const settings = ['NOA_WARM_FLOW','NOA_BRAIN','AI_GATEWAY_API_KEY','WA_MODE','WA_PHONE_ID','WA_FORWARD_SECRET','WA_META_TOKEN','WA_CONNECTION_ID','WA_ELEVENLABS_REPLY_SECRET',
-  'NOA_THIEF','NOA_SCENE_PAGE','NOA_SCENE_PRICE','NOA_SCENE_EXTRA','NOA_SCENE_AGAIN','NOA_SCENE_REFERRAL','WA_THIEF_AD_IDS','NOA_ASSUME_AD_ARM','NOA_FILM_PAGE','NOA_FILM_VIDEO','NOA_EXAMPLE_FILM','MAKE_NOTIFY_URL','NOTIFY_TEST_RECIPIENTS'];
+  'NOA_THIEF','NOA_SCENE_PAGE','NOA_SCENE_PRICE','NOA_SCENE_EXTRA','NOA_SCENE_AGAIN','NOA_SCENE_REFERRAL','WA_THIEF_AD_IDS','NOA_ASSUME_AD_ARM','WA_AD_EVENTS','WA_BUSINESS_ACCOUNT_ID','WA_AD_DATASET_ID','NOA_FILM_PAGE','NOA_FILM_VIDEO','NOA_EXAMPLE_FILM','MAKE_NOTIFY_URL','NOTIFY_TEST_RECIPIENTS'];
 let sent, calls, model, original, seq, refuse;
 
 beforeEach(async () => {
@@ -554,4 +557,108 @@ test('an example nobody asked for is not sent, and one that cannot be sent is to
   await say('תראו לי דוגמה');
   assert.match(texts().at(-1), /סגנון אחר/u);
   assert.equal((await sql(`SELECT status FROM wa_messages WHERE asset_id='pizza-bella'`))[0].status, 'failed');
+});
+
+const fromAd = click => ({referral:{source_type:'ad', source_id:'120253700000000001', ctwa_clid:click}});
+const clickOf = name => 'ARAkLkA8rmlFeiCktEJQ-' + name;
+
+test('Meta is told nothing, and no click is kept, until it is switched on', async () => {
+  await say(thiefOpening + ' מזרני שנ״צ', a, fromAd(clickOf('off')));
+  model = scripted; await say('חחח אחד נחר');
+  assert.deepEqual(await sql('SELECT * FROM wa_ad_clicks'), []);
+  assert.deepEqual(await sendAdEvents(), {state:'off'});
+  process.env.WA_AD_EVENTS = 'keep';
+  await say(thiefOpening + ' מאפייה', b, fromAd(clickOf('keep')));
+  assert.deepEqual((await sql('SELECT contact_id,click_id FROM wa_ad_clicks')), [{contact_id:b, click_id:clickOf('keep')}]);
+  assert.deepEqual(await sendAdEvents(), {state:'keep'});
+  assert.deepEqual(await sql('SELECT * FROM wa_ad_events'), []);
+});
+
+test('once it is on: a real business, its payment link and its payment, each once, with no words and no number', async () => {
+  Object.assign(process.env, {WA_AD_EVENTS:'on', WA_BUSINESS_ACCOUNT_ID:'1111111111', WA_AD_DATASET_ID:'2222222222'});
+  const told = [], before = globalThis.fetch;
+  let refuseEvents = false;
+  globalThis.fetch = async (url, opts) => {
+    if (!String(url).endsWith('/2222222222/events')) return before(url, opts);
+    if (refuseEvents) return Response.json({error:{code:200}}, {status:403});
+    assert.equal(opts.headers.authorization, 'Bearer fake-meta'); assert.ok(!String(url).includes('fake-meta'));
+    told.push(...JSON.parse(opts.body).data);
+    return Response.json({events_received:1});
+  };
+  assert.deepEqual(await sendAdEvents(), {state:'not_configured'});
+  process.env.VERCEL_ENV = 'production';
+  try {
+    assert.equal(cfg.environment, 'production');
+    await say(thiefOpening + ' מזרני שנ״צ', a, fromAd(clickOf('buyer')));
+    await say(thiefOpening, b, fromAd(clickOf('looker')));
+    assert.deepEqual(await sendAdEvents(), {state:'on', sent:0, failed:0});
+    model = scripted; await say('חחח אחד נחר');
+    refuseEvents = true;
+    assert.deepEqual(await sendAdEvents(), {state:'on', sent:0, failed:1});
+    assert.deepEqual(await sendAdEvents(), {state:'on', sent:0, failed:0});
+    refuseEvents = false; await sql(`UPDATE wa_ad_events SET next_attempt_at=now()`);
+    assert.deepEqual(await sendAdEvents(), {state:'on', sent:1, failed:0});
+    const link = await say('מאשרים');
+    assert.deepEqual(await sendAdEvents(), {state:'on', sent:1, failed:0});
+    assert.deepEqual(told.map(e => e.event_name), ['LeadSubmitted', 'InitiateCheckout']);
+    const order = await open(link);
+    await sql(`UPDATE orders SET status='paid', paid_at=now() WHERE order_id=$1`, [order.order_id]);
+    assert.deepEqual(await sendAdEvents(), {state:'on', sent:1, failed:0});
+    assert.deepEqual(await sendAdEvents(), {state:'on', sent:0, failed:0});
+    assert.deepEqual(told[2].custom_data, {currency:'ILS', value:390});
+    for (const event of told) {
+      assert.deepEqual(event.user_data, {whatsapp_business_account_id:'1111111111', ctwa_clid:clickOf('buyer')});
+      assert.deepEqual([event.action_source, event.messaging_channel], ['business_messaging', 'whatsapp']);
+      assert.ok(!JSON.stringify(event).includes(a.slice(3)) && !/[\u0590-\u05FF]/u.test(JSON.stringify(event)));
+    }
+    const text = funnelText(await funnelNumbers(), 'היום');
+    assert.match(text, /מודעת הגנב: כתבו 2, תסריט 1, אישרו 1, שילמו 1 \(פתחו את דף התסריט 0, את עמוד התשלום 1\)/u);
+  } finally { delete process.env.VERCEL_ENV; globalThis.fetch = before; }
+});
+
+test('who must not be reported: a test chat, whoever asked to stop, an old click, and a buyer who allowed only what is necessary', async () => {
+  Object.assign(process.env, {WA_AD_EVENTS:'on', WA_BUSINESS_ACCOUNT_ID:'1111111111', WA_AD_DATASET_ID:'2222222222', VERCEL_ENV:'production'});
+  const told = [], before = globalThis.fetch;
+  globalThis.fetch = async (url, opts) => String(url).endsWith('/events') ? (told.push(...JSON.parse(opts.body).data), Response.json({events_received:1})) : before(url, opts);
+  try {
+    await say(thiefOpening + ' מזרני שנ״צ', a, fromAd(clickOf('quiet')));
+    model = scripted; await say('חחח אחד נחר');
+    const order = await open(await say('מאשרים'));
+    await sql(`UPDATE orders SET status='paid', paid_at=now() WHERE order_id=$1`, [order.order_id]);
+    await sql(`UPDATE wa_chats SET is_test=true`); await sendAdEvents();
+    await sql(`UPDATE wa_chats SET is_test=false, opted_out_at=now()`); await sendAdEvents();
+    await sql(`UPDATE wa_chats SET opted_out_at=NULL`);
+    await sql(`UPDATE wa_ad_clicks SET clicked_at=now()-interval '8 days'`); await sendAdEvents();
+    assert.deepEqual(told, []);
+    await sql(`UPDATE wa_ad_clicks SET clicked_at=now()-interval '1 hour'`);
+    await sql(`INSERT INTO events(event_id,event_name,occurred_at,order_id,channel,environment) VALUES('c1','consent_changed',now(),$1,'server','production')`, [order.order_id]);
+    await sendAdEvents();
+    assert.deepEqual(told.map(e => e.event_name), ['LeadSubmitted', 'InitiateCheckout']);
+  } finally { delete process.env.VERCEL_ENV; globalThis.fetch = before; }
+});
+
+test('the check only reads, and says what is missing without the key', async () => {
+  const before = globalThis.fetch, asked = [];
+  let scopes = ['whatsapp_business_messaging'];
+  globalThis.fetch = async (url, opts) => {
+    const u = new URL(String(url)); asked.push([opts.method || 'GET', u.pathname]);
+    if (u.pathname.endsWith('/debug_token')) return Response.json({data:{scopes, granular_scopes:[{scope:'whatsapp_business_management', target_ids:['1111111111']}]}});
+    return Response.json({id:'2222222222'});
+  };
+  try {
+    assert.deepEqual(await checkAdEvents(), {key:true, read:true, permission:false, account:'1111111111', dataset:'2222222222'});
+    scopes = ['whatsapp_business_manage_events'];
+    const result = await checkAdEvents();
+    assert.equal(result.permission, true); assert.ok(!JSON.stringify(result).includes('fake-meta'));
+    assert.ok(asked.every(([method]) => method === 'GET'));
+  } finally { globalThis.fetch = before; }
+});
+
+test('opening a script as a page is counted once, by where the customer came from', async () => {
+  process.env.NOA_SCENE_PAGE = 'on';
+  await toScript();
+  const url = sent.map(m => m.interactive?.action?.parameters?.url).filter(Boolean).at(-1);
+  const token = new URL(url).hash.slice(3);
+  for (let i = 0; i < 2; i++) assert.equal((await call(scenePage, 'POST', '/api/noa/scene', {body:{token}})).status, 200);
+  assert.deepEqual(await sql(`SELECT props->>'source' AS source FROM events WHERE event_name='noa_script_opened'`), [{source:thiefChannel}]);
 });
