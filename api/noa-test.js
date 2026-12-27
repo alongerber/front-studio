@@ -4,9 +4,11 @@ import { cfg } from '../lib/config.js';
 import { warmNoaReply, reviewWarmSalesReply } from '../lib/noa-agent.js';
 import { pageNoaEnabled, pageNoaReply } from '../lib/noa-page.js';
 import { noaTestSet } from '../lib/noa-test-set.js';
-import { isNoContact, isOptOut, handoffReason, isPlainYes, approvalKind, launchPriceText, approvedDraftCode, scriptEnd } from '../lib/noa-warm.js';
+import { isNoContact, isOptOut, handoffReason, isPlainYes, approvalKind, launchPriceText, approvedDraftCode, bareScript, scriptEnd } from '../lib/noa-warm.js';
 import { exampleCaption } from '../lib/noa-film-page.js';
-import { sceneAfterLink, sceneApproved, scenePrice } from '../lib/noa-scene.js';
+import { addressLine, customerIs, readScene, sceneAfterLink, sceneApproved, scenePrice } from '../lib/noa-scene.js';
+import { closeEnabled, linkWords } from '../lib/noa-close.js';
+import { drawFrames, scriptBeats } from '../lib/noa-frames.js';
 import { warmState } from '../lib/noa-warm-core.js';
 import { pacingPlan } from '../lib/noa-delay.js';
 import { linkIn, linkName, linkNoteText } from '../lib/noa-reading.js';
@@ -15,7 +17,7 @@ import { businessNamed, researchNoteText, researchMark, researchEnabled } from '
 // Preview-only sandbox for Alon to chat with the new Noa.
 // No WhatsApp sends or payments. Disabled in production.
 // The preview simulates approval without issuing a payable link.
-export const config = { maxDuration: 60 };
+export const config = { maxDuration: 300 };
 
 // Reply + human pacing plan (bubbles with typing delays) for the test page.
 // The delay is applied client-side on display; the API itself stays fast.
@@ -39,10 +41,14 @@ async function turn(history, brain, model, offer = 'business') {
     const code = draft ? sha256(draft.content).slice(0, 10).toUpperCase() : null;
     const lastIsDraft = !!draft && draft === sent.at(-1);
     if (code && (approvedDraftCode(latest.content) === code || approvalKind(latest.content) === 'explicit' || (lastIsDraft && approvalKind(latest.content))))
+      if (closeEnabled()) {
+        const words = await linkWords(history, {offer, address:offer === 'scene' ? addressLine(customerIs(history)).replace(/ מילת האישור:.*$/u, '') : 'בלשון שהלקוח כתב בה על עצמו. כשלא ברור, בלשון זכר.'});
+        if (words) return {reply:words + '\n\n' + (offer === 'scene' ? scenePrice() + ' ₪, מחיר סופי' : launchPriceText) + ', בכרטיס אשראי או בפייפאל.\nמוכן עד 7 ימי עסקים, כולל סבב תיקונים אחד.\n' + cfg.siteUrl + '/noa-order#w=sandbox' + (offer === 'scene' ? '&offer=scene' : ''), script:false, engine:'link words'};
+      }
       return offer === 'scene' ? {reply:sceneApproved(scenePrice()) + '.\n' + cfg.siteUrl + '/noa-order#w=sandbox&offer=scene\n' + sceneAfterLink, script:false, engine:'code'} : {reply:launchPriceText + '.\n' + cfg.siteUrl + '/noa-order#w=sandbox\nהתסריט שאישרת הוא זה שנפיק.', script:false, engine:'code'};
     const started = Date.now();
     const result = await pageNoaReply(history, {draftCode:code, model, offer});
-    if (result) return {reply:result.text, script:result.script, engine:'page', model:result.model, usage:result.usage,
+    if (result) return {reply:result.text, script:result.script, engine:'page', ...(result.review.film ? {film:result.review.film} : {}), model:result.model, usage:result.usage,
       ms:Date.now() - started, ...(code ? {draft_code:code} : {}), ...(result.scene ? {scene:result.scene} : {}), ...(result.example ? {example_film:true} : {}), ...(result.ownerNote ? {owner_note:result.ownerNote} : {})};
     // The older engine knows only her own film: no answer is better than an answer about another offer.
     if (offer === 'scene') return {reply:'', script:false, engine:'none'};
@@ -94,6 +100,18 @@ export const GET = handle(async request => {
   if (query.get('s')) {
     try { history = JSON.parse(inflateRawSync(Buffer.from(query.get('s'), 'base64url')).toString('utf8')); }
     catch { throw httpError(400, 'bad_state'); }
+  }
+  // ?draw=1&s=<state>: the pictures of the last script of that chat, as a thumbnail, with what they took.
+  if (query.get('draw')) {
+    const {default:sharp} = await import('sharp');
+    const body = history.findLast(t => t.role === 'assistant' && t.content.includes(scriptEnd))?.content;
+    const scene = readScene(body), film = scene ? {kind:'scene', ...scene} : {kind:'noa', business:query.get('name') || '', look:query.getAll('look'),
+      beats:scriptBeats(bareScript(body.split(scriptEnd, 1)[0])).map(lines => lines.join(' '))};
+    const drawing = Date.now(), {parts, lettered, usage} = await drawFrames(film);
+    const tiles = await Promise.all(parts.slice(1).map(part => sharp(part).resize(110).toBuffer()));
+    const high = (await sharp(tiles[0]).metadata()).height;
+    const thumb = await sharp({create:{width:440, height:high, channels:3, background:'#000'}}).composite(tiles.map((input, i) => ({input, left:330 - i * 110, top:0}))).webp({quality:38}).toBuffer();
+    return json({ms:Date.now() - drawing, lettered, usage, bytes:parts.map(p => p.length), thumb:thumb.toString('base64')});
   }
   filmTrial(query.get('film') === 'on');
   const messages = (noaTestSet[query.get('set')] || query.getAll('m')).map(m => m.trim()).filter(Boolean);

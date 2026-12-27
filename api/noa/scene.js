@@ -3,7 +3,7 @@ import { handle, readJson, json, httpError, clientIp } from '../../lib/util.js';
 import { rateLimit } from '../../lib/store.js';
 import { approveScenePage, viewScenePage } from '../../lib/whatsapp.js';
 
-export const config = { maxDuration: 30 };
+export const config = { maxDuration: 60 };
 
 export const POST = handle(async request => {
   await rateLimit('noa-scene:' + (clientIp(request) || 'none'), 40);
