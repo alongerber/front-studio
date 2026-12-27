@@ -102,10 +102,10 @@ export const GET = handle(async request => {
     try { history = JSON.parse(inflateRawSync(Buffer.from(query.get('s'), 'base64url')).toString('utf8')); }
     catch { throw httpError(400, 'bad_state'); }
   }
-  if (query.get('look')) {
-    const kept = 'sandbox:' + query.get('look');
+  if (query.get('show')) {
+    const kept = 'sandbox:' + query.get('show');
     if (query.has('n')) return new Response(await frameBytes(kept, Number(query.get('n'))), {headers:{'content-type':query.get('n') === '0' ? 'image/jpeg' : 'image/webp'}});
-    return new Response('<!doctype html><title>frames</title><body style="margin:0;background:#000">' + [1, 2, 3, 4].map(n => `<img src="?look=${encodeURIComponent(query.get('look'))}&n=${n}" style="height:985px">`).join(''), {headers:{'content-type':'text/html; charset=utf-8'}});
+    return new Response('<!doctype html><title>frames</title><body style="margin:0;background:#000">' + [1, 2, 3, 4].map(n => `<img src="?show=${encodeURIComponent(query.get('show'))}&n=${n}" style="height:985px">`).join(''), {headers:{'content-type':'text/html; charset=utf-8'}});
   }
   // ?draw=1&s=<state>: the pictures of the last script of that chat, as a thumbnail, with what they took.
   if (query.get('draw')) {
@@ -115,7 +115,7 @@ export const GET = handle(async request => {
       beats:scriptBeats(bareScript(body.split(scriptEnd, 1)[0])).map(lines => lines.join(' '))};
     if (modelName(query.get('pm'))) process.env.NOA_FRAMES_MODEL = query.get('pm');
     const drawing = Date.now(), {parts, lettered, usage, seen} = await drawFrames(film);
-    // &keep=<name>: kept in the sandbox's own store, to be looked at in a browser with ?look=<name>.
+    // &keep=<name>: kept in the sandbox's own store, to be looked at in a browser with ?show=<name>.
     if (query.get('keep')) { await saveFrames('sandbox:' + query.get('keep'), parts); return json({ms:Date.now() - drawing, lettered, seen, usage}); }
     const tiles = await Promise.all(parts.slice(1).map(part => sharp(part).resize(110).toBuffer()));
     const high = (await sharp(tiles[0]).metadata()).height;
