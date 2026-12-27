@@ -156,6 +156,8 @@ export const GET = handle(async request => {
     // &place=<what is already known of the place>: no search is made. &search=off: none either, and nothing is known.
     if (query.get('search') === 'off') process.env.NOA_FRAMES_SEARCH = 'off'; else delete process.env.NOA_FRAMES_SEARCH;
     const brief = !scene && query.get('brief') !== 'off' ? await filmBrief({...film, screen:query.getAll('screen'), chat:history, place:query.get('place') || ''}) : null;
+    // &brief=only: what the pictures would be, in words, without drawing them.
+    if (query.get('brief') === 'only') return json({brief});
     if (brief) film.brief = brief;
     const drawing = Date.now(), {parts, lettered, usage, seen, raw} = await drawFrames(film);
     // &keep=<name>: kept in the sandbox's own store, to be looked at in a browser with ?show=<name>.
