@@ -18,6 +18,8 @@ Object.assign(process.env, {
   NOA_RESEARCH: 'off',
   // Replies go out at once and whole unless a test asks for the pacing.
   NOA_PACING: 'off',
+  // The script as a picture is off in tests unless a test turns it on: the older tests read the script as words.
+  NOA_SCRIPT_IMAGE: 'off',
 });
 
 export let pg;

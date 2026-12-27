@@ -31,7 +31,7 @@ import sharp from 'sharp';
 import { GET as frameGet } from '../api/noa/frame.js';
 import { finishDrawings } from '../lib/whatsapp.js';
 import { linkWordsIssue } from '../lib/noa-close.js';
-import { scriptBeats } from '../lib/noa-frames.js';
+import { quarters } from '../lib/noa-frames.js';
 import { noaPage } from '../lib/noa-page-text.js';
 let made = null;
 const picture = async () => made ||= (await sharp({create:{width:380, height:672, channels:3, background:'#b34'}}).jpeg().toBuffer()).toString('base64');
@@ -110,7 +110,7 @@ async function pay(opened, extra) {
 
 const script = ['נשארת ער?', 'בשתיים בלילה כל אחד נהיה פילוסוף.', 'אני יודעת איך זה נגמר: אתה, התקרה, והמזרן שכבר ויתר עליך.', 'אני מכירה מקום ששוכבים בו רגע ומתעוררים אחרי שעה.',
   'אף אחד שם לא מעיר אותך. להפך, מכסים אותך.', 'אני אוהבת גברים שיודעים מתי להישכב.', 'מזרני שנ״צ. נשכבים לפני שקונים.', 'תבוא היום. את התקרה תשאיר בבית.', 'היא תסתדר בלעדיך, וגם אתה בלעדיה.'].join('\n');
-const noaScript = () => page({script, message:'מי מהלקוחות שלך צריך לראות את זה ראשון: מי שמתהפך בלילה, או מי שקם עם גב תפוס?', business:'מזרנים', call_to_action:'תבוא היום.', business_name:'מזרני שנ״צ', look:['ליד מזרן בחלון', 'על קצה המיטה', 'בין השורות', 'ליד הדלת']});
+const noaScript = () => page({script, message:'מי מהלקוחות שלך צריך לראות את זה ראשון: מי שמתהפך בלילה, או מי שקם עם גב תפוס?', business:'מזרנים', call_to_action:'תבוא היום.', name:'מזרני שנ״צ', look:['ליד מזרן בחלון', 'על קצה המיטה', 'בין השורות', 'ליד הדלת']});
 const buttons = () => sent.filter(m => m.type === 'interactive').map(m => m.interactive);
 
 test('the lines this changes are all still on both pages, and off means every word is as it was', () => {
@@ -202,7 +202,7 @@ test('what is written while the film is drawn waits for it, and a drawing left b
 
 test('her own film: the script in words as always, then its pictures, her price on the page, and the link on a card', async () => {
   Object.assign(process.env, {NOA_CLOSE:'on', NOA_FRAMES:'on', NOA_SCENE_PAGE:'on'});
-  model = () => page({message:'חצוף, או נקי?', business_name:'', look:[]});
+  model = () => page({message:'חצוף, או נקי?', name:'', look:[]});
   await say('היי נועה, שם העסק שלי: מזרני שנ״צ');
   model = noaScript;
   await say('חצוף');
@@ -219,7 +219,26 @@ test('her own film: the script in words as always, then its pictures, her price 
   assert.equal((await open(sent.at(-1).interactive.action.parameters.url)).order.film.business, 'מזרני שנ״צ');
 });
 
+test('her script as a drawn table first, then the pictures of the film; one approval, one price', async () => {
+  Object.assign(process.env, {NOA_CLOSE:'on', NOA_FRAMES:'on', NOA_SCENE_PAGE:'on', NOA_SCRIPT_IMAGE:'on'});
+  const inner = globalThis.fetch;
+  globalThis.fetch = async (url, opts) => String(url).endsWith('/media') ? Response.json({id:'media-1'}) : inner(url, opts);
+  model = () => page({message:'חצוף, או נקי?', name:'', look:[]});
+  await say('היי נועה, שם העסק שלי: מזרני שנ״צ');
+  const lines = script.split('\n'), parted = [lines.slice(0, 3), lines.slice(3, 6), lines.slice(6)].map(part => part.join('\n')).join('\n\n');
+  model = () => ({...noaScript(), script:parted, screen:['נועה קרוב למצלמה.', 'נועה בחצי חיוך.', 'מסך הסיום: מזרני שנ״צ.']});
+  await say('חצוף');
+  process.env.NOA_SCRIPT_IMAGE = 'off';
+  assert.deepEqual(sent.filter(body => body.type).slice(-3).map(body => body.type), ['image', 'text', 'interactive']);
+  assert.match(sent.at(-2).text.body, /^מי מהלקוחות שלך/u);
+  const token = new URL(sent.at(-1).interactive.action.parameters.url).hash.slice(3);
+  const view = (await call(scenePage, 'POST', '/api/noa/scene', {body:{token}})).data;
+  assert.equal(view.scene.shots.flatMap(shot => shot.lines).join('\n'), script);
+  await say('מאשר');
+  assert.equal(sent.at(-1).interactive.action.parameters.display_text, 'מפיקים · 590 ₪');
+});
+
 test('four parts of a speech, in order and none empty', () => {
-  const beats = scriptBeats(script);
+  const beats = quarters(script);
   assert.equal(beats.length, 4); assert.ok(beats.every(lines => lines.length)); assert.equal(beats.flat().join('\n'), script);
 });
