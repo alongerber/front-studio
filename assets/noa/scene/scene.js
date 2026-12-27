@@ -19,9 +19,20 @@ async function api(body) {
   if (!r.ok) throw Object.assign(Error(data.error || 'unavailable'), {status:r.status});
   return data;
 }
-function draw(data) {
+async function draw(data) {
   const {business, title, shots, closing} = data.scene;
   const framed = shots.every(shot => shot.frame);
+  document.title = business + ' · התסריט';
+  // With pictures of their own film, the customer watches it. The older sample keeps its older page.
+  if (framed && (!sample || query.has('watch'))) {
+    const {play} = await import('/assets/noa/scene/play.js?v=1');
+    el('approve').firstElementChild.textContent = 'מפיקים';
+    el('act-price').textContent = data.price + ' ₪';
+    el('state').replaceChildren();
+    el('film').hidden = false; el('act').hidden = false;
+    play({...data, chat}, {act:el('act')});
+    return;
+  }
   el('business').textContent = business;
   el('business').classList.toggle('long', business.length > 14 || business.split(' ').some(word => word.length > 7));
   el('title').textContent = '״' + title + '״';
@@ -65,7 +76,7 @@ function unroll() {
 }
 async function load() {
   if (sample) {
-    const data = await (await fetch('/assets/noa/scene/sample.json')).json();
+    const data = await (await fetch('/assets/noa/scene/' + (query.has('watch') ? 'sample-watch.json' : 'sample.json'))).json();
     if (query.get('frames') === '0') data.scene.shots.forEach(shot => { delete shot.frame; });
     el('sample-note').hidden = false;
     return draw(data);
@@ -79,8 +90,9 @@ async function load() {
   try {
     const data = await api({token});
     chat = data.chat || '';
+    if (data.scene.noa && !data.scene.shots.every(shot => shot.frame)) return closed('התמונות עוד לא מוכנות. התסריט עצמו מחכה בוואטסאפ.');
     if (data.state === 'superseded') return closed('יש גרסה חדשה יותר של התסריט. היא מחכה בוואטסאפ.');
-    draw(data);
+    await draw(data);
     if (data.state === 'approved') el('approve').firstElementChild.textContent = 'להמשיך לתשלום';
     if (data.state === 'closed') { el('approve').hidden = true; el('act-msg').textContent = 'כדי לאשר, כותבים לי בוואטסאפ.'; }
   } catch (e) {
