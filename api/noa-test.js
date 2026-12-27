@@ -131,6 +131,13 @@ export const GET = handle(async request => {
   }
   if (query.get('show')) {
     const kept = 'sandbox:' + query.get('show');
+    // &b64=1: the same picture as text, a little smaller, for a reader that cannot take a picture file.
+    if (query.has('n') && query.get('b64')) {
+      const {default:sharp} = await import('sharp'), bytes = await frameBytes(kept, Number(query.get('n')));
+      if (!bytes) throw httpError(404, 'not_found');
+      const meta = await sharp(bytes).metadata();
+      return json({width:meta.width, height:meta.height, b64:(await sharp(bytes).resize({width:Math.min(Number(query.get('w')) || 620, meta.width)}).jpeg({quality:80}).toBuffer()).toString('base64')});
+    }
     if (query.has('n')) return new Response(await frameBytes(kept, Number(query.get('n'))), {headers:{'content-type':query.get('n') === '0' ? 'image/jpeg' : 'image/webp'}});
     return new Response('<!doctype html><title>frames</title><body style="margin:0;background:#000">' + [1, 2, 3, 4].map(n => `<img src="?show=${encodeURIComponent(query.get('show'))}&n=${n}" style="height:985px">`).join(''), {headers:{'content-type':'text/html; charset=utf-8'}});
   }
@@ -141,9 +148,12 @@ export const GET = handle(async request => {
     const scene = readScene(body), film = scene ? {kind:'scene', ...scene} : {kind:'noa', business:query.get('name') || '', look:query.getAll('look'),
       beats:quarters(bareScript(body.split(scriptEnd, 1)[0])).map(lines => lines.join(' '))};
     if (modelName(query.get('pm'))) process.env.NOA_FRAMES_MODEL = query.get('pm');
-    const drawing = Date.now(), {parts, lettered, usage, seen} = await drawFrames(film);
+    // &pq=<quality> and &pl=real: a trial of another quality or another look, for this drawing only.
+    for (const [key, name, allowed] of [['pq', 'NOA_FRAMES_QUALITY', ['low', 'medium', 'high', 'auto']], ['pl', 'NOA_FRAMES_LOOK', ['real']]])
+      if (allowed.includes(query.get(key))) process.env[name] = query.get(key); else delete process.env[name];
+    const drawing = Date.now(), {parts, lettered, usage, seen, raw} = await drawFrames(film);
     // &keep=<name>: kept in the sandbox's own store, to be looked at in a browser with ?show=<name>.
-    if (query.get('keep')) { await saveFrames('sandbox:' + query.get('keep'), parts); return json({ms:Date.now() - drawing, lettered, seen, usage}); }
+    if (query.get('keep')) { await saveFrames('sandbox:' + query.get('keep'), parts); return json({ms:Date.now() - drawing, lettered, seen, raw, usage}); }
     const tiles = await Promise.all(parts.slice(1).map(part => sharp(part).resize(110).toBuffer()));
     const high = (await sharp(tiles[0]).metadata()).height;
     const thumb = await sharp({create:{width:440, height:high, channels:3, background:'#000'}}).composite(tiles.map((input, i) => ({input, left:330 - i * 110, top:0}))).webp({quality:38}).toBuffer();
