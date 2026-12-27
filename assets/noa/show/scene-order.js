@@ -9,7 +9,7 @@ export function sceneTotal(amount) {
   el('details').querySelector('button[type=submit]').textContent = 'המשך לתשלום · ' + shekels(amount);
   document.querySelector('#paytitle bdi').textContent = shekels(amount);
   document.querySelector('.order-terms bdi').textContent = shekels(amount);
-  document.querySelector('.pay-sub').textContent = shekels(amount) + ', מחיר סופי. מכאן זה עלינו.';
+  document.querySelector('.pay-sub').textContent = shekels(amount) + ', מחיר סופי. שם, מייל ותשלום, ומכאן זה עלינו.';
 }
 export function sceneWords(data) {
   document.documentElement.classList.add('scene', 'scene-words');
@@ -27,6 +27,10 @@ export function sceneWords(data) {
     document.querySelector('.order-terms bdi').textContent = '';
     document.querySelector('.order-terms span').textContent = 'כ־30 שניות';
     document.querySelector('.order-includes').textContent = 'לפי התסריט שאושר: דמויות, קולות, עריכה, מוזיקה וכתוביות.';
+    // What happens next, next to the button: the film itself is all that is left to wait for.
+    const next = document.createElement('p');
+    next.className = 'pay-next'; next.textContent = 'ההפקה מתחילה מיד, והסרטון מוכן עד 7 ימי עסקים, כולל סבב תיקונים אחד.';
+    el('pay-now').after(next);
     document.querySelector('.order-extras').textContent = 'כולל סבב תיקונים אחד.';
     document.querySelector('#details .agree a').href = '/terms?offer=scene#scene';
     // Until the order is open its price is not known, and the other film's price is not this customer's.

@@ -1,6 +1,6 @@
 import { showProduction } from './portal.js';
 import { showWorkshop } from './workshop.js';
-import { sceneWords, sceneExtra, sceneTotal } from './scene-order.js';
+import { sceneWords, sceneExtra, sceneTotal } from './scene-order.js?v=2';
 const F = window.FRONT;
 const el = id => document.getElementById(id);
 const form = el('details');
@@ -152,7 +152,7 @@ form.addEventListener('submit', async event => {
     form.hidden = true; el('pay').hidden = false;
     formMsg.textContent = '';
     el('purchase-direction').textContent = fields.direction ? fields.business + ' · ' + fields.direction : fields.business;
-    el('pay-note').textContent = 'הפרטים נשמרו. האישור הסופי לתשלום ניתן בחלון PayPal.';
+    el('pay-note').textContent = scene ? 'הפרטים נשמרו. אפשר לשלם בכרטיס אשראי או בחשבון PayPal.' : 'הפרטים נשמרו. האישור הסופי לתשלום ניתן בחלון PayPal.';
     F.renderCheckout({buttons:el('ppButtons'),msg:el('payMsg'),where:()=>'noa_checkout',order:own,
       onComplete:() => location.reload()});
     el('paytitle').scrollIntoView({block:'nearest'});
