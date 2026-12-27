@@ -108,11 +108,15 @@ export const GET = handle(async request => {
     const body = history.findLast(t => t.role === 'assistant' && t.content.includes(scriptEnd))?.content;
     const scene = readScene(body), film = scene ? {kind:'scene', ...scene} : {kind:'noa', business:query.get('name') || '', look:query.getAll('look'),
       beats:scriptBeats(bareScript(body.split(scriptEnd, 1)[0])).map(lines => lines.join(' '))};
-    const drawing = Date.now(), {parts, lettered, usage} = await drawFrames(film);
+    const drawing = Date.now(), {parts, lettered, usage, seen} = await drawFrames(film);
+    // &view=1: the same pictures at full size, to be looked at in a browser.
+    if (query.get('view')) return new Response('<!doctype html><title>frames</title><body style="margin:0;background:#000;color:#fff;font:14px sans-serif">' +
+      parts.map((part, i) => `<img src="data:image/${i ? 'webp' : 'jpeg'};base64,${part.toString('base64')}" style="height:${i ? 780 : 300}px;margin:2px">`).join('') +
+      `<p>${Date.now() - drawing} ms, lettered ${lettered}, ${JSON.stringify(usage.map(u => u?.output_tokens))}, ${seen.join(' | ')}</p>`, {headers:{'content-type':'text/html; charset=utf-8', 'cache-control':'no-store'}});
     const tiles = await Promise.all(parts.slice(1).map(part => sharp(part).resize(110).toBuffer()));
     const high = (await sharp(tiles[0]).metadata()).height;
     const thumb = await sharp({create:{width:440, height:high, channels:3, background:'#000'}}).composite(tiles.map((input, i) => ({input, left:330 - i * 110, top:0}))).webp({quality:38}).toBuffer();
-    return json({ms:Date.now() - drawing, lettered, usage, bytes:parts.map(p => p.length), thumb:thumb.toString('base64')});
+    return json({ms:Date.now() - drawing, lettered, usage, seen, bytes:parts.map(p => p.length), thumb:thumb.toString('base64')});
   }
   filmTrial(query.get('film') === 'on');
   const messages = (noaTestSet[query.get('set')] || query.getAll('m')).map(m => m.trim()).filter(Boolean);
