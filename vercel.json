@@ -179,6 +179,10 @@
   ],
   "rewrites": [
     {
+      "source": "/film",
+      "destination": "/api/noa/film"
+    },
+    {
       "source": "/noa",
       "has": [
         {

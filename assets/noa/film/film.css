@@ -1,0 +1,212 @@
+/* A night street that has stopped in front of a cinema. The sign is a photograph; the letters on it are live, so it can
+   carry the name of whoever opened the page. Bottle green, marquee cream and FRONT's lime, which belongs to the button alone. */
+@font-face{font-family:Karantina;src:url('/assets/noa/film/karantina-700.woff2') format('woff2');font-weight:700;font-display:swap;unicode-range:U+0590-05FF,U+200C-2010,U+20AA,U+25CC,U+FB1D-FB4F}
+@font-face{font-family:Karantina;src:url('/assets/noa/film/karantina-latin.woff2') format('woff2');font-weight:700;font-display:swap;unicode-range:U+0000-00FF,U+2013-2014,U+2018-201E,U+2026}
+@font-face{font-family:Heebo;src:url('/assets/noa/media-v2/heebo.woff') format('woff');font-weight:100 900;font-display:swap}
+:root{--night:#07100b;--green:#10231a;--cream:#fdeec8;--glow:#ffd98a;--brass:#d3a650;--lime:#ccff33;--ink:#1b1106;--text:#f3ecd9;--dim:#b3bba9;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%;background:var(--night)}
+body{margin:0;background:var(--night);color:var(--text);font:400 1.125rem/1.5 Heebo,Arial,sans-serif;overflow-x:clip}
+h1,h2,h3,p,ol,ul,dl,dd,figure,blockquote{margin:0;padding:0}
+ol,ul{list-style:none}
+img,video{display:block;width:100%;height:auto}
+a{color:inherit;text-underline-offset:4px}
+:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
+h1,h2,.gap p,.shop,.sum,.same,.gold,.name,.billing{font-family:Karantina,Heebo,Arial,sans-serif;font-weight:700}
+h1,h2{line-height:.86;text-wrap:balance}
+h2{font-size:clamp(3.5rem,16.5vw,6.6rem)}
+.in{padding-inline:max(22px,calc(50vw - 560px))}
+section{padding-block:clamp(72px,11vw,130px)}
+.lead{margin-top:16px;font-size:1.22rem;line-height:1.45;max-width:31em;text-wrap:pretty}
+.go{display:flex;align-items:center;justify-content:center;min-height:64px;margin-top:22px;padding:10px 30px;border-radius:12px;background:var(--lime);color:#111a04;font-weight:800;font-size:1.32rem;line-height:1.15;text-decoration:none;text-align:center;box-shadow:0 0 0 1px rgba(255,255,255,.25) inset,0 10px 44px rgba(204,255,51,.2)}
+.go:active{transform:scale(.985)}
+.under{margin-top:10px;text-align:center;color:var(--dim);font-size:1rem}
+.tag{margin-top:22px;color:var(--dim);font-size:1rem;max-width:36em}
+
+/* First screen */
+.street{position:relative;background:var(--night)}
+.shot{position:relative;aspect-ratio:9/16;overflow:hidden}
+.shot img{position:absolute;inset:0;height:100%;object-fit:cover}
+.street .shot{margin-top:-21vw}
+.shot::after{content:"";position:absolute;inset:56% 0 0;background:linear-gradient(transparent,rgba(7,16,11,.86) 48%,var(--night) 92%)}
+.bulbs{position:absolute;left:0;top:16.699%;width:99.653%;height:25.146%;background:center/100% 100% no-repeat;animation:blink 1.1s steps(1) infinite}
+.b2{animation-delay:-.55s}
+@keyframes blink{0%{opacity:1}50%{opacity:0}}
+.street-b.b1{background-image:url('/assets/noa/film/hero-off1.webp')}
+.street-b.b2{background-image:url('/assets/noa/film/hero-off2.webp')}
+.marquee{position:absolute;left:5.2%;top:19.8%;width:89.2%;height:18.9%;container-type:size;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--ink);text-align:center;white-space:nowrap}
+.billing{display:block;font-size:19cqh;line-height:1;height:19cqh}
+.name{display:block;line-height:.8;font-size:min(calc(94cqw / var(--w) / .39),calc(80cqh / (.12 + .8 * var(--rows))))}
+.row{display:block}
+.word{display:inline-block}
+.name i{font-style:normal;display:inline-block;animation:put .5s cubic-bezier(.2,1.5,.4,1) backwards;animation-delay:calc(.35s + var(--i) * 75ms)}
+@keyframes put{from{opacity:0;transform:translateY(-34%) rotate(-9deg)}}
+.opening{position:relative;padding:0 max(22px,calc(50vw - 560px))}
+.street .opening{margin-top:-46vw}
+h1{font-size:clamp(3.7rem,18.4vw,7rem);line-height:.82}
+.street .lead{margin-top:14px}
+
+/* What it asks of them */
+.numbers{padding:44px 14px 0;display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:1160px;margin:auto}
+.numbers p{background:linear-gradient(#fff6dc,#fbe3ac);color:var(--ink);text-align:center;padding:12px 4px 14px;border-radius:5px;box-shadow:0 0 34px rgba(255,217,138,.24),0 0 0 3px #1c3527}
+.numbers b{display:block;font-weight:900;letter-spacing:-.05em;font-size:clamp(3rem,13.4vw,6rem);line-height:1;white-space:nowrap;border-bottom:1.5px solid rgba(27,17,6,.65);padding-bottom:9px;margin-bottom:9px}
+.numbers span{display:block;font-weight:600;font-size:clamp(.94rem,3.6vw,1.2rem);line-height:1.25}
+
+/* The films */
+.films{display:flex;gap:14px;margin-top:34px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-inline:max(22px,calc(50vw - 560px));padding:0 max(22px,calc(50vw - 560px)) 12px;scrollbar-width:none}
+.films::-webkit-scrollbar{display:none}
+.film{flex:0 0 auto;width:min(74vw,296px);scroll-snap-align:start}
+.frame{position:relative;border-radius:8px;overflow:hidden;background:#000;aspect-ratio:9/16;box-shadow:0 0 60px rgba(255,217,138,.1)}
+.frame video,.frame img{height:100%;object-fit:cover}
+.film p{margin-top:14px;font-size:1.12rem;line-height:1.3;color:var(--dim)}
+.film strong{display:block;font:700 2.5rem/.9 Karantina,Heebo,sans-serif;color:var(--cream);margin-top:5px}
+.sound{position:absolute;inset-inline-start:12px;bottom:12px;min-height:46px;padding:0 18px;border:0;border-radius:99px;background:rgba(7,16,11,.8);color:var(--text);font:700 1rem Heebo,Arial,sans-serif;cursor:pointer}
+.real{position:absolute;inset-inline-start:12px;top:12px;padding:6px 14px;border-radius:99px;background:var(--cream);color:var(--ink);font-weight:700;font-size:1rem}
+
+/* The gap */
+.gap{padding-inline:22px;text-align:center;background:radial-gradient(90% 60% at 50% 50%,var(--green),var(--night))}
+.gap p{font-size:clamp(4rem,21vw,10rem);line-height:.82;text-wrap:balance}
+.gap p+p{color:#62735f;margin-top:.14em}
+.gap .small{font:400 1.2rem/1.5 Heebo,Arial,sans-serif;color:var(--dim);margin-top:26px}
+
+/* A message in, a film out */
+.making{padding-bottom:0}
+.voice{display:flex;align-items:center;gap:12px;margin-top:34px;padding:12px 16px;border-radius:16px 16px 4px 16px;background:#1d4a34;max-width:330px;font-size:.98rem}
+.tri{flex:none;border:solid transparent;border-width:10px 16px 10px 0;border-inline-end-color:var(--cream)}
+.voice .tri{border-width:10px 0 10px 16px;border-color:transparent transparent transparent var(--cream)}
+.wave{flex:1;display:flex;align-items:center;justify-content:space-between;height:32px}
+.wave i{width:3px;border-radius:3px;background:var(--cream);opacity:.75}
+.said{margin-top:18px;font-size:1.55rem;line-height:1.3;font-weight:600;max-width:22em}
+.scenes{margin-top:44px;position:relative}
+.scenes li{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden;background:#000}
+.scenes img{height:100%;object-fit:cover}
+.scenes div{position:absolute;inset:auto 0 0;padding:120px 22px 92px;background:linear-gradient(transparent,rgba(5,9,7,.84) 46%)}
+.scenes b{font:700 4.6rem/.7 Karantina,sans-serif;color:var(--glow)}
+.scenes p{font-size:1.3rem;line-height:1.35;font-weight:500;max-width:22em;margin-top:10px;text-wrap:pretty}
+.scenes .hear{color:var(--glow);font-weight:400;font-size:1.12rem;margin-top:6px}
+.hers{padding-bottom:0}
+.hers .page{position:relative;margin-top:30px;border-radius:8px;overflow:hidden}
+.hers .page img{width:100%;height:auto;display:block}
+.hers .lines{position:relative;margin-top:-34%;padding:120px 20px 8px;background:linear-gradient(transparent,#07100b 38%)}
+.hers .lines p{font:700 clamp(2.9rem,13vw,4.6rem)/.88 Karantina,Heebo,sans-serif;color:var(--cream);text-wrap:balance}
+.hers .lines p+p{margin-top:16px}
+.hers .lines p:last-child{color:var(--glow)}
+.title-card{position:relative;background:#000;text-align:center;padding:clamp(90px,24vw,170px) 22px}
+.title-card .shop{font-size:clamp(5rem,25vw,11rem);line-height:.8;color:var(--cream)}
+.title-card p+p{margin-top:14px;font-size:1.3rem;color:var(--glow)}
+
+/* The critics */
+.critics{background:linear-gradient(var(--night),var(--green) 30%,var(--night))}
+.wall{margin-top:40px;display:grid;gap:36px}
+.wall blockquote{font-size:1.36rem;line-height:1.45;color:#a9b39f;text-wrap:pretty}
+.wall mark{display:block;margin:10px 0 8px;background:none;color:var(--cream);font:700 clamp(2.5rem,11vw,3.5rem)/.92 Karantina,Heebo,sans-serif;text-wrap:balance}
+.wall figcaption{margin-top:12px;font-size:1.05rem;color:var(--brass)}
+.wall figure+figure{border-top:1px solid #2c4636;padding-top:34px}
+
+/* The box office */
+.booth{padding-top:0}
+.window{position:relative}
+.window::after{content:"";position:absolute;inset:78% 0 0;background:linear-gradient(transparent,var(--night))}
+.window img{aspect-ratio:4/5;object-fit:cover}
+.gold{position:absolute;left:10%;top:1.6%;width:81%;height:13%;display:grid;place-content:center;font-size:clamp(3rem,15.6vw,8rem);line-height:1;white-space:nowrap;background:linear-gradient(#ffe9ad,#d3a650 60%,#a97c2f);-webkit-background-clip:text;background-clip:text;color:transparent}
+.booth .in{position:relative;margin-top:-26px}
+
+/* The credits */
+.credits{background:#000;text-align:center}
+.credits dl{margin:46px auto 0;max-width:760px;display:grid;gap:15px}
+.credits dl>div{display:grid;grid-template-columns:1fr 1fr;gap:18px;font-size:1.12rem;line-height:1.3}
+.credits dt{text-align:end;color:#9fa79a}
+.credits dd{text-align:start;font-weight:700;color:var(--text)}
+.credits .star{display:block;margin-bottom:22px}
+.star dt,.star dd{text-align:center!important}
+.star dd{font:700 clamp(4.4rem,21vw,9rem)/.82 Karantina,Heebo,sans-serif;color:var(--cream);margin-top:4px;overflow-wrap:anywhere}
+.credits .none dt,.credits .none dd{color:#6f7a6b;font-weight:400}
+.credits .none:nth-last-child(2){margin-top:20px}
+.credits .gift{display:block;margin:22px auto 6px;padding:18px 24px;border:2px dashed var(--brass);border-radius:8px}
+.gift dt,.gift dd{text-align:center!important}
+.gift dt{color:var(--brass)!important;font:700 2.6rem/.9 Karantina,Heebo,sans-serif}
+
+/* The price */
+.price{background:linear-gradient(#000,var(--night) 40%)}
+.price .in{max-width:760px;margin:auto;padding-inline:22px}
+.lightbox{position:relative;padding:34px 18px 26px;text-align:center;color:var(--ink);border-radius:4px;background:repeating-linear-gradient(transparent 0 54px,rgba(27,17,6,.75) 54px 55.5px),linear-gradient(#fff7df,#fbdf9f);border:11px dotted var(--cream);background-clip:padding-box;outline:7px solid #1d3a2a;box-shadow:0 0 90px rgba(255,217,138,.36);filter:drop-shadow(0 0 1px #000)}
+.sum{font-size:clamp(9rem,45vw,17rem);line-height:.72;padding:10px 0 14px}
+.sum small{font-size:.5em}
+.same{font-size:clamp(3.6rem,17vw,6.4rem);line-height:.84}
+.final{font-weight:700;font-size:1.25rem;margin-top:12px;background:#fdebbf;display:inline-block;padding:2px 14px}
+.why{margin-top:34px;font-size:1.18rem;text-wrap:pretty}
+.fine{margin-top:20px;color:var(--dim);font-size:1rem;text-wrap:pretty}
+
+.fit .in{display:grid;gap:56px}
+.fit ul{margin-top:18px;font-size:1.25rem;line-height:1.4}
+.fit li{padding:14px 0;border-bottom:1px solid #2c4636}
+.fit .no{color:#8d9886}
+
+.ask{background:var(--green)}
+.ask details{border-bottom:1px solid #35543f}
+.ask h2{margin-bottom:26px}
+.ask summary{cursor:pointer;padding:19px 0;font-weight:700;font-size:1.25rem;line-height:1.3;display:flex;justify-content:space-between;gap:16px;align-items:center;list-style:none}
+.ask summary::-webkit-details-marker{display:none}
+.ask summary::after{content:"+";font:400 2rem/.7 Heebo,Arial,sans-serif;color:var(--glow)}
+.ask details[open] summary::after{content:"–"}
+.ask details p{padding-bottom:22px;max-width:38em;color:#d5dcc6;text-wrap:pretty}
+
+/* The last screen */
+.last{padding:0;background:var(--night)}
+.last .shot{margin-top:-10vw}
+.last .shot::before{content:"";position:absolute;z-index:1;inset:0 0 88%;background:linear-gradient(var(--green),transparent)}
+.ladder-b{top:18.848%;width:100%;height:26.465%}
+.ladder-b.b1{background-image:url('/assets/noa/film/ladder-off1.webp')}
+.ladder-b.b2{background-image:url('/assets/noa/film/ladder-off2.webp')}
+.last .marquee{left:46%;top:21.9%;width:48.4%;height:20.3%}
+.last .marquee[hidden]{display:none}
+.last .opening{margin-top:-42vw;padding-bottom:70px}
+footer{padding:26px 22px 110px;display:flex;flex-wrap:wrap;gap:4px 24px;justify-content:center;align-items:center;color:var(--dim);font-size:1rem}
+footer a{display:inline-block;padding:11px 0}
+
+.bar{position:fixed;z-index:5;inset:auto 0 0;padding:14px 16px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(7,16,11,.94) 45%);transform:translateY(110%);visibility:hidden;transition:transform .3s,visibility .3s}
+.bar.on{transform:none;visibility:visible}
+.go.slim{margin:0 auto;min-height:56px;font-size:1.18rem;max-width:460px}
+
+.moves .gap p,.moves .critics figure,.moves .credits dl>div,.moves .said,.moves .voice,.moves .numbers p,.moves .lightbox{opacity:0;translate:0 26px;transition:opacity .6s,translate .7s cubic-bezier(.2,.8,.3,1)}
+.moves .up{opacity:1!important;translate:0 0!important}
+.moves .numbers p:nth-child(2),.moves .gap p:nth-child(2){transition-delay:.14s}
+.moves .numbers p:nth-child(3),.moves .gap p:nth-child(3){transition-delay:.3s}
+
+@media (min-width:900px){
+  .street .shot{margin-top:0;aspect-ratio:16/9;max-height:100svh;min-height:620px;width:100%}
+  .street .shot::after{inset:0;background:linear-gradient(to right,transparent 48%,rgba(7,16,11,.75) 68%),linear-gradient(transparent 80%,var(--night))}
+  .street .shot{max-height:none}
+  .street-b{left:5.42%;top:17.622%;width:47.461%;height:31.858%}
+  .street-b.b1{background-image:url('/assets/noa/film/wide-off1.webp')}
+  .street-b.b2{background-image:url('/assets/noa/film/wide-off2.webp')}
+  .street .marquee{left:8.6%;top:22.9%;width:41.2%;height:21.3%}
+  .street .opening{position:absolute;margin:0;padding:0;right:max(3.5vw,24px);left:62%;top:50%;transform:translateY(-54%)}
+  h1{font-size:min(8.6vw,9.4rem)}
+  .go{display:inline-flex}
+  .under{text-align:start}
+  .numbers{gap:22px;padding-top:70px}
+  .numbers p{padding:26px 10px 28px}
+  .film{width:300px}
+  .scenes{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;padding-inline:max(22px,calc(50vw - 640px))}
+  .scenes li{position:relative;height:auto;aspect-ratio:9/16;border-radius:8px}
+  .scenes div{padding:90px 20px 22px}
+  .scenes p{font-size:1.1rem}
+  .scenes .hear{font-size:1rem}
+  .wall{grid-template-columns:1fr 1fr;gap:56px 72px}
+  .wall figure+figure{border:0;padding:0}
+  .booth{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center;gap:0}
+  .window{max-height:none}
+  .window::after{inset:0;background:linear-gradient(to left,transparent 80%,var(--night)),linear-gradient(transparent 82%,var(--night))}
+  .gold{font-size:6.6vw}
+  .booth .in{margin:0;padding-inline:64px max(32px,calc(50vw - 560px))}
+  .price .go,.last .go{min-width:380px}
+  .price .in{text-align:center}
+  .fit .in{grid-template-columns:1fr 1fr;gap:90px}
+  .last{position:relative}
+  .last .shot{margin:0 auto 0 0;width:min(46vw,680px)}
+  .last .opening{position:absolute;margin:0;padding:0;top:50%;transform:translateY(-50%);right:max(22px,calc(50vw - 560px));width:min(42vw,520px)}
+  .last .shot::after{background:linear-gradient(transparent 70%,var(--night))}
+}
+@media (prefers-reduced-motion:reduce){.bulbs{animation:none;opacity:0}.name i{animation:none}.bar{transition:none}}
+@media(min-width:900px){.hers .page{display:grid;grid-template-columns:440px 1fr;align-items:center}.hers .lines{margin:0;padding:0 56px;background:none}}

@@ -5,6 +5,8 @@ import { warmNoaReply, reviewWarmSalesReply } from '../lib/noa-agent.js';
 import { pageNoaEnabled, pageNoaReply } from '../lib/noa-page.js';
 import { noaTestSet } from '../lib/noa-test-set.js';
 import { isNoContact, isOptOut, handoffReason, isPlainYes, approvalKind, launchPriceText, approvedDraftCode, scriptEnd } from '../lib/noa-warm.js';
+import { exampleCaption } from '../lib/noa-film-page.js';
+import { sceneAfterLink, sceneApproved, scenePrice } from '../lib/noa-scene.js';
 import { warmState } from '../lib/noa-warm-core.js';
 import { pacingPlan } from '../lib/noa-delay.js';
 import { linkIn, linkName, linkNoteText } from '../lib/noa-reading.js';
@@ -22,24 +24,28 @@ function paced(reply, script, extra = {}) {
 }
 
 // One sandbox turn. `brain` picks the engine: 'page', 'legacy', or the deployment's own setting.
-async function turn(history, brain, model) {
+// `offer` picks what she sells: her own film, or 'scene', the film of the thief ad.
+const offerName = value => value === 'scene' ? 'scene' : 'business';
+async function turn(history, brain, model, offer = 'business') {
   const latest = history.at(-1);
   if (!latest || latest.role !== 'user') throw httpError(400, 'no_message');
   if (isOptOut(latest.content)) return {reply:'הדגמה בלבד. בוואטסאפ בקשת הסרה עוצרת את המענה.', script:false};
   if (handoffReason(latest.content)) return {reply:'הדגמה בלבד. בוואטסאפ הבקשה נשמרת לטיפול בכתב.', script:false};
   if (isNoContact(latest.content)) return {reply:'עוצרת כאן. אם תרצה לחזור לזה בהמשך, אני פה.', script:false};
-  if (brain === 'page' || (brain !== 'legacy' && pageNoaEnabled())) {
+  if (offer === 'scene' || brain === 'page' || (brain !== 'legacy' && pageNoaEnabled())) {
     // The sandbox has no stored drafts: a page draft is the message that carries the script marker.
     const sent = history.filter(t => t.role === 'assistant');
     const draft = sent.findLast(t => t.content.includes(scriptEnd));
     const code = draft ? sha256(draft.content).slice(0, 10).toUpperCase() : null;
     const lastIsDraft = !!draft && draft === sent.at(-1);
     if (code && (approvedDraftCode(latest.content) === code || approvalKind(latest.content) === 'explicit' || (lastIsDraft && approvalKind(latest.content))))
-      return {reply:launchPriceText + '.\n' + cfg.siteUrl + '/noa-order#w=sandbox\nהתסריט שאישרת הוא זה שנפיק.', script:false, engine:'code'};
+      return offer === 'scene' ? {reply:sceneApproved(scenePrice()) + '.\n' + cfg.siteUrl + '/noa-order#w=sandbox&offer=scene\n' + sceneAfterLink, script:false, engine:'code'} : {reply:launchPriceText + '.\n' + cfg.siteUrl + '/noa-order#w=sandbox\nהתסריט שאישרת הוא זה שנפיק.', script:false, engine:'code'};
     const started = Date.now();
-    const result = await pageNoaReply(history, {draftCode:code, model});
+    const result = await pageNoaReply(history, {draftCode:code, model, offer});
     if (result) return {reply:result.text, script:result.script, engine:'page', model:result.model, usage:result.usage,
-      ms:Date.now() - started, ...(code ? {draft_code:code} : {}), ...(result.ownerNote ? {owner_note:result.ownerNote} : {})};
+      ms:Date.now() - started, ...(code ? {draft_code:code} : {}), ...(result.scene ? {scene:result.scene} : {}), ...(result.example ? {example_film:true} : {}), ...(result.ownerNote ? {owner_note:result.ownerNote} : {})};
+    // The older engine knows only her own film: no answer is better than an answer about another offer.
+    if (offer === 'scene') return {reply:'', script:false, engine:'none'};
   }
   const state = warmState(history);
   if (isPlainYes(latest.content) && state.brief.lastDraft >= 0 && state.brief.lastDraft === state.history.length - 2)
@@ -58,8 +64,17 @@ const modelName = value => typeof value === 'string' && /^[a-z0-9-]+\/[a-z0-9.-]
 export const POST = handle(async request => {
   if (process.env.VERCEL_ENV === 'production') throw httpError(404, 'not_found');
   const body = await request.json().catch(() => ({}));
-  const {reply, script, ...extra} = await turn(clean(body.history), body.brain, modelName(body.model));
+  const {reply, script, ...extra} = await turn(clean(body.history), body.brain, modelName(body.model), offerName(body.offer));
   return paced(reply, script, extra);
+});
+
+// &film=on in a scripted check: her answers to who asks for a site or for an example, while both are still switched off
+// everywhere. Nothing is sent, and the address of the film is made up.
+const trial = {NOA_THIEF:'on', NOA_FILM_PAGE:'on', NOA_EXAMPLE_FILM:'https://example.com/example.mp4'};
+const own = Object.fromEntries(Object.keys(trial).map(name => [name, process.env[name]]));
+const filmTrial = on => Object.keys(trial).forEach(name => {
+  const value = on ? trial[name] : own[name];
+  if (value === undefined) delete process.env[name]; else process.env[name] = value;
 });
 
 // The same turns for scripted checks: ?set=<a conversation of the fixed test set>, or ?m=<customer message>
@@ -80,6 +95,7 @@ export const GET = handle(async request => {
     try { history = JSON.parse(inflateRawSync(Buffer.from(query.get('s'), 'base64url')).toString('utf8')); }
     catch { throw httpError(400, 'bad_state'); }
   }
+  filmTrial(query.get('film') === 'on');
   const messages = (noaTestSet[query.get('set')] || query.getAll('m')).map(m => m.trim()).filter(Boolean);
   if (!messages.length) throw httpError(400, 'no_message');
   const began = Date.now(), turns = [];
@@ -88,7 +104,7 @@ export const GET = handle(async request => {
     const draft = history.filter(t => t.role === 'assistant').findLast(t => t.content.includes(scriptEnd));
     if (message === '{silence}') {
       const started = Date.now();
-      const nudge = await pageNoaReply(history, {nudge:true, model:modelName(query.get('model')),
+      const nudge = await pageNoaReply(history, {nudge:true, model:modelName(query.get('model')), offer:offerName(query.get('offer')),
         draftCode:draft ? sha256(draft.content).slice(0, 10).toUpperCase() : null});
       if (nudge?.text) history.push({role:'assistant', content:nudge.text});
       turns.push({customer:'(עשר דקות בלי תשובה)', noa:nudge?.text || '', engine:nudge?.text ? 'page' : nudge?.skip ? 'closed' : 'none',
@@ -105,8 +121,9 @@ export const GET = handle(async request => {
       if (research.text) said += '\n' + researchMark + research.text;
     }
     history = clean([...history, {role:'user', content:said}]);
-    const {reply, usage, ...rest} = await turn(history, query.get('brain'), modelName(query.get('model')));
+    const {reply, usage, ...rest} = await turn(history, query.get('brain'), modelName(query.get('model')), offerName(query.get('offer')));
     history.push({role:'assistant', content:reply});
+    if (rest.example_film) history.push({role:'assistant', content:exampleCaption});
     turns.push({customer:said, noa:reply, ...rest, ...(named ? {research:research.text ? research.match : research.error} : {}),
       ...(usage ? {cost:usage.cost, cached:usage.prompt_tokens_details?.cached_tokens} : {})});
   }
