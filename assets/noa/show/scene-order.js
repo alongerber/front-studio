@@ -39,6 +39,23 @@ export function sceneWords(data) {
   }
   if (data) sceneTotal(data.amount);
 }
+// The first thing on the payment page is the customer's own film: its name, their name, and its first frame.
+export function ownFilm(film, scene) {
+  const hero = document.querySelector('.pay-hero');
+  if (!film || !hero || hero.querySelector('.pay-film')) return;
+  const line = document.createElement('p');
+  line.className = 'pay-film';
+  line.textContent = [film.business, film.title && '״' + film.title + '״'].filter(Boolean).join(' · ');
+  if (line.textContent) el('heading').before(line);
+  if (!film.picture) return;
+  const picture = Object.assign(new Image(), {alt:'', decoding:'async'});
+  picture.onload = () => {
+    document.documentElement.classList.add('own-film');
+    if (scene) { picture.className = 'pay-frame'; hero.prepend(picture); }
+    else document.querySelector('.pay-noa').replaceChildren(picture);
+  };
+  picture.src = film.picture;
+}
 // One tick, never ticked in advance, with the new total in sight before anything is paid.
 export function sceneExtra(data, form) {
   if (!data.extra || form.elements.extra) return;

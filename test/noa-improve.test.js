@@ -7,7 +7,7 @@ import { GET as daily } from '../api/cron/noa-daily.js';
 import { approvalKind, approvalHelp } from '../lib/noa-warm.js';
 import { pageText, pageStatus, pageVoice, scriptPlan, scriptShapes, scriptClosings } from '../lib/noa-page.js';
 import { scriptEnd } from '../lib/noa-warm.js';
-import { businessNamed, researchNote, researchMark, researchUnsure, researchBrief } from '../lib/noa-research.js';
+import { businessNamed, researchNote, researchMark, researchUnsure, researchNone, researchBrief } from '../lib/noa-research.js';
 import { funnelNumbers, funnelText, sendDailyFunnel } from '../lib/noa-daily.js';
 
 const site='היי נועה, הגעתי מהמודעה דרך האתר (ב). העסק שלי: מוסך האחים כהן';
@@ -126,9 +126,10 @@ test('the business named in the opening line is looked up once, and Noa is told 
   await say(site,a,'first-msg');
   const note=researchMark+'נמצא ב־3 מקורות: מוסך בחיפה שמתמחה במיזוג לרכב, פעיל מאז 1998.';
   assert.equal(await lastIn(),site+'\n'+note);
-  // One search, for the name alone, run by the gateway; the model is told what counts as a finding.
+  // One call, run by the gateway, with three searches of the name: exact, plain, and aimed at the directories.
+  // The model is told what counts as a finding.
   assert.equal(searches.length,1);
-  assert.deepEqual(searches[0].tools,[{type:'vercel:perplexity_search',config:{query:'מוסך האחים כהן',max_results:6}}]);
+  assert.deepEqual(searches[0].tools,[{type:'vercel:perplexity_search',config:{query:['"מוסך האחים כהן"','מוסך האחים כהן עסק','מוסך האחים כהן טלפון כתובת'],max_results:6}}]);
   assert.equal(searches[0].tool_choice,'required');
   assert.equal(searches[0].messages[0].content,researchBrief);
   assert.ok(pageCalls.at(-1).messages.filter(m=>m.role==='user').at(-1).content.endsWith(note));
@@ -142,14 +143,15 @@ test('the business named in the opening line is looked up once, and Noa is told 
   assert.equal(searches.length,1);
 });
 
-test('one site, several businesses or nothing: Noa hears that it is uncertain, or nothing at all',async()=>{
+test('one site, several businesses or nothing: Noa hears that it is uncertain, or that nothing was found',async()=>{
   process.env.NOA_RESEARCH='on';
   found=()=>({match:'found',facts:'מספרה בנשר.',sources:1});
   await say(site);
   assert.equal(await lastIn(),site+'\n'+researchMark+researchUnsure+'מספרה בנשר.');
+  // Nothing found is told to her as well, so that she can say she looked and ask for the town or the field.
   found=()=>({match:'nothing',facts:'',sources:0});
   await say(site,b);
-  assert.equal(await lastIn(b),site);
+  assert.equal(await lastIn(b),site+'\n'+researchMark+researchNone+'חיפוש ברשת על ״מוסך האחים כהן״ לא העלה עסק מתאים.');
   found=()=>Response.json({error:'down'},{status:503});
   await say(site,'972500008303');
   assert.equal(await lastIn('972500008303'),site);

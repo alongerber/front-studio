@@ -1,6 +1,6 @@
 import { showProduction } from './portal.js';
 import { showWorkshop } from './workshop.js';
-import { sceneWords, sceneExtra, sceneTotal } from './scene-order.js?v=2';
+import { sceneWords, sceneExtra, sceneTotal, ownFilm } from './scene-order.js?v=3';
 const F = window.FRONT;
 const el = id => document.getElementById(id);
 const form = el('details');
@@ -95,6 +95,7 @@ function showOrder(data,own) {
     if (v) form.elements[k].value = v;
   }
   if (scene) sceneExtra(data, form);
+  ownFilm(data.film, scene);
   say('');
   ready = true;
   if (tapped) toOpenStep();
