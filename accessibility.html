@@ -45,5 +45,15 @@ p,li{color:var(--ink2)}ul{padding-inline-start:22px;display:grid;gap:6px}
 
 <p style="margin-top:40px"><a href="/">חזרה לדף הבית</a></p>
 </main>
+<script>
+// Whoever came from a page Noa sent in a chat goes back to that chat, not to the site, which sells other films at other prices.
+const query = new URLSearchParams(location.search);
+if (query.get('from') === 'film') {
+  const chat = 'https://wa.me/972559501280';
+  document.querySelectorAll('a[href="/"]').forEach(link => {link.href = chat; if (!link.classList.contains('brand')) link.textContent = 'חזרה לוואטסאפ';});
+  document.querySelectorAll('a[href^="/?help="]').forEach(link => {link.href = chat; link.textContent = 'לדווח על בעיית נגישות בוואטסאפ';});
+  document.querySelectorAll('a[href="/terms"]').forEach(link => {link.href = query.get('offer') === 'noa' ? '/terms?from=film&offer=noa#noa' : '/terms?from=film&offer=scene#scene';});
+}
+</script>
 </body>
 </html>

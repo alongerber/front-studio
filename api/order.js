@@ -3,6 +3,7 @@
 import {activeNoa,portal} from '../lib/noa-portal.js';
 import { siteChannel } from '../lib/noa-channel.js';
 import { cfg, catalogProduct } from '../lib/config.js';
+import { sceneView } from '../lib/noa-scene-order.js';
 import { json, handle, readJson, clientIp, clip, isUuid, httpError } from '../lib/util.js';
 import { createOrder, ownedOrder, publicOrder, rateLimit, attachAgentLink } from '../lib/store.js';
 
@@ -37,5 +38,5 @@ export const POST = handle(async (request) => {
 export const GET = handle(async (request) => {
   const url = new URL(request.url);
   const o = await ownedOrder(url.searchParams.get('order_id'), request.headers.get('x-order-token'));
-  return json({ ok: true, order: {...publicOrder(o),...(activeNoa(o)?{portal:await portal(o)}:{})} });
+  return json({ ok: true, order: {...publicOrder(o),...sceneView(o),...(activeNoa(o)?{portal:await portal(o)}:{})} });
 });

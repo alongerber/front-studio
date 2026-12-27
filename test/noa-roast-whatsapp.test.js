@@ -80,12 +80,12 @@ test('the roast opening line gets the roast page, and the payment link only afte
   model=()=>page({message:'יש זמן. 590 ₪ לכל החבורה. הצחיק? כתוב לי ״מאשר״ והקישור אצלך.'});
   await say('ב־12 לפברואר');
   const before=await noaLaunchPlacesLeft(), approved=await say('מאשר');
-  assert.match(approved,/^590 ₪ לכל החבורה\.\n\S+\/noa-order\?offer=roast#w=\S+\nהרוסט המלא נבנה על הטעימה שאישרת\.$/u);
+  assert.match(approved,/^590 ₪ לכל החבורה\.\n\S+\/noa-order#w=[^\s&]+&offer=roast\nהרוסט המלא נבנה על הטעימה שאישרת\.$/u);
   assert.doesNotMatch(approved,/עסק|990/u);
   assert.equal(await noaLaunchPlacesLeft(),before);
   assert.equal(before,cfg.noa.launchBusinessLimit);
 
-  const token=approved.match(/#w=([^\s]+)/u)[1];
+  const token=approved.match(/#w=([^\s&]+)/u)[1];
   const opened=(await req(redeem,'/api/whatsapp/checkout',{token,product:'noa_590'})).data;
   assert.equal(opened.order.offer,'roast');
   assert.equal(opened.order.brief.approved_script,taste);
