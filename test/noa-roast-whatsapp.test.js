@@ -106,7 +106,7 @@ test('the business conversation is unchanged, and its order says nothing of a ro
 });
 
 test('a groom’s name is never searched on the web, and his taste goes out in words, not as a picture',async()=>{
-  Object.assign(process.env,{NOA_RESEARCH:'on',NOA_SCRIPT_IMAGE:'on'});
+  Object.assign(process.env,{NOA_RESEARCH:'on',NOA_SCRIPT_IMAGE:'on',NOA_CLOSE:'on',NOA_FRAMES:'on'});
   try {
     let searches=0; const answered=globalThis.fetch;
     globalThis.fetch=async(url,opts)=>{ if (String(opts?.body||'').includes('perplexity_search')) searches++; return answered(url,opts); };
@@ -120,7 +120,13 @@ test('a groom’s name is never searched on the web, and his taste goes out in w
     assert.equal(pageCalls.length,calls+1);
     assert.ok(sent.every(message=>message.type==='text'));
     assert.match(pageCalls.at(-1).messages[1].content,/lookup לא בשימוש/u);
-  } finally { process.env.NOA_RESEARCH='off'; process.env.NOA_SCRIPT_IMAGE='off'; }
+    assert.doesNotMatch(pageCalls.at(-1).messages[1].content,/look: ארבעה/u);
+    assert.equal(pageCalls.at(-1).response_format.json_schema.schema.properties.look,undefined);
+    model=()=>page({message:'יש זמן. 590 ₪ לכל החבורה. כתוב לי ״מאשר״ והקישור אצלך.'});
+    await say('ב־12 לפברואר');
+    // The words over the payment button are written for films of a business; a roast keeps its own line.
+    assert.match(await say('מאשר'),/^590 ₪ לכל החבורה\.\n\S+&offer=roast\n/u);
+  } finally { process.env.NOA_RESEARCH='off'; process.env.NOA_SCRIPT_IMAGE='off'; delete process.env.NOA_CLOSE; delete process.env.NOA_FRAMES; }
 });
 
 test('when she cannot answer, the older engine never speaks to a groom’s friend about a business',async()=>{

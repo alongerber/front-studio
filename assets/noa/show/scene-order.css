@@ -45,3 +45,13 @@ html.scene #extra-total { margin: -6px 0 0; font-weight: 800; font-size: 1.2rem;
 }
 html.scene.pay .pay-next { margin: 14px 0 0; color: var(--cream-dim); font-size: 1.05rem; line-height: 1.5; }
 html.scene.pay-off .pay-next, html.scene:not(.pay) .pay-next { display: none; }
+/* The customer's own first frame, in place of the general picture. */
+.pay-film { margin: 0 0 10px; font-size: 1.2rem; font-weight: 700; }
+html:not(.pay) :is(.pay-film, .pay-frame) { display: none; }
+html.scene.pay .pay-film { color: #f4c430; }
+html.scene.own-film.pay .pay-hero { background: var(--bottle); padding-inline-start: 0; min-height: 100vh; min-height: 100svh; }
+html.scene.pay .pay-frame { position: absolute; inset: 0; width: 100%; height: 78%; object-fit: cover; object-position: 50% 22%; -webkit-mask-image: linear-gradient(#000 52%, transparent); mask-image: linear-gradient(#000 52%, transparent); }
+html.scene.own-film.pay header .nav { padding-inline-start: 20px; }
+html.scene.own-film.pay #heading { font-size: clamp(2.5rem, 11.5vw, 4.4rem); }
+/* A shop sign in the picture must not fight with the name at the top. */
+html.scene.own-film.pay header { background: linear-gradient(rgba(12, 12, 10, .78), rgba(12, 12, 10, .4) 60%, transparent); }
