@@ -8,7 +8,7 @@ import { isNoContact, isOptOut, handoffReason, isPlainYes, approvalKind, launchP
 import { exampleCaption } from '../lib/noa-film-page.js';
 import { addressLine, customerIs, readScene, sceneAfterLink, sceneApproved, scenePrice } from '../lib/noa-scene.js';
 import { closeEnabled, linkWords } from '../lib/noa-close.js';
-import { drawFrames, scriptBeats } from '../lib/noa-frames.js';
+import { drawFrames, frameBytes, saveFrames, scriptBeats } from '../lib/noa-frames.js';
 import { warmState } from '../lib/noa-warm-core.js';
 import { pacingPlan } from '../lib/noa-delay.js';
 import { linkIn, linkName, linkNoteText } from '../lib/noa-reading.js';
@@ -102,17 +102,21 @@ export const GET = handle(async request => {
     try { history = JSON.parse(inflateRawSync(Buffer.from(query.get('s'), 'base64url')).toString('utf8')); }
     catch { throw httpError(400, 'bad_state'); }
   }
+  if (query.get('look')) {
+    const kept = 'sandbox:' + query.get('look');
+    if (query.has('n')) return new Response(await frameBytes(kept, Number(query.get('n'))), {headers:{'content-type':query.get('n') === '0' ? 'image/jpeg' : 'image/webp'}});
+    return new Response('<!doctype html><title>frames</title><body style="margin:0;background:#000">' + [1, 2, 3, 4].map(n => `<img src="?look=${encodeURIComponent(query.get('look'))}&n=${n}" style="height:985px">`).join(''), {headers:{'content-type':'text/html; charset=utf-8'}});
+  }
   // ?draw=1&s=<state>: the pictures of the last script of that chat, as a thumbnail, with what they took.
   if (query.get('draw')) {
     const {default:sharp} = await import('sharp');
     const body = history.findLast(t => t.role === 'assistant' && t.content.includes(scriptEnd))?.content;
     const scene = readScene(body), film = scene ? {kind:'scene', ...scene} : {kind:'noa', business:query.get('name') || '', look:query.getAll('look'),
       beats:scriptBeats(bareScript(body.split(scriptEnd, 1)[0])).map(lines => lines.join(' '))};
+    if (modelName(query.get('pm'))) process.env.NOA_FRAMES_MODEL = query.get('pm');
     const drawing = Date.now(), {parts, lettered, usage, seen} = await drawFrames(film);
-    // &view=1: the same pictures at full size, to be looked at in a browser.
-    if (query.get('view')) return new Response('<!doctype html><title>frames</title><body style="margin:0;background:#000;color:#fff;font:14px sans-serif">' +
-      parts.map((part, i) => `<img src="data:image/${i ? 'webp' : 'jpeg'};base64,${part.toString('base64')}" style="height:${i ? 780 : 300}px;margin:2px">`).join('') +
-      `<p>${Date.now() - drawing} ms, lettered ${lettered}, ${JSON.stringify(usage.map(u => u?.output_tokens))}, ${seen.join(' | ')}</p>`, {headers:{'content-type':'text/html; charset=utf-8', 'cache-control':'no-store'}});
+    // &keep=<name>: kept in the sandbox's own store, to be looked at in a browser with ?look=<name>.
+    if (query.get('keep')) { await saveFrames('sandbox:' + query.get('keep'), parts); return json({ms:Date.now() - drawing, lettered, seen, usage}); }
     const tiles = await Promise.all(parts.slice(1).map(part => sharp(part).resize(110).toBuffer()));
     const high = (await sharp(tiles[0]).metadata()).height;
     const thumb = await sharp({create:{width:440, height:high, channels:3, background:'#000'}}).composite(tiles.map((input, i) => ({input, left:330 - i * 110, top:0}))).webp({quality:38}).toBuffer();
