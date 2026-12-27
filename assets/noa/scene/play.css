@@ -46,6 +46,7 @@
 .gets{list-style:none;margin:0;padding:0;border-top:1px solid #39332c}
 .gets li{padding:14px 0;border-bottom:1px solid #39332c;font-size:1.22rem;font-weight:600;line-height:1.35;text-wrap:pretty}
 .sum{display:flex;align-items:baseline;gap:16px;margin-top:34px;font-weight:900;font-size:clamp(4.4rem,24vw,7.4rem);line-height:.9;letter-spacing:-.055em;color:var(--coral)}
+.sum>*{white-space:nowrap}
 .sum s{order:2;font-size:.34em;letter-spacing:-.02em;color:var(--dim);font-weight:700}
 .sum-note{margin-top:12px;color:var(--dim)}
 .calm{margin-top:26px;font-size:1.35rem;font-weight:700;line-height:1.36;text-wrap:pretty}
