@@ -40,12 +40,13 @@ async function turn(history, brain, model, offer = 'business') {
     const draft = sent.findLast(t => t.content.includes(scriptEnd));
     const code = draft ? sha256(draft.content).slice(0, 10).toUpperCase() : null;
     const lastIsDraft = !!draft && draft === sent.at(-1);
-    if (code && (approvedDraftCode(latest.content) === code || approvalKind(latest.content) === 'explicit' || (lastIsDraft && approvalKind(latest.content))))
+    if (code && (approvedDraftCode(latest.content) === code || approvalKind(latest.content) === 'explicit' || (lastIsDraft && approvalKind(latest.content)))) {
       if (closeEnabled()) {
         const words = await linkWords(history, {offer, address:offer === 'scene' ? addressLine(customerIs(history)).replace(/ מילת האישור:.*$/u, '') : 'בלשון שהלקוח כתב בה על עצמו. כשלא ברור, בלשון זכר.'});
         if (words) return {reply:words + '\n\n' + (offer === 'scene' ? scenePrice() + ' ₪, מחיר סופי' : launchPriceText) + ', בכרטיס אשראי או בפייפאל.\nמוכן עד 7 ימי עסקים, כולל סבב תיקונים אחד.\n' + cfg.siteUrl + '/noa-order#w=sandbox' + (offer === 'scene' ? '&offer=scene' : ''), script:false, engine:'link words'};
       }
       return offer === 'scene' ? {reply:sceneApproved(scenePrice()) + '.\n' + cfg.siteUrl + '/noa-order#w=sandbox&offer=scene\n' + sceneAfterLink, script:false, engine:'code'} : {reply:launchPriceText + '.\n' + cfg.siteUrl + '/noa-order#w=sandbox\nהתסריט שאישרת הוא זה שנפיק.', script:false, engine:'code'};
+    }
     const started = Date.now();
     const result = await pageNoaReply(history, {draftCode:code, model, offer});
     if (result) return {reply:result.text, script:result.script, engine:'page', ...(result.review.film ? {film:result.review.film} : {}), model:result.model, usage:result.usage,
