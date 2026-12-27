@@ -130,7 +130,7 @@ test('a customer from the thief film gets her other page, the scene, 390 and a p
   assert.match(text, /— התסריט —[\s\S]*\*מזרני שנ״צ\*\n\*״הוא עוד מתלבט״\*[\s\S]*שנייה 14[\s\S]*״מאשרים״/u);
   const places = await noaLaunchPlacesLeft();
   const approved = await say('מאשרים');
-  assert.match(approved, /^390 ₪, מחיר סופי\.\n\S+\/noa-order#w=[^\s&]+&offer=scene\nהתסריט שאושר הוא מה שנפיק\.$/u);
+  assert.match(approved, /^390 ₪, מחיר סופי, בכרטיס אשראי או בפייפאל\.\n\S+\/noa-order#w=[^\s&]+&offer=scene\nשם, מייל ותשלום, וזה כל מה שנשאר\. התסריט שאושר נכנס מיד להפקה, והסרטון מוכן עד 7 ימי עסקים, כולל סבב תיקונים אחד\.$/u);
   assert.equal(await noaLaunchPlacesLeft(), places);
   const opened = await open(approved);
   assert.equal(opened.order.offer, 'scene');
@@ -217,6 +217,25 @@ test('a reminder continues the same offer', async () => {
   assert.equal((await remindQuietNoaChats()).sent, 1);
   assert.equal(calls.at(-1).name, 'noa_scene_reply');
   assert.match(await say('מאשרים'), /^390 ₪/u);
+});
+
+test('the day after a script she writes once more, once, in waking hours, and only to who did not pay', async t => {
+  await toScript();
+  const quiet = "UPDATE wa_messages SET created_at=created_at-interval '20 hours'", away = "UPDATE wa_chats SET last_inbound_at=last_inbound_at-interval '20 hours'";
+  await sql(quiet); await sql(away);
+  model = () => film({message:'השליח עוד ישן על המזרן. ממשיכים, משנים משהו, או עוזבים?'});
+  const { nextDayHours } = await import('../lib/whatsapp.js');
+  assert.equal(nextDayHours(new Date('2026-12-28T07:00:00Z')), true);
+  for (const closed of ['2026-12-28T06:30:00Z','2026-12-28T19:00:00Z','2027-01-01T14:00:00Z','2027-01-02T10:00:00Z']) assert.equal(nextDayHours(new Date(closed)), false);
+  assert.equal(nextDayHours(new Date('2027-01-02T17:30:00Z')), true);
+  // The database keeps its own clock; only the hour of the day is moved.
+  const noon = new Date(); noon.setUTCHours(10, 0, 0, 0); while ([5, 6].includes(noon.getUTCDay())) noon.setUTCDate(noon.getUTCDate() + 1);
+  const hours = Intl.DateTimeFormat.prototype.formatToParts;
+  t.mock.method(Intl.DateTimeFormat.prototype, 'formatToParts', function () { return hours.call(this, noon); });
+  assert.deepEqual(await remindQuietNoaChats(), {checked:1, sent:1});
+  assert.match(calls.at(-1).messages.map(x => typeof x.content === 'string' ? x.content : JSON.stringify(x.content)).join('\n'), /עבר יום מאז שהלקוח כתב/u);
+  await sql("UPDATE wa_messages SET created_at=created_at-interval '20 minutes'");
+  assert.deepEqual(await remindQuietNoaChats(), {checked:0, sent:0});
 });
 
 test('the extra is one tick, off until ticked, and what is charged is the total that was shown', async () => {
