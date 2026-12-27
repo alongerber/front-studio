@@ -148,9 +148,9 @@ export const GET = handle(async request => {
     const scene = readScene(body), film = scene ? {kind:'scene', ...scene} : {kind:'noa', business:query.get('name') || '', look:query.getAll('look'),
       beats:quarters(bareScript(body.split(scriptEnd, 1)[0])).map(lines => lines.join(' '))};
     if (modelName(query.get('pm'))) process.env.NOA_FRAMES_MODEL = query.get('pm');
-    // &pq=<quality> and &pl=real: a trial of another quality or another look, for this drawing only.
-    for (const [key, name, allowed] of [['pq', 'NOA_FRAMES_QUALITY', ['low', 'medium', 'high', 'auto']], ['pl', 'NOA_FRAMES_LOOK', ['real']]])
-      if (allowed.includes(query.get(key))) process.env[name] = query.get(key); else delete process.env[name];
+    else delete process.env.NOA_FRAMES_MODEL;
+    // &pq=<quality>: a trial of another quality, for this drawing only.
+    if (['low', 'medium', 'high', 'auto'].includes(query.get('pq'))) process.env.NOA_FRAMES_QUALITY = query.get('pq'); else delete process.env.NOA_FRAMES_QUALITY;
     const drawing = Date.now(), {parts, lettered, usage, seen, raw} = await drawFrames(film);
     // &keep=<name>: kept in the sandbox's own store, to be looked at in a browser with ?show=<name>.
     if (query.get('keep')) { await saveFrames('sandbox:' + query.get('keep'), parts); return json({ms:Date.now() - drawing, lettered, seen, raw, usage}); }
