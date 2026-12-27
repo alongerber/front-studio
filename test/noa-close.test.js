@@ -281,7 +281,7 @@ test('the pictures follow the script: the place, the hour and each frame come fr
   const prompt = drawings[0].prompt;
   assert.match(prompt, /Where and when: A dark bedroom at two at night/u); assert.match(prompt, /Light and mood: A bedside lamp/u);
   assert.match(prompt, /Top right frame \(first\): Noa sits on the edge of a bed, a wall calendar above her\. She is saying: /u);
-  assert.match(prompt, /never as artwork/u); assert.match(prompt, /מזרני שנ״צ/u); assert.match(prompt, /fully dressed, also at home and in bed/u);
+  assert.match(prompt, /never as artwork/u); assert.match(prompt, /מזרני שנ״צ/u); assert.match(prompt, /fully dressed, also at home and in bed/u); assert.match(prompt, /never shown with a face: only their hands at work, or their back/u);
   assert.doesNotMatch(prompt, /at the place of this business/u);
   const kept = (await sql(`SELECT noa_sales_review FROM wa_messages WHERE direction='out' AND noa_sales_review ? 'frames_brief'`))[0].noa_sales_review.frames_brief;
   assert.equal(kept.frames.length, 4); assert.equal(kept.place, undefined);
