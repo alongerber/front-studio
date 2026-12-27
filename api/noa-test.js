@@ -12,6 +12,8 @@ import { warmState } from '../lib/noa-warm-core.js';
 import { pacingPlan } from '../lib/noa-delay.js';
 import { linkIn, linkName, linkNoteText } from '../lib/noa-reading.js';
 import { businessNamed, researchNoteText, researchMark, researchEnabled } from '../lib/noa-research.js';
+import { cardEnabled, scriptBeats, scriptCard } from '../lib/noa-card.js';
+import sharp from 'sharp';
 
 // Preview-only sandbox for Alon to chat with the new Noa.
 // No WhatsApp sends or payments. Disabled in production.
@@ -43,8 +45,24 @@ async function turn(history, brain, model, offer = 'business') {
       return offer === 'roast' ? {reply:roastPriceText + '.\n' + cfg.siteUrl + '/noa-order#w=sandbox&offer=roast\n' + roastApprovedText, script:false, engine:'code'}
         : offer === 'scene' ? {reply:sceneApproved(scenePrice()) + '.\n' + cfg.siteUrl + '/noa-order#w=sandbox&offer=scene\n' + sceneAfterLink, script:false, engine:'code'} : {reply:launchPriceText + '.\n' + cfg.siteUrl + '/noa-order#w=sandbox\nהתסריט שאישרת הוא זה שנפיק.', script:false, engine:'code'};
     const started = Date.now();
-    const result = await pageNoaReply(history, {draftCode:code, model, offer});
+    // As on WhatsApp: when she asks for a search it runs, and its line goes under the customer's last words.
+    let looked = null;
+    const lookUp = offer === 'business' && researchEnabled() && !latest.content.includes(researchMark) ? async asked => {
+      const found = await researchNoteText(asked);
+      looked = {asked, ...(found.text ? {match:found.match, note:found.text} : {error:found.error})};
+      if (found.text) latest.content += '\n' + researchMark + found.text;
+      return found.text || null;
+    } : null;
+    const result = await pageNoaReply(history, {draftCode:code, model, offer, lookUp});
+    // The picture she would send, drawn here only to be measured.
+    let card = null;
+    if (result?.script && result.picture?.beats?.length && cardEnabled()) {
+      const began = Date.now();
+      card = await scriptCard(result.picture).then(c => ({name:result.picture.business, rows:result.picture.beats.length, columns:c.columns, height:c.height, bytes:c.data.length, ms:Date.now() - began}),
+        error => ({error:error?.message || 'failed'}));
+    }
     if (result) return {reply:result.text, script:result.script, engine:'page', model:result.model, usage:result.usage,
+      ...(looked ? {looked} : {}), ...(result.screen?.length ? {screen:result.screen} : {}), ...(card ? {card} : {}),
       ms:Date.now() - started, ...(code ? {draft_code:code} : {}), ...(result.scene ? {scene:result.scene} : {}), ...(result.example ? {example_film:true} : {}), ...(result.ownerNote ? {owner_note:result.ownerNote} : {})};
     // The older engine knows only her own film: no answer is better than an answer about another offer.
     if (offer !== 'business') return {reply:'', script:false, engine:'none'};
@@ -90,8 +108,17 @@ export const GET = handle(async request => {
     const url = linkIn(query.get('read'));
     return json({link:url ? linkName(url) : null, ...(url ? await linkNoteText(url) : {error:'no_address'})});
   }
-  // ?research=<name>: what Noa would be told about a business a customer named.
-  if (query.get('research')) return json({name:query.get('research').slice(0, 60), ...(await researchNoteText(query.get('research').slice(0, 60)))});
+  // ?research=<name>, or <name | field | town>: what Noa would be told about a business a customer named.
+  if (query.get('research')) return json({name:query.get('research').slice(0, 90), ...(await researchNoteText(query.get('research').slice(0, 90)))});
+  // ?card=1: the picture of a script, drawn on this deployment from a fixed example. No model and no cost: it shows
+  // that the fonts travelled with the function. The small copy is only for looking at.
+  if (query.get('card')) {
+    const began = Date.now();
+    const script = 'נשארת בחוץ?\nבשתיים בלילה, בלי מפתח, כל אחד נהיה מנומס מאוד.\n\nאני מכירה מישהו שכולם מתקשרים אליו בשתיים בלילה.\n\nהמנעולן של חיפה. תתקשר היום, 04-5550123.';
+    const card = await scriptCard({business:'המנעולן של חיפה', beats:scriptBeats(script, ['נועה קרוב למצלמה. על המסך: ״נשארת בחוץ?״', 'נועה נשענת לאחור, חצי חיוך.', 'מסך הסיום: המנעולן של חיפה והלוגו.'])});
+    const small = await sharp(card.data).resize({width:300}).jpeg({quality:55}).toBuffer();
+    return json({width:card.width, height:card.height, columns:card.columns, bytes:card.data.length, ms:Date.now() - began, sharp:sharp.versions.sharp, small:small.toString('base64')});
+  }
   let history = [];
   if (query.get('s')) {
     try { history = JSON.parse(inflateRawSync(Buffer.from(query.get('s'), 'base64url')).toString('utf8')); }

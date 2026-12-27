@@ -14,7 +14,7 @@ import { cfg } from '../lib/config.js';
 const a='972500009101';
 const taste=['עומרי. סיפרו לי שאיתך זה תמיד נגמר על השולחן.','אתה ישן. ליד העוגה. ביום ההולדת שלך.','אנשים עוצמים עיניים כדי להביע משאלה. אתה עצמת ונשארת שם.',
   'והם אומרים שכשאתה מבטיח שאתה כבר בא, אתה עוד במקלחת.','ויש אישה אחת שיודעת את כל זה, ועדיין מוכנה לחכות לך בחופה.'].join('\n');
-const page=(fields={})=>({script:'',message:'',business:'',call_to_action:'',owner_note:'',...fields});
+const page=(fields={})=>({script:'',screen:[],message:'',name:'',business:'',call_to_action:'',owner_note:'',lookup:'',...fields});
 const req=(handler,path,body)=>call(handler,'POST',path,{body});
 let sent, pageCalls, legacyCalls, model, original, seq;
 
@@ -103,6 +103,24 @@ test('the business conversation is unchanged, and its order says nothing of a ro
   await start();
   assert.match(pageCalls.at(-1).messages[0].content,/מסיבה/u);
   assert.equal(pageCalls.at(-1).messages.filter(m=>m.role!=='system').length,1);
+});
+
+test('a groom’s name is never searched on the web, and his taste goes out in words, not as a picture',async()=>{
+  Object.assign(process.env,{NOA_RESEARCH:'on',NOA_SCRIPT_IMAGE:'on'});
+  try {
+    let searches=0; const answered=globalThis.fetch;
+    globalThis.fetch=async(url,opts)=>{ if (String(opts?.body||'').includes('perplexity_search')) searches++; return answered(url,opts); };
+    model=()=>page({message:'עומרי, רשמתי. מה הסיפור?',lookup:'עומרי | חתן | חיפה'});
+    await start();
+    model=()=>page({script:taste,screen:['נועה למצלמה'],message:'מתי המסיבה?',business:'עומרי'});
+    const calls=pageCalls.length;
+    assert.match(await say('נרדם ביום ההולדת שלו ליד העוגה'),/מתי המסיבה\?$/u);
+    assert.equal(searches,0);
+    // A taste may end on the date: she is not sent back to add a request for approval.
+    assert.equal(pageCalls.length,calls+1);
+    assert.ok(sent.every(message=>message.type==='text'));
+    assert.match(pageCalls.at(-1).messages[1].content,/lookup לא בשימוש/u);
+  } finally { process.env.NOA_RESEARCH='off'; process.env.NOA_SCRIPT_IMAGE='off'; }
 });
 
 test('when she cannot answer, the older engine never speaks to a groom’s friend about a business',async()=>{
