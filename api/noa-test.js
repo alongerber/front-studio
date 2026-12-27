@@ -14,6 +14,7 @@ import { pacingPlan } from '../lib/noa-delay.js';
 import { linkIn, linkName, linkNoteText } from '../lib/noa-reading.js';
 import { businessNamed, researchNoteText, researchMark, researchEnabled } from '../lib/noa-research.js';
 import { cardEnabled, scriptBeats, scriptCard } from '../lib/noa-card.js';
+import { filmBrief } from '../lib/noa-frames-brief.js';
 import sharp from 'sharp';
 
 // Preview-only sandbox for Alon to chat with the new Noa.
@@ -151,9 +152,14 @@ export const GET = handle(async request => {
     else delete process.env.NOA_FRAMES_MODEL;
     // &pq=<quality>: a trial of another quality, for this drawing only.
     if (['low', 'medium', 'high', 'auto'].includes(query.get('pq'))) process.env.NOA_FRAMES_QUALITY = query.get('pq'); else delete process.env.NOA_FRAMES_QUALITY;
+    // As in production: the brief for this script is written first, from the script and the conversation. &brief=off draws without it.
+    // &place=<what is already known of the place>: no search is made. &search=off: none either, and nothing is known.
+    if (query.get('search') === 'off') process.env.NOA_FRAMES_SEARCH = 'off'; else delete process.env.NOA_FRAMES_SEARCH;
+    const brief = !scene && query.get('brief') !== 'off' ? await filmBrief({...film, screen:query.getAll('screen'), chat:history, place:query.get('place') || ''}) : null;
+    if (brief) film.brief = brief;
     const drawing = Date.now(), {parts, lettered, usage, seen, raw} = await drawFrames(film);
     // &keep=<name>: kept in the sandbox's own store, to be looked at in a browser with ?show=<name>.
-    if (query.get('keep')) { await saveFrames('sandbox:' + query.get('keep'), parts); return json({ms:Date.now() - drawing, lettered, seen, raw, usage}); }
+    if (query.get('keep')) { await saveFrames('sandbox:' + query.get('keep'), parts); return json({ms:Date.now() - drawing, lettered, seen, raw, usage, brief}); }
     const tiles = await Promise.all(parts.slice(1).map(part => sharp(part).resize(110).toBuffer()));
     const high = (await sharp(tiles[0]).metadata()).height;
     const thumb = await sharp({create:{width:440, height:high, channels:3, background:'#000'}}).composite(tiles.map((input, i) => ({input, left:330 - i * 110, top:0}))).webp({quality:38}).toBuffer();
