@@ -7,14 +7,15 @@
   'use strict';
   var F = window.FRONT = window.FRONT || {};
   var meta = document.querySelector('meta[name="front-build"]');
-  var noaOrder = document.body && document.body.dataset.offer === 'noa-order';
+  var noaThree = document.body && document.body.dataset.offer === 'noa-three';
+  var noaOrder = noaThree || (document.body && document.body.dataset.offer === 'noa-order');
   var noaLanding = document.body && document.body.dataset.offer === 'noa';
   var noaOffer = noaOrder || noaLanding;
   var entryParams = new URLSearchParams(location.search);
   var noaTest = noaOffer && (entryParams.get('test') === '1' || entryParams.get('utm_source') === 'qa');
   var CFG = F.CFG = {
     pixel: '', clarity: noaLanding ? 'znr64nlhwh' : 'xdrn5fa9p1', agent: '',   // pixel and agent are set only by the server (/api/config)
-    version: meta ? meta.content : 'v5', wa: '', price: noaOffer ? 590 : 1290, product: noaOffer ? 'noa_590' : 'ad_1290'
+    version: meta ? meta.content : 'v5', wa: '', price: noaThree ? 1490 : noaOffer ? 590 : 1290, product: noaThree ? 'noa_three' : noaOffer ? 'noa_590' : 'ad_1290'
   };
 
   /* ── small utils ── */
@@ -270,7 +271,7 @@
   F.api = api;
 
   /* ── orders (created by the server; we only keep id + token) ── */
-  var OK = noaOffer ? 'front_noa_order_v1' : 'front_order_v5';
+  var OK = noaThree ? 'front_noa_three_v1' : noaOffer ? 'front_noa_order_v1' : 'front_order_v5';
   F.order = rd(L, OK);
   // A WhatsApp order is created server-side with consent denied and no attribution.
   // Saving it here is the moment the browser's decided consent (and touches) can reach it;
@@ -304,7 +305,7 @@
     creating.then(function () { creating = null; }, function () { creating = null; });
     return creating;
   };
-  F.resumeUrl = function (o) { o = o || F.order; return location.origin + (noaOrder ? '/noa-order#o=' : '/thanks#o=') + encodeURIComponent(o.order_id) + '&t=' + encodeURIComponent(o.token); };
+  F.resumeUrl = function (o) { o = o || F.order; return location.origin + (noaThree ? '/noa-3#o=' : noaOrder ? '/noa-order#o=' : '/thanks#o=') + encodeURIComponent(o.order_id) + '&t=' + encodeURIComponent(o.token); };
 
   /* ── WhatsApp clicks (Contact = click only, never an optimisation goal) ── */
   document.addEventListener('click', safe(function (e) {
@@ -549,7 +550,7 @@
   // Until the server confirms production we behave as a test environment: Bit stays hidden and refused.
   var cfgReady = null;
   F.config = function () {
-    if (!cfgReady) { cfgReady = api(noaOffer ? '/api/config?product=noa_590' : '/api/config'); cfgReady.catch(function () { cfgReady = null; }); }
+    if (!cfgReady) { cfgReady = api(noaOffer ? '/api/config?product=' + CFG.product : '/api/config'); cfgReady.catch(function () { cfgReady = null; }); }
     return cfgReady;
   };
   F.live = false; F.bitEnabled = false; F.checkoutOpen = false; F.deliveryTime = null;
@@ -598,6 +599,7 @@
     var blockedMessage = function (e) {
       if (!noaOrder) return '';
       if (e && e.message === 'draft_superseded') return 'טיוטה חדשה מחכה בשיחה עם נועה. אשרו אותה כדי לקבל קישור תשלום עדכני.';
+      if (e && e.message === 'already_completed') return 'ההשלמה לשלושה סרטונים כבר שולמה. אין צורך לשלם שוב.';
       if (e && e.message === 'noa_paused') return 'התשלום להזמנות של נועה כרגע בהשהיה. אפשר לכתוב לנועה כדי להמשיך עם הסטודיו.';
       return '';
     };
