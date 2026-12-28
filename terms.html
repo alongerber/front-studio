@@ -54,6 +54,18 @@ p,li{color:var(--ink2)}ul{padding-inline-start:22px;display:grid;gap:6px}
 <li>אישור תשלום וקישור להזמנה נשלחים לאימייל שמסרתם. מסמך חשבונאי נשלח בנפרד.</li>
 </ul>
 </section>
+<section id="three" hidden>
+<h2>שלושה סרטונים עם נועה · 1,490 ₪</h2>
+<ul>
+<li>המחיר הסופי כולל שלושה סרטונים, כ־40 שניות כל אחד, בסט של נועה: תסריט, עריכה, מוזיקה, כתוביות ולוגו קיים אם סיפקתם אותו. מי שכבר שילם 590 ₪ על סרטון אחד משלם 900 ₪ על השניים שמשלימים לשלושה.</li>
+<li>כל תסריט נשלח לאישורכם, וכל סרטון מופק רק אחרי שאישרתם את התסריט שלו.</li>
+<li>עד 7 ימי עסקים למסירה ראשונה. הספירה מתחילה ביום העסקים שאחרי התשלום המאומת. ימי המתנה לחומרים חיוניים שסוכמו, ובהם אישור התסריט, עוצרים את הספירה. מועדי הסרטונים הבאים נקבעים יחד בכתב. מי שמשלים מסרטון אחד: מועד הסרטון הראשון נשאר כפי שנקבע בהזמנה הראשונה.</li>
+<li>כלול סבב הערות מרוכז אחד לכל סרטון, בתוך הכיוון והתסריט שאושרו. טעות שלנו תתוקן במסגרת ההפקה. שינוי כיוון, גרסאות נוספות, הפצה וניהול מדיה מתומחרים בהסכמה נפרדת.</li>
+<li>אחרי התשלום אין ביטול ואין החזר. זכויותיכם לפי הדין נשמרות.</li>
+<li>לאחר התשלום ניתן לפרסם את קובצי הסרטונים בעסק וברשתות, בכפוף לרישיונות החומרים שסוכמו. FRONT תבקש אישור לפני הצגת סרטון בתיק העבודות שלה.</li>
+<li>מסמך חשבונאי נשלח בנפרד על ידי הסטודיו.</li>
+</ul>
+</section>
 <div id="standard-terms"><section id="standard-package"><h2>ההפקה המותאמת של FRONT</h2>
 <ul>
 <li>פרסומת אחת למוצר או לשירות: 1,290 ₪. זה המחיר הסופי, בלי תוספות.</li>
@@ -106,6 +118,10 @@ if (query.get('offer') === 'scene') {
   document.getElementById('scene').hidden = false;
   document.getElementById('standard-terms').hidden = document.getElementById('noa').hidden = document.getElementById('terms-date').hidden = true;
   document.querySelector('h1 + p + p').hidden = true;
+} else if (query.get('offer') === 'three') {
+  document.getElementById('three').hidden = false;
+  document.getElementById('standard-terms').hidden = document.getElementById('noa').hidden = document.getElementById('terms-date').hidden = true;
+  document.querySelectorAll('a[href="/"]').forEach(link => {link.href = '/noa';});
 } else if (fromChat || query.get('offer') === 'noa') {
   document.getElementById('standard-terms').hidden = true;
   document.getElementById('terms-date').textContent = 'עודכן ב־25 בדצמבר 2026';
