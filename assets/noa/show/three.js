@@ -11,6 +11,8 @@ const refused = {
   first_order_changed:'ההזמנה הראשונה השתנתה. אפשר לכתוב לי ונסדר את זה.',
   noa_paused:'התשלום כרגע בהשהיה. אפשר לכתוב לי כדי להמשיך.'
 };
+// ?test=1 shows the page with payment shut, as on the page of one film; #view=rest shows the rest after a first film.
+const test = new URLSearchParams(location.search).get('test') === '1';
 let first = null, own = null, ready = false, tapped = false, busy = false;
 const ref = crypto.randomUUID?.();
 const shekels = amount => Number(amount).toLocaleString('en-US') + '\u00a0₪';
@@ -65,6 +67,12 @@ async function load() {
     const c = await F.config();
     if (c.product !== 'noa_three' || c.currency !== 'ILS') throw Error('closed');
     el('delivery').textContent = [c.delivery_time, 'כלול סבב תיקונים אחד לכל סרטון. מדיה והפצה בנפרד.'].filter(Boolean).join(' ');
+    if (test) {
+      const rest = params.get('view') === 'rest';
+      sum(rest ? Number(c.amount) - 590 : c.amount, rest);
+      cta.disabled = true; form.hidden = false; el('slip').hidden = false; form.querySelector('button').disabled = true;
+      say('זו תצוגת בדיקה. התשלום חסום כאן.'); return;
+    }
     let known = F.order, saved = null;
     if (linked) {
       const opened = await read(linked);
@@ -85,7 +93,7 @@ async function load() {
 }
 form.addEventListener('submit', async event => {
   event.preventDefault();
-  if (busy) return;
+  if (busy || test) return;
   busy = true;
   const button = form.querySelector('button');
   button.disabled = true;
