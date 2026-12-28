@@ -20,6 +20,7 @@ export const POST = handle(async (request) => {
   const blocked = await noaPaymentBlock(o);
   if (blocked) throw httpError(409, blocked);
   if (product.id === cfg.noa.id && (!o.contact?.name || !(o.noa_draft_approved_at ? o.contact?.email : o.contact?.phone) || briefMissing(o.brief).length)) throw httpError(409, 'brief_required');
+  if (product.id === cfg.three.id && !(o.contact?.name && o.contact?.phone && o.contact?.email && o.brief?.business_name)) throw httpError(409, 'brief_required');
   if (o.paid_at) throw httpError(409, 'already_paid');
   await rateLimit('ppcreate:' + o.order_id, 10);
   // Re-use the PayPal order if we already created one and it was never paid.

@@ -408,7 +408,7 @@ function nextAction(r){
   if(w.delay_open) A={t:A.t+' (עיכוב לקוח פתוח)',task:A.task};
   return {t:A.t,task:A.task||late,pri:late?0:2,late:late};
 }
-function who(r){ return (r.product==='noa_590'?(Number(r.amount||590)===590?'נועה · 590 ₪ · ':'מודעת הגנב · '+Number(r.amount)+' ₪ · '):'')+esc(r.name||'בלי שם')+(r.business?' · '+esc(r.business):'')+(r.phone?' · <span dir="ltr">'+esc(r.phone)+'</span>':''); }
+function who(r){ return (r.product==='noa_three'?'שלושה סרטונים · '+Number(r.amount)+' ₪ · ':r.product==='noa_590'?(Number(r.amount||590)===590?'נועה · 590 ₪ · ':'מודעת הגנב · '+Number(r.amount)+' ₪ · '):'')+esc(r.name||'בלי שם')+(r.business?' · '+esc(r.business):'')+(r.phone?' · <span dir="ltr">'+esc(r.phone)+'</span>':''); }
 function stageCell(r){ var w=r.work; if(!w||!w.stage) return '<span class="st-no">—</span>';
   return esc(w.stage_label)+(w.stage_inferred?' <span class="muted">(מוסק)</span>':''); }
 function dueCell(r){ var w=r.work; if(!w||!w.due_current) return '—';
@@ -486,7 +486,7 @@ function openOrder(id){
       (test?'<p class="envbar">הזמנת בדיקה (סביבת '+esc(o.environment)+'). לא לקוח אמיתי, והסכום אינו הכנסה.</p>':'')+
       '<h2>הפעולה הבאה</h2><p style="font-weight:600;margin-bottom:12px">'+(na.late?'<span class="st-bad">באיחור · </span>':'')+esc(na.t)+'</p>'+
       '<div class="kv"><b>לקוח</b><span>'+esc(c.name||'—')+'</span><b>טלפון</b><span dir="ltr">'+esc(c.phone||'—')+'</span><b>אימייל</b><span dir="ltr">'+esc(c.email||'—')+'</span>'+
-      '<b>חבילה</b><span>'+esc(o.product==='noa_590'?'סרטון עם נועה':'הפקת FRONT')+' · '+esc(o.amount)+' ₪</span>'+
+      '<b>חבילה</b><span>'+esc(o.product==='noa_three'?'שלושה סרטונים עם נועה'+(b.three&&b.three.completes?', השלמה להזמנה '+b.three.completes:''):o.product==='noa_590'?'סרטון עם נועה':'הפקת FRONT')+' · '+esc(o.amount)+' ₪</span>'+
       '<b>תשלום</b><span class="'+p[1]+'">'+esc(p[0])+(o.paid_at?' · '+esc(dt(o.paid_at)):'')+'</span>'+
       '<b>אפיון</b><span class="'+bs[1]+'">'+esc(bs[0])+(o.brief_done_at?' · '+esc(dt(o.brief_done_at)):'')+'</span>'+
       '<b>נפתחה</b><span>'+esc(dt(o.created_at))+'</span></div>'+
@@ -533,8 +533,8 @@ function openOrder(id){
       '<h2 style="margin-top:16px">קישור המשך ללקוח</h2><p class="muted">קישור אישי להזמנה הזו בלבד, תקף '+esc(d.link_days||30)+' יום. הפקת קישור לא שולחת מייל, לא משנה תשלום, אפיון או שלב, ולא מבטלת את הקישור המקורי של הלקוח או קישורים קודמים. '+
         'קישורים שהופקו ופעילים: '+liveLinks.length+'.</p>'+
       '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><button class="p" id="lkGo">יצירת קישור המשך ללקוח</button>'+(liveLinks.length?'<button id="lkRev">ביטול הקישורים שהופקו</button>':'')+'<span class="muted" id="lkMsg" role="status"></span></div>'+
-      '<div id="lkOut" hidden style="margin-top:8px;display:grid;gap:6px"><input id="lkUrl" readonly dir="ltr"><div style="display:flex;gap:8px;align-items:center"><button id="lkCopy">העתקה</button><a id="lkOpen" target="_blank" rel="noopener noreferrer"><button type="button">פתיחה בחלון חדש</button></a><span class="muted" id="lkCopied" role="status"></span></div></div>'+
-      '<h2 style="margin-top:16px">'+(o.noa_draft_approved_at?'בריף ותסריט מאושר':'מה הלקוח סיפר (אפיון)')+'</h2><div class="kv">'+(Object.keys(b).length?Object.keys(b).filter(function(key){return !o.noa_draft_approved_at||key!=='promote'||b.promote!==b.approved_script;}).map(function(key){return '<b>'+esc(key==='approved_script'?'התסריט שאושר':BRIEF_LABEL[key]||key)+'</b><span style="white-space:pre-wrap">'+esc(b[key])+'</span>';}).join(''):'<span class="muted">עוד לא נשמרו פרטים</span>')+'</div>'+
+      '<div id="lkOut" hidden style="margin-top:8px;display:grid;gap:6px"><input id="lkUrl" readonly dir="ltr"><div style="display:flex;gap:8px;align-items:center"><button id="lkCopy">העתקה</button><a id="lkOpen" target="_blank" rel="noopener noreferrer"><button type="button">פתיחה בחלון חדש</button></a><span class="muted" id="lkCopied" role="status"></span></div><label id="lkThree" hidden><span></span><input readonly dir="ltr" onfocus="this.select()"></label></div>'+
+      '<h2 style="margin-top:16px">'+(o.noa_draft_approved_at?'בריף ותסריט מאושר':'מה הלקוח סיפר (אפיון)')+'</h2><div class="kv">'+(Object.keys(b).length?Object.keys(b).filter(function(key){return key!=='three'&&(!o.noa_draft_approved_at||key!=='promote'||b.promote!==b.approved_script);}).map(function(key){return '<b>'+esc(key==='approved_script'?'התסריט שאושר':BRIEF_LABEL[key]||key)+'</b><span style="white-space:pre-wrap">'+esc(b[key])+'</span>';}).join(''):'<span class="muted">עוד לא נשמרו פרטים</span>')+'</div>'+
       '<h2 style="margin-top:14px">שיחות עם מיטל</h2>'+(d.awaiting_conversation_data?'<p class="warn">ממתין לנתוני שיחה</p>':'')+(d.conversation_data_missing?'<p class="err">נפתחה שיחה אבל נתוני השיחה לא הגיעו מעל שעה. הפירוט באבחון הטכני.</p>':'')+
       (d.conversations.length?d.conversations.map(function(cv){
         return '<div style="margin-top:8px"><span class="muted">'+esc(dt(cv.started_at||cv.received_at))+' · '+esc(cv.duration_secs)+' שנ׳ · '+esc(cv.user_turns)+' הודעות לקוח</span>'+
@@ -617,6 +617,7 @@ function openOrder(id){
     if($('lkGo')) $('lkGo').onclick=function(){ var bt=this; bt.disabled=true; $('lkMsg').textContent='יוצר קישור…'; $('lkCopied').textContent='';
       api('/api/admin/manage',{action:'issue_link',order_id:o.order_id,request_id:(crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-0000-4000-8000-000000000000')}).then(function(r){
         $('lkUrl').value=r.link; $('lkOpen').href=r.link; $('lkOut').hidden=false;
+        $('lkThree').hidden=!r.three; if(r.three){ $('lkThree').firstChild.textContent='להשלמה לשלושה סרטונים · '+Number(r.three.amount)+' ₪'; $('lkThree').lastChild.value=r.three.link; }
         $('lkMsg').textContent='נוצר קישור, תקף עד '+dt(r.expires_at)+'. הוא לא נשמר בשום מקום מלבד המסך הזה.'; bt.disabled=false;
       },function(e){ bt.disabled=false; $('lkMsg').textContent='לא נוצר קישור ('+e.message+').'; }); };
     if($('lkCopy')) $('lkCopy').onclick=function(){ var v=$('lkUrl').value;
