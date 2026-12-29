@@ -3,6 +3,7 @@
 // which only the order's owner could attach (with the order token); an order id in the request is ignored, so
 // swapping it reveals nothing. Only the payment state and the order number are returned.
 import { json, handle, readJson, sha256, uuid } from '../../lib/util.js';
+import { payWords } from '../../lib/pay-words.js';
 import { orderForLink, paymentState, isLinkKey, rateLimit, serverEvent } from '../../lib/store.js';
 
 export const config = { maxDuration: 10 };
@@ -31,5 +32,5 @@ export const POST = handle(async (request) => {
     return json({ ok: false, payment: 'check_failed', order_id: null, checked_at: checkedAt, instruction: SAY.check_failed });
   }
   if (o) { try { await serverEvent('agent_payment_checked', { eventId: 'agent_payment_checked:' + uuid(), orderId: o.order_id, sessionId: o.session_id, channel: 'elevenlabs', props: { result: payment } }); } catch (e) { console.error('[check_payment event]', e && e.message); } }
-  return json({ ok: true, payment, order_id: o ? o.order_id : null, checked_at: checkedAt, instruction: SAY[payment] });
+  return json({ ok: true, payment, order_id: o ? o.order_id : null, checked_at: checkedAt, instruction: payWords(SAY[payment]) });
 });

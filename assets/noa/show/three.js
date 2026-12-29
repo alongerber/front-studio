@@ -53,7 +53,7 @@ function showOrder(order) {
   document.querySelector('meta[name=theme-color]').content = '#261d1b';
   form.hidden = el('pay').hidden = el('slip').hidden = true;
   el('after').hidden = false;
-  el('heading').textContent = order.refunded ? 'ההזמנה הוחזרה' : order.paid ? 'התשלום התקבל' : 'ממתינים לאישור PayPal';
+  el('heading').textContent = order.refunded ? 'ההזמנה הוחזרה' : order.paid ? 'התשלום התקבל' : F.byCard ? 'ממתינים לאישור התשלום' : 'ממתינים לאישור PayPal';
   el('status').textContent = order.refunded ? 'ההחזר נרשם להזמנה שלך.' : order.paid ? 'התשלום אומת. ממשיכים בוואטסאפ עם התסריטים, וכל סרטון יוצא להפקה אחרי שאישרת את התסריט שלו.' :
     'אחרי שיגיע אישור התשלום אפשר יהיה להתקדם. אין צורך לשלם שוב.';
   el('order-ref').textContent = 'מספר ההזמנה שלך: ' + order.order_id;
@@ -62,15 +62,24 @@ function showOrder(order) {
   el('another').hidden = !order.paid && !order.refunded;
 }
 const read = credentials => F.api('/api/noa/three?order_id=' + encodeURIComponent(credentials.order_id), null, {token:credentials.token});
+// The test view with #pay=card: the card form as a customer meets it, with nothing behind it. Nothing typed there leaves the page.
+function cardSample(amount) {
+  form.hidden = true; el('pay').hidden = false;
+  el('purchase-direction').textContent = 'עסק לדוגמה · ' + el('what').textContent;
+  el('pay-note').textContent = 'הפרטים נשמרו. נשאר רק התשלום.';
+  F.showCard({buttons:el('ppButtons'), order:{order_id:'sample'}, amount, holder:'ישראל ישראלי', test:true}, {}, () => '');
+}
 async function load() {
   try {
     const c = await F.config();
+    F.payWords(c);
     if (c.product !== 'noa_three' || c.currency !== 'ILS') throw Error('closed');
     el('delivery').textContent = [c.delivery_time, 'כלול סבב תיקונים אחד לכל סרטון. מדיה והפצה בנפרד.'].filter(Boolean).join(' ');
     if (test) {
       const rest = params.get('view') === 'rest';
       sum(rest ? Number(c.amount) - 590 : c.amount, rest);
       cta.disabled = true; form.hidden = false; el('slip').hidden = false; form.querySelector('button').disabled = true;
+      if (params.get('pay') === 'card') cardSample(rest ? Number(c.amount) - 590 : c.amount);
       say('זו תצוגת בדיקה. התשלום חסום כאן.'); return;
     }
     let known = F.order, saved = null;
@@ -107,8 +116,8 @@ form.addEventListener('submit', async event => {
     sum(saved.amount, first);
     form.hidden = true; el('pay').hidden = false; el('form-msg').textContent = '';
     el('purchase-direction').textContent = fields.business + ' · ' + el('what').textContent;
-    el('pay-note').textContent = 'הפרטים נשמרו. האישור הסופי לתשלום ניתן בחלון PayPal.';
-    F.renderCheckout({buttons:el('ppButtons'), msg:el('payMsg'), where:() => 'noa_three', order:own, onComplete:() => location.reload()});
+    el('pay-note').textContent = F.byCard ? 'הפרטים נשמרו. נשאר רק התשלום.' : 'הפרטים נשמרו. האישור הסופי לתשלום ניתן בחלון PayPal.';
+    F.renderCheckout({buttons:el('ppButtons'), msg:el('payMsg'), where:() => 'noa_three', order:own, amount:saved.amount, holder:fields.name, onComplete:() => location.reload()});
     el('paytitle').scrollIntoView({block:'nearest'});
   } catch (e) {
     if (refused[e.message]) { stop(refused[e.message]); el('status').scrollIntoView({block:'center'}); }

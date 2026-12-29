@@ -467,8 +467,8 @@
       front_qa: qs.get('utm_source') === 'qa' ? 'true' : 'false', front_link: LINK, anonymous_id: ids.anonymous_id || '', session_id: ids.session_id || '', order_id: F.order && linkOrder ? F.order.order_id : '', site_version: CFG.version,
       // What the agent may offer. Until the server confirms production: PayPal sandbox only, never Bit.
       payment_methods: !F.checkoutOpen ? 'ההזמנה עוד לא פתוחה לתשלום. אל תפעילי open_payment; לשאלה או לבעיה הפעילי open_support (טופס עזרה).'
-        : F.live ? 'פייפאל (גם בכרטיס אשראי בלי חשבון)' + (F.bitEnabled ? ' או ביט' : '')
-        : 'סביבת בדיקה: רק תשלום בדיקה בפייפאל, בלי כסף אמיתי. אין ביט.'
+        : F.live ? (F.byCard ? 'כרטיס אשראי, בתוך האתר' : 'פייפאל (גם בכרטיס אשראי בלי חשבון)') + (F.bitEnabled ? ' או ביט' : '')
+        : F.byCard ? 'סביבת בדיקה: רק תשלום בדיקה בכרטיס, בלי כסף אמיתי. אין ביט.' : 'סביבת בדיקה: רק תשלום בדיקה בפייפאל, בלי כסף אמיתי. אין ביט.'
     });
     var w = document.createElement('elevenlabs-convai');
     w.setAttribute('agent-id', CFG.agent); w.setAttribute('default-expanded', 'true');
@@ -554,10 +554,19 @@
     return cfgReady;
   };
   F.live = false; F.bitEnabled = false; F.checkoutOpen = false; F.deliveryTime = null;
+  // Who clears the card. Words that name PayPal give way to the ones beside them once the server says it is SUMIT.
+  F.byCard = false;
+  F.payWords = function (c) {
+    F.byCard = !!c && c.payment_provider === 'sumit';
+    if (!F.byCard) return;
+    document.documentElement.classList.add('pay-by-card');
+    document.querySelectorAll('[data-by-card]').forEach(function (e) { e.textContent = e.getAttribute('data-by-card'); });
+  };
   function markEnv() {
     F.config().then(function (c) {
       F.live = c.test_mode === false && c.environment === 'production';
       F.checkoutOpen = c.checkout_open === true;
+      F.payWords(c);
       F.bitEnabled = F.live && c.bit_enabled === true && /^972[0-9]{8,9}$/.test(c.bit_phone || '');
       CFG.wa = F.bitEnabled ? c.bit_phone : '';
       document.documentElement.classList.toggle('env-bit', F.bitEnabled);
@@ -592,6 +601,50 @@
     ppReady.catch(function () { ppReady = null; });
     return ppReady;
   }
+  /* ── the same checkout by card, inside our own page (SUMIT). Everything about the card itself is in pay-card.js. ── */
+  var cardReady = null, cardShown = null, PAY_CARD = '?v=1';
+  function loadCard() {
+    if (!cardReady) {
+      cardReady = new Promise(function (res, rej) {
+        var css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '/assets/pay-card.css' + PAY_CARD;
+        var s = document.createElement('script'); s.src = '/assets/pay-card.js' + PAY_CARD;
+        s.onerror = css.onerror = function () { rej(new Error('card_form_failed')); };
+        var left = 2; s.onload = css.onload = function () { if (!--left) res(); };
+        document.head.appendChild(css); document.head.appendChild(s);
+      });
+      cardReady.catch(function () { cardReady = null; });
+    }
+    return cardReady;
+  }
+  function presented(box, method) {
+    if (!('IntersectionObserver' in window)) return track('checkout_presented', { method: method });
+    var t = 0, io = new IntersectionObserver(function (es) {
+      es.forEach(function (en) {
+        if (en.isIntersecting) t = setTimeout(function () { io.disconnect(); track('checkout_presented', { method: method }); }, 1000);
+        else clearTimeout(t);
+      });
+    }, { threshold: 0.5 });
+    io.observe(box);
+  }
+  // The sum on the button is the order's own: a changed order draws the form again.
+  F.showCard = function (ui, c, blocked) {
+    var amount = Number(ui.amount || CFG.price), key = amount + (ui.order ? ui.order.order_id : '');
+    if (cardShown === key && ui.buttons.querySelector('.fc')) return Promise.resolve();
+    return loadCard().then(function () {
+      var first = cardShown === null; cardShown = key;
+      var box = F.renderCard({
+        buttons: ui.buttons, price: amount.toLocaleString('en-US') + '\u00a0₪', look: ui.look || (noaOffer ? 'noa' : 'front'), brand: noaOffer ? 'Noa' : 'FRONT',
+        holder: ui.holder || '', buyer: !!ui.buyer, test: !!ui.test, blocked: blocked,
+        order: function () { return ui.order ? Promise.resolve(ui.order) : F.ensureOrder(true); },
+        clicked: function () {
+          var id = track('checkout_clicked', { method: 'card' }, { cta: ui.where() });
+          F.pixel('InitiateCheckout', { value: amount, currency: 'ILS', content_ids: [CFG.product], content_type: 'product' }, id);
+        },
+        done: function (o) { flush(true); if (ui.onComplete) ui.onComplete(o); else location.href = F.resumeUrl(o); }
+      }, c);
+      if (first && !ui.test) presented(box, 'card');
+    });
+  };
   var rendered = false;
   // ui: {box, buttons, msg, where}
   F.renderCheckout = function (ui) {
@@ -600,6 +653,7 @@
       if (!noaOrder) return '';
       if (e && e.message === 'draft_superseded') return 'טיוטה חדשה מחכה בשיחה עם נועה. אשרו אותה כדי לקבל קישור תשלום עדכני.';
       if (e && e.message === 'already_completed') return 'ההשלמה לשלושה סרטונים כבר שולמה. אין צורך לשלם שוב.';
+      if (e && e.message === 'first_order_changed') return 'ההזמנה הראשונה השתנתה. אפשר לכתוב לי ונסדר את זה.';
       if (e && e.message === 'noa_paused') return 'התשלום להזמנות של נועה כרגע בהשהיה. אפשר לכתוב לנועה כדי להמשיך עם הסטודיו.';
       return '';
     };
@@ -611,8 +665,10 @@
         : 'זמן אספקה: חסר בהגדרות' + (c.test_mode ? ' (בסביבת הבדיקה התשלום פתוח)' : '');
       if (noaOrder && (c.product !== CFG.product || Number(c.amount) !== CFG.price || c.currency !== 'ILS')) throw new Error('offer_mismatch');
       if (c.checkout_open === false) { var e = new Error(c.test_mode ? 'paypal_not_configured' : 'checkout_closed'); e.closed = !c.test_mode; throw e; }
+      if (c.payment_provider === 'sumit') return F.showCard(ui, c, blockedMessage).then(function () { say(''); });
       return loadPaypal();
     }).then(function (paypal) {
+      if (!paypal) return;                                   // the card form is already on the page
       say('');
       rendered = true;
       return paypal.Buttons({
@@ -642,20 +698,12 @@
         },
         onCancel: function () { track('payment_cancelled', { method: 'paypal' }); say('החלון נסגר בלי תשלום. אפשר לנסות שוב.'); },
         onError: function (err) { report('paypal', err); say(blockedMessage(err) || 'לא הצלחנו לוודא את מצב התשלום. אם אישרתם בפייפאל, בדקו את קישור ההזמנה לפני ניסיון נוסף. אפשר לפנות דרך עזרה בהזמנה.', 'err'); }
-      }).render(ui.buttons).then(function () {
-        if (!('IntersectionObserver' in window)) return track('checkout_presented', { method: 'paypal' });
-        var t = 0, io = new IntersectionObserver(function (es) {
-          es.forEach(function (en) {
-            if (en.isIntersecting) t = setTimeout(function () { io.disconnect(); track('checkout_presented', { method: 'paypal' }); }, 1000);
-            else clearTimeout(t);
-          });
-        }, { threshold: 0.5 });
-        io.observe(ui.buttons);
-      });
+      }).render(ui.buttons).then(function () { presented(ui.buttons, 'paypal'); });
     }).catch(function (e) {
       if (e && e.closed && noaOrder) return say('ההזמנה כרגע סגורה לתשלום. אפשר לכתוב לי בעמוד של נועה.', 'err');
       if (e && e.closed) return say('ההזמנה עוד לא פתוחה לתשלום. אפשר לדבר עם מיטל או לפנות דרך עזרה בהזמנה.', 'err');
-      report('paypal_load', e);
+      report(F.byCard ? 'card_load' : 'paypal_load', e);
+      if (F.byCard) return say(!F.live && e && e.message === 'paypal_not_configured' ? 'סביבת בדיקה — אין להעביר כסף. מפתחות הבדיקה של SUMIT עדיין לא מחוברים.' : 'לא הצלחנו לטעון את טופס התשלום. אפשר לרענן ולנסות שוב, או לפנות דרך עזרה בהזמנה.', 'err');
       if (!F.live) return say(e && e.message === 'paypal_not_configured' ? 'סביבת בדיקה — אין להעביר כסף. תשלום הבדיקה (PayPal Sandbox) עדיין לא מחובר.' : 'סביבת בדיקה — אין להעביר כסף. לא הצלחנו לטעון את PayPal Sandbox.', 'err');
       say('לא הצלחנו לטעון את אפשרויות התשלום. אפשר לנסות שוב בדפדפן רגיל או לפנות דרך עזרה בהזמנה.', 'err');
     });

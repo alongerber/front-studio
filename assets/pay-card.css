@@ -1,0 +1,60 @@
+/* The card payment, inside our own page. Two looks from one sheet: Noa's (cream paper, bottle green, lime) and the
+   studio's own (dark, orange). Only colours change between them. */
+.fc { --fc-ink:#0a1f16; --fc-dim:#4a574d; --fc-line:#0c2a1e; --fc-field:#fffdf5; --fc-bad:#8a2313; --fc-go:#0c2a1e; --fc-go-ink:#ccff33;
+  --fc-a:#1f5440; --fc-b:#0c2a1e; --fc-card-ink:#f6ecd6; --fc-mark:#ccff33; --fc-r:0px;
+  display:block; margin-top:18px; color:var(--fc-ink); font-family:Heebo,Arial,sans-serif; }
+.fc[data-look=front] { --fc-ink:#F4EFE6; --fc-dim:rgba(244,239,230,.74); --fc-line:rgba(244,239,230,.34); --fc-field:#26221d; --fc-bad:#ffb39c; --fc-go:#FF6A3D; --fc-go-ink:#1a0e08;
+  --fc-a:#4a2a1c; --fc-b:#1d1713; --fc-card-ink:#F4EFE6; --fc-mark:#FF6A3D; --fc-r:12px; margin-top:0; }
+.fc[data-look=paper] { --fc-ink:#20221f; --fc-dim:#5b5e56; --fc-line:#8b8f84; --fc-field:#fff; --fc-bad:#ac2424; --fc-go:#20221f; --fc-go-ink:#d2ef76; --fc-a:#454b3e; --fc-b:#20221f; --fc-card-ink:#f3f1eb; --fc-mark:#d2ef76; --fc-r:12px; }
+.fc * { box-sizing:border-box; }
+.fc [hidden] { display:none !important; }
+
+/* The card fills in as it is typed. It is a picture of what was typed and is hidden from screen readers. */
+.fc-scene { perspective:1100px; margin:0 auto 22px; max-width:380px; }
+.fc-card { position:relative; aspect-ratio:1.586; transform-style:preserve-3d; transition:transform .6s cubic-bezier(.3,.8,.3,1); }
+.fc-card.turned { transform:rotateY(180deg); }
+.fc-side { position:absolute; inset:0; overflow:hidden; border-radius:18px; color:var(--fc-card-ink); backface-visibility:hidden; -webkit-backface-visibility:hidden;
+  background:radial-gradient(120% 130% at 12% 0%, var(--fc-a) 0%, var(--fc-b) 62%); box-shadow:0 22px 38px -20px rgba(6,26,18,.7), inset 0 0 0 1px rgba(255,255,255,.09); }
+.fc-side::after { content:""; position:absolute; inset:-60% -30%; background:linear-gradient(115deg, transparent 44%, rgba(255,255,255,.13) 50%, transparent 56%); transform:translateX(var(--fc-shine, -34%)); transition:transform .7s ease-out; pointer-events:none; }
+.fc-back { transform:rotateY(180deg); }
+.fc-brand { position:absolute; top:7%; inset-inline-start:7%; font:900 1.5rem/1 Heebo,Arial,sans-serif; letter-spacing:-.03em; }
+.fc-brand i { color:var(--fc-mark); font-style:normal; }
+.fc-sum { position:absolute; top:8%; inset-inline-end:7%; font-weight:700; font-size:1.02rem; }
+.fc-chip { position:absolute; top:33%; left:7%; width:13%; aspect-ratio:1.3; border-radius:6px; background:linear-gradient(135deg,#efe0b0,#b99a55); box-shadow:inset 0 0 0 1px rgba(0,0,0,.18); }
+.fc-chip::before { content:""; position:absolute; inset:30% 0; border-block:1px solid rgba(0,0,0,.28); }
+.fc-chip::after { content:""; position:absolute; inset:0 34%; border-inline:1px solid rgba(0,0,0,.28); }
+.fc-number { position:absolute; inset:auto 7% 27%; display:flex; justify-content:space-between; direction:ltr; font:600 clamp(1.12rem,5.6vw,1.44rem)/1 ui-monospace,Menlo,Consolas,monospace; letter-spacing:.05em; }
+.fc-number span { opacity:.42; transition:opacity .2s; }
+.fc-number span.on { opacity:1; }
+.fc-foot { position:absolute; inset:auto 7% 8%; display:flex; justify-content:space-between; align-items:end; gap:14px; font-size:.92rem; font-weight:600; }
+.fc-foot bdi:last-child { font-family:ui-monospace,Menlo,Consolas,monospace; direction:ltr; }
+.fc-who { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.fc-stripe { position:absolute; inset:14% 0 auto; height:20%; background:#0b0f0c; }
+.fc-sign { position:absolute; top:46%; left:7%; right:7%; height:17%; display:flex; align-items:center; justify-content:flex-end; direction:ltr; padding-inline:12px; background:#f7f1df; color:#14201a; font:700 1.1rem/1 ui-monospace,Menlo,Consolas,monospace; letter-spacing:.12em; }
+
+.fc-form { display:grid; gap:15px; margin:0 !important; }
+.fc-form label { display:block; color:var(--fc-ink); font-weight:600; font-size:1rem; line-height:1.4; }
+.fc .fc-form input { display:block; width:100%; min-height:54px; margin-top:6px; padding:0 14px; border:2px solid var(--fc-line); border-radius:var(--fc-r); background:var(--fc-field); color:var(--fc-ink); font:500 1.12rem/1.2 Heebo,Arial,sans-serif; }
+.fc .fc-form input[dir=ltr] { text-align:left; }
+.fc .fc-form input::placeholder { color:var(--fc-dim); opacity:.75; }
+.fc .fc-form input[aria-invalid=true] { border-color:var(--fc-bad); }
+.fc-pair { display:grid; grid-template-columns:1fr 1fr; gap:14px; align-items:end; }
+.fc-bad { display:block; min-height:0; margin-top:5px; color:var(--fc-bad); font-size:.93rem; font-weight:600; }
+.fc-bad:empty { display:none; }
+.fc-say { margin:0 !important; color:var(--fc-bad); font-weight:600; line-height:1.45; }
+.fc-say:empty { display:none; }
+.fc .fc-go { position:relative; width:100%; min-height:66px; margin:2px 0 0; padding:10px 18px; border:0; border-radius:var(--fc-r); background:var(--fc-go); color:var(--fc-go-ink); font:900 1.36rem/1.1 Heebo,Arial,sans-serif; cursor:pointer; }
+.fc .fc-go:active { transform:translateY(2px); }
+.fc .fc-go:disabled { opacity:.72; cursor:progress; }
+.fc-go[data-busy]::before { content:""; display:inline-block; width:1em; height:1em; margin-inline-end:.5em; vertical-align:-.12em; border:3px solid currentColor; border-inline-start-color:transparent; border-radius:50%; animation:fc-spin .8s linear infinite; }
+@keyframes fc-spin { to { transform:rotate(1turn); } }
+.fc-notes { display:grid; gap:7px; margin:0; padding:0; list-style:none; color:var(--fc-dim); font-size:.93rem; line-height:1.45; }
+.fc-notes li { display:flex; gap:9px; margin:0; }
+.fc-notes svg { flex:none; width:19px; height:19px; margin-top:1px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.fc :focus-visible { outline:3px solid var(--fc-go); outline-offset:2px; }
+
+@media (min-width:900px) { .fc-scene { margin-inline:0 auto; } }
+@media (prefers-reduced-motion:reduce) { .fc-card, .fc-side::after { transition:none; } .fc-go[data-busy]::before { animation-duration:2.4s; } }
+
+/* The home page keeps PayPal's buttons on a white tile; the card form needs none. */
+html.pay-by-card .pay__pp { background:none; padding:0; border-radius:0; }
