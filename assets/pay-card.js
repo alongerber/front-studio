@@ -43,20 +43,20 @@
     box.className = 'fc'; box.setAttribute('data-look', ui.look); box.setAttribute('data-clarity-mask', 'true');
     box.innerHTML =
       '<div class="fc-scene" aria-hidden="true"><div class="fc-card">' +
-        '<div class="fc-side"><span class="fc-brand" dir="ltr">' + ui.brand + '<i>.</i></span><bdi class="fc-sum">' + F.esc(ui.price) + '</bdi><span class="fc-chip"></span>' +
+        '<div class="fc-side"><span class="fc-brand" dir="ltr">' + ui.brand + '<i>.</i></span><bdi class="fc-sum" dir="rtl">' + F.esc(ui.price) + '</bdi><span class="fc-chip"></span>' +
           '<div class="fc-number"><span>••••</span><span>••••</span><span>••••</span><span>••••</span></div>' +
           '<div class="fc-foot"><bdi class="fc-who"></bdi><bdi class="fc-until">MM/YY</bdi></div></div>' +
         '<div class="fc-side fc-back"><span class="fc-stripe"></span><span class="fc-sign">•••</span></div>' +
       '</div></div>' +
       '<form class="fc-form" data-og="form" novalidate autocomplete="on">' +
         (ui.buyer ? field('שם לחשבונית', 'autocomplete="name" maxlength="80"', 'name') + field('אימייל לקבלת החשבונית', 'type="email" dir="ltr" autocomplete="email" maxlength="120"', 'email') : '') +
-        field('מספר כרטיס', 'data-og="cardnumber" inputmode="numeric" dir="ltr" autocomplete="cc-number" maxlength="23" placeholder="0000 0000 0000 0000"', 'number') +
+        field('מספר כרטיס', 'inputmode="numeric" dir="ltr" autocomplete="cc-number" maxlength="23" placeholder="0000 0000 0000 0000"', 'number') +
         '<div class="fc-pair">' +
           field('תוקף', 'inputmode="numeric" dir="ltr" autocomplete="cc-exp" maxlength="7" placeholder="MM/YY"', 'exp') +
           field('3 ספרות בגב הכרטיס', 'data-og="cvv" inputmode="numeric" dir="ltr" autocomplete="cc-csc" maxlength="4" placeholder="000"', 'cvv') +
         '</div>' +
         field('תעודת זהות של בעל הכרטיס', 'data-og="citizenid" inputmode="numeric" dir="ltr" autocomplete="off" maxlength="9"', 'id') +
-        '<input type="hidden" data-og="expirationmonth"><input type="hidden" data-og="expirationyear">' +
+        '<input type="hidden" data-og="cardnumber"><input type="hidden" data-og="expirationmonth"><input type="hidden" data-og="expirationyear">' +
         '<p class="fc-say og-errors" role="alert"></p>' +
         '<button class="fc-go" type="submit">לשלם ' + F.esc(ui.price) + '</button>' +
         '<ul class="fc-notes"><li>' + LOCK + '<span>פרטי הכרטיס עוברים ישירות לחברת הסליקה SUMIT. הם לא עוברים דרכנו ולא נשמרים אצלנו.</span></li>' +
@@ -122,6 +122,7 @@
     function token() {
       return load().then(function () { return new Promise(function (ok, no) {
         var until = expiry(val('exp')), $ = window.jQuery;
+        form.querySelector('[data-og=cardnumber]').value = digits(val('number'));           // as SUMIT takes it: digits only
         form.querySelector('[data-og=expirationmonth]').value = until.month; form.querySelector('[data-og=expirationyear]').value = until.year;
         // A token of an earlier try is spent, and a try cut off by the network leaves its mark on the form.
         $(form).find('[name=og-token]').remove(); $(form).data('og-ignoreevents', '0');
