@@ -602,7 +602,7 @@
     return ppReady;
   }
   /* ── the same checkout by card, inside our own page (SUMIT). Everything about the card itself is in pay-card.js. ── */
-  var cardReady = null, cardShown = null, PAY_CARD = '?v=1';
+  var cardReady = null, cardShown = null, PAY_CARD = '?v=2';
   function loadCard() {
     if (!cardReady) {
       cardReady = new Promise(function (res, rej) {

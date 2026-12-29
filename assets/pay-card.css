@@ -19,7 +19,7 @@
 .fc-back { transform:rotateY(180deg); }
 .fc-brand { position:absolute; top:7%; inset-inline-start:7%; font:900 1.5rem/1 Heebo,Arial,sans-serif; letter-spacing:-.03em; }
 .fc-brand i { color:var(--fc-mark); font-style:normal; }
-.fc-sum { position:absolute; top:8%; inset-inline-end:7%; font-weight:700; font-size:1.02rem; }
+.fc-sum { position:absolute; top:8%; right:7%; font-weight:700; font-size:1.02rem; }
 .fc-chip { position:absolute; top:33%; left:7%; width:13%; aspect-ratio:1.3; border-radius:6px; background:linear-gradient(135deg,#efe0b0,#b99a55); box-shadow:inset 0 0 0 1px rgba(0,0,0,.18); }
 .fc-chip::before { content:""; position:absolute; inset:30% 0; border-block:1px solid rgba(0,0,0,.28); }
 .fc-chip::after { content:""; position:absolute; inset:0 34%; border-inline:1px solid rgba(0,0,0,.28); }
