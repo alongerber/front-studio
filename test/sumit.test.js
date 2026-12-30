@@ -7,6 +7,8 @@ import { POST as three } from '../api/noa/three.js';
 import { POST as create } from '../api/paypal/create.js';
 import { POST as chargeCard } from '../api/sumit/charge.js';
 import { cfg } from '../lib/config.js';
+import { GET as checkKeys } from '../api/sumit/check.js';
+import { sumitKeysCheck } from '../lib/sumit.js';
 import { payWords } from '../lib/pay-words.js';
 import { checkoutStatus } from '../lib/readiness.js';
 import { settleSumit } from '../lib/sumit-check.js';
@@ -178,4 +180,33 @@ test('the 1,290 page asks for a name and an address before it charges', async ()
   assert.equal(mock.sumit.charges.length, 0);
   assert.equal((await pay(own, {buyer:{name:'דנה', email:'dana@example.test'}})).data.paid, true);
   assert.equal(mock.sumit.charges[0].Customer.EmailAddress, 'dana@example.test');
+});
+
+test('a preview with test keys uses them without a switch, and production does not', async () => {
+  delete process.env.PAYMENT_PROVIDER;
+  const was = process.env.VERCEL_ENV;
+  try {
+    process.env.VERCEL_ENV = 'preview';
+    assert.equal(cfg.sumit.on, true);
+    process.env.PAYMENT_PROVIDER = 'paypal';
+    assert.equal(cfg.sumit.on, false);
+    delete process.env.PAYMENT_PROVIDER;
+    process.env.VERCEL_ENV = 'production';
+    for (const k of ['COMPANY_ID', 'PUBLIC_KEY', 'PRIVATE_KEY']) process.env['SUMIT_' + k] = k === 'COMPANY_ID' ? '999' : 'live-' + k;
+    assert.equal(cfg.sumit.on, false);
+    assert.equal((await call(checkKeys, 'GET', '/api/sumit/check')).status, 404);
+  } finally { if (was === undefined) delete process.env.VERCEL_ENV; else process.env.VERCEL_ENV = was; }
+});
+
+test('the check of the keys charges nothing and repeats no key', async () => {
+  const asked = [];
+  const answer = {'/website/companies/getdetails/':{Status:0, Data:{Company:{Name:'x', CorporateNumber:'999999998'}}}, '/billing/payments/list/':{Status:0, Data:{Payments:[]}},
+    '/creditguy/vault/tokenizesingleuse/':{Status:1, UserErrorMessage:'bad public-key for 123456'}};
+  const out = await sumitKeysCheck(async (url, init) => { const path = new URL(url).pathname; asked.push([path, init.body]); return new Response(JSON.stringify(answer[path])); });
+  assert.deepEqual(asked.map(a => a[0]).sort(), Object.keys(answer).sort());
+  assert.ok(asked.every(a => !/CardNumber|SingleUseToken|Items/.test(a[1])));
+  assert.equal(out.business.test_business, true);
+  assert.equal(out.payments.count, 0);
+  assert.equal(out.page_key.says, 'bad *** for ***');
+  assert.doesNotMatch(JSON.stringify(out), /private-key|public-key|123456/);
 });
