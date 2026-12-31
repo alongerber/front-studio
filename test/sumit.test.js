@@ -1,5 +1,6 @@
 // Card payment through SUMIT: off until it is chosen and has keys, one charge per order, and no card ever kept here.
 import { afterEach, beforeEach, test } from 'node:test';
+import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { freshDb, sql, mock, call, uuid4 } from './helpers.js';
 import { GET as config } from '../api/config.js';
@@ -21,7 +22,7 @@ beforeEach(async () => { await freshDb(); await q('SELECT 1'); Object.assign(pro
 afterEach(() => { for (const k of [...Object.keys(KEYS), 'SUMIT_COMPANY_ID', 'SUMIT_PUBLIC_KEY', 'SUMIT_PRIVATE_KEY']) delete process.env[k]; });
 
 const card = () => 'tok-' + uuid4();
-const pay = (own, extra = {}) => call(chargeCard, 'POST', '/api/sumit/charge', {body:{order_id:own.order_id, token:own.token, card_token:card(), ...extra}});
+const pay = (own, extra = {}) => call(chargeCard, 'POST', '/api/sumit/charge', {body:{order_id:own.order_id, token:own.token, card_token:card(), accepted:true, ...extra}});
 const row = async id => (await sql('SELECT * FROM orders WHERE order_id=$1', [id]))[0];
 const tries = id => sql('SELECT capture_id,status,amount,raw FROM payments WHERE order_id=$1 ORDER BY id', [id]);
 async function order({id = 'FR-ABCD-2345', product = 'noa_590', amount = 590, channel = null, contact = {name:'דנה', phone:'0500000000', email:'dana@example.test'}} = {}) {
@@ -172,6 +173,27 @@ test('someone else\'s order is not payable, and PayPal opens nothing once SUMIT 
   assert.equal((await pay({...own, token:'someone-elses-token-000'})).status, 404);
   assert.equal((await call(create, 'POST', '/api/paypal/create', {body:own})).data.error, 'other_provider');
   assert.equal(mock.sumit.charges.length, 0);
+});
+
+test('nothing is charged before the customer ticks the terms, and the tick is kept with its version', async () => {
+  const own = await order();
+  for (const accepted of [undefined, false, 'true']) assert.equal((await pay(own, {accepted})).data.error, 'terms_required');
+  assert.equal(mock.sumit.charges.length, 0);
+  assert.equal((await pay(own)).data.paid, true);
+  const [kept] = await sql(`SELECT props FROM events WHERE event_name='terms_accepted' AND order_id=$1`, [own.order_id]);
+  assert.match(kept.props.version, /^\d{4}-\d\d-\d\d$/);
+});
+
+test('the payment pages carry what the card companies ask for', () => {
+  const file = name => readFileSync(new URL('../' + name, import.meta.url), 'utf8');
+  const terms = file('terms.html'), form = file('assets/pay-card.js');
+  for (const head of ['אספקה', 'האחריות שלנו ושלכם', 'ביטול והחזר', 'פרטיות', 'צור קשר']) assert.ok(terms.includes('<h3>' + head + '</h3>'), head);
+  assert.match(terms, /<section id="general" hidden>/);                    // joins the terms only when payment is by card
+  assert.match(form, /id="fc-terms"[^>]*type="checkbox"/);
+  assert.doesNotMatch(form, /fc-terms"[^>]* checked/);
+  for (const name of ['noa-3.html', 'noa-order.html']) assert.match(file(name), /name="accepted" required>/);
+  for (const link of ['/about', '/contact', '/terms']) assert.ok(form.includes('href="' + link + '"'), link);
+  assert.match(file('contact.html'), /wa\.me\/972559501280[^]*mailto:/);
 });
 
 test('the 1,290 page asks for a name and an address before it charges', async () => {

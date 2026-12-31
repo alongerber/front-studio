@@ -12,6 +12,7 @@ import { settleSumit } from '../../lib/sumit-check.js';
 import { sendInitiateCheckout } from '../../lib/meta.js';
 
 export const config = { maxDuration: 60 };
+const TERMS_VERSION = '2026-12-31';       // change it with the words in terms.html
 const TRIES = 6;                          // refused cards on one order; after that a person helps
 
 // SUMIT's one-time token. A bare number is refused, so a card number can never pass for one.
@@ -25,6 +26,7 @@ export const POST = handle(async request => {
   const b = await readJson(request, 2 * 1024);
   let o = await ownedOrder(b.order_id, b.token);
   if (!isToken(b.card_token)) throw httpError(400, 'card_token_required');
+  if (b.accepted !== true) throw httpError(400, 'terms_required');       // the customer's own tick, on the page or beside the card
   await rateLimit('sumit:' + o.order_id, 5);
   o = await withBuyer(o, b.buyer);
   const product = await payable(o);
@@ -44,6 +46,8 @@ export const POST = handle(async request => {
   const blocked = await noaPaymentBlock({ ...o, status: 'pending' });
   if (blocked) { await releaseSumit(o.order_id, attempt, 'NOT_SENT'); throw httpError(409, blocked); }
 
+  // Which terms this customer ticked, and when: what the card companies ask for if a payment is disputed.
+  await serverEvent('terms_accepted', { eventId: `terms_accepted:${o.order_id}:${TERMS_VERSION}`, orderId: o.order_id, channel: 'sumit', props: { version: TERMS_VERSION, product: product.id } });
   await serverEvent('checkout_created', { eventId: `checkout_created:${o.order_id}`, orderId: o.order_id, sessionId: o.session_id, anonymousId: o.anonymous_id, channel: 'sumit' });
   if (product.id === cfg.noa.id && c === 0) { try { await sendInitiateCheckout(o); } catch (e) { console.error('[meta ic]', e.message); } }
 

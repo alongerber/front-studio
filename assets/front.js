@@ -602,7 +602,7 @@
     return ppReady;
   }
   /* ── the same checkout by card, inside our own page (SUMIT). Everything about the card itself is in pay-card.js. ── */
-  var cardReady = null, cardShown = null, PAY_CARD = '?v=2';
+  var cardReady = null, cardShown = null, PAY_CARD = '?v=3';
   function loadCard() {
     if (!cardReady) {
       cardReady = new Promise(function (res, rej) {
@@ -634,7 +634,7 @@
       var first = cardShown === null; cardShown = key;
       var box = F.renderCard({
         buttons: ui.buttons, price: amount.toLocaleString('en-US') + '\u00a0₪', look: ui.look || (noaOffer ? 'noa' : 'front'), brand: noaOffer ? 'Noa' : 'FRONT',
-        holder: ui.holder || '', buyer: !!ui.buyer, test: !!ui.test, blocked: blocked,
+        holder: ui.holder || '', buyer: !!ui.buyer, accepted: !!ui.accepted, test: !!ui.test, blocked: blocked,
         order: function () { return ui.order ? Promise.resolve(ui.order) : F.ensureOrder(true); },
         clicked: function () {
           var id = track('checkout_clicked', { method: 'card' }, { cta: ui.where() });

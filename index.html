@@ -155,7 +155,7 @@ section{padding-block:clamp(72px,10vw,128px);position:relative}
 .notinc h3{font-size:17px;font-weight:700}
 .notinc ul{list-style:none;margin-top:8px;display:grid;gap:6px;color:var(--ink2);font-size:16px}
 .notinc li::before{content:"— ";color:var(--ink3)}
-html:not(.env-bit) .bitc,html.checkout-closed .bitc,html.checkout-closed .pay__pp{display:none!important}
+html:not(.pay-by-card) .by-card,html:not(.env-bit) .bitc,html.checkout-closed .bitc,html.checkout-closed .pay__pp{display:none!important}
 .pay__d{margin-top:8px;font-size:15.5px;font-weight:700;color:var(--ink)}
 .pay__n{margin-top:4px;font-size:14px;color:var(--ink2)}
 .terms{margin-top:16px;font-size:15px;color:var(--ink3)}
@@ -442,7 +442,7 @@ footer a{border-bottom:1px solid transparent}footer a:hover{color:var(--ink2);bo
 <footer>
   <div class="w">
     <span>© 2026 פרונט</span>
-    <span><a href="/?help=contact" data-contact="home">השארת פרטים</a> · <a href="#" data-support="home">עזרה בהזמנה</a> · <a href="/terms">תנאי ההזמנה</a> · <a href="/privacy">פרטיות</a> · <a href="/accessibility">נגישות</a> · <a href="#" data-consent-open>הגדרות מדידה</a></span>
+    <span><a href="/?help=contact" data-contact="home">השארת פרטים</a> · <a href="#" data-support="home">עזרה בהזמנה</a> · <a href="/terms">תנאי ההזמנה</a> · <a href="/privacy">פרטיות</a> · <span class="by-card"><a href="/about">אודות</a> · <a href="/contact">צור קשר</a> · </span><a href="/accessibility">נגישות</a> · <a href="#" data-consent-open>הגדרות מדידה</a></span>
     <small>לבדיקת תקינות נספרים אותות טעינה ולחיצות לוואטסאפ באופן מצטבר לפי סוג דפדפן ותג קמפיין מוכר, ללא מזהי מבקרים או תוכן שיחות. אלה אינם מבקרים ייחודיים או הודעות שנשלחו. מדידת פרסום וניתוח התנהגות מופעלים לפי בחירתכם בהגדרות המדידה.</small>
   </div>
 </footer>

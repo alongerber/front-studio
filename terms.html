@@ -18,7 +18,7 @@ a{color:var(--acc);text-decoration:underline;text-underline-offset:3px}
 main{max-width:720px;margin-inline:auto;padding:56px 20px 96px}
 .brand{direction:ltr;font-weight:900;letter-spacing:.14em;color:var(--ink);text-decoration:none}
 h1{font-size:clamp(30px,6vw,42px);line-height:1.15;margin:28px 0 8px}
-h2{font-size:21px;margin:30px 0 8px}
+h2{font-size:21px;margin:30px 0 8px}h3{font-size:18px;margin:20px 0 4px}
 p,li{color:var(--ink2)}ul{padding-inline-start:22px;display:grid;gap:6px}
 .upd{font-size:14px;color:var(--ink2)}
 </style>
@@ -107,11 +107,33 @@ p,li{color:var(--ink2)}ul{padding-inline-start:22px;display:grid;gap:6px}
 <p><a id="terms-help" href="/?help=terms">פנו דרך טופס העזרה</a>.</p>
 </div>
 
+<section id="general" hidden>
+<h2>כללים לכל ההזמנות</h2>
+<h3>אספקה</h3>
+<p>הסרטון נמסר כקובץ דיגיטלי, בקישור. אין משלוח פיזי ואין דמי משלוח. מועד המסירה הוא זה שכתוב למעלה, לפי ההזמנה שלכם.</p>
+<h3>האחריות שלנו ושלכם</h3>
+<p>פרונט אחראית לתוכן שמופיע באתר, למכירה, להפקה, למסירה ולשירות. אתם אחראים לכך שהפרטים שמסרתם על העסק נכונים, ושמותר להשתמש בתמונות, בלוגו ובחומרים ששלחתם.</p>
+<h3>ביטול והחזר</h3>
+<ul>
+<li>לפני התשלום אפשר לעצור בכל שלב, בלי עלות.</li>
+<li>אחרי התשלום מתחילה ההפקה, ולכן אין ביטול ואין החזר בגלל שינוי דעה.</li>
+<li>אם לא נמסור סרטון ששילמתם עליו, הכסף ששולם עליו יוחזר במלואו לאמצעי התשלום שבו שילמתם.</li>
+<li>בקשת ביטול או החזר שולחים בוואטסאפ או במייל, עם מספר ההזמנה.</li>
+</ul>
+<p>זכויותיכם לפי החוק לא משתנות.</p>
+<h3>פרטיות</h3>
+<p>הפרטים שמסרתם משמשים לטיפול בפנייה ובהזמנה. פרטי הכרטיס עוברים ישירות לחברת הסליקה ולא נשמרים אצלנו. הפירוט המלא נמצא ב<a href="/privacy">מדיניות הפרטיות</a>.</p>
+<h3>צור קשר</h3>
+<p><a href="https://wa.me/972559501280">וואטסאפ 055-950-1280</a> או <a href="mailto:half.normaliil@gmail.com">half.normaliil@gmail.com</a></p>
+</section>
+
 <p style="margin-top:40px"><a href="/">חזרה לדף הבית</a></p>
 </main>
 <script>
 const query = new URLSearchParams(location.search), fromChat = query.get('from') === 'chat', fromFilm = query.get('from') === 'film';
 const toChat = selector => document.querySelectorAll(selector).forEach(link => {link.href = 'https://wa.me/972559501280'; if (!link.classList.contains('brand')) link.textContent = 'חזרה לוואטסאפ';});
+// The privacy page keeps the way back to the chat for whoever came from one.
+if (fromFilm) document.querySelectorAll('a[href="/privacy"]').forEach(link => {link.href = '/privacy?from=film&offer=' + (query.get('offer') === 'noa' ? 'noa' : 'scene');});
 if (query.get('offer') === 'scene') {
   // The home page sells other films at other prices: this customer goes back to the chat.
   toChat('a[href="/"]');
@@ -133,6 +155,15 @@ if (query.get('offer') === 'scene') {
   document.querySelectorAll('a[href="/"]').forEach(link => {link.href = back;});
   if (fromChat) document.querySelectorAll('a[href="/noa#cta"]').forEach(link => {link.href = back + '#cta';});
 }
+</script>
+<script>
+// The rules the card companies ask for. They join the terms when payment is by card.
+fetch('/api/config').then(r => r.json()).then(c => {
+  if (c.payment_provider !== 'sumit') return;
+  document.getElementById('general').hidden = false;
+  document.querySelector('h1').textContent = 'התקנון ותנאי ההזמנה';
+  document.getElementById('terms-date').textContent = 'עודכן ב־31 בדצמבר 2026';
+}).catch(() => {});
 </script>
 </body>
 </html>

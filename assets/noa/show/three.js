@@ -67,7 +67,7 @@ function cardSample(amount) {
   form.hidden = true; el('pay').hidden = false;
   el('purchase-direction').textContent = 'עסק לדוגמה · ' + el('what').textContent;
   el('pay-note').textContent = 'הפרטים נשמרו. נשאר רק התשלום.';
-  F.showCard({buttons:el('ppButtons'), order:{order_id:'sample'}, amount, holder:'ישראל ישראלי', test:true}, {}, () => '');
+  F.showCard({buttons:el('ppButtons'), order:{order_id:'sample'}, amount, holder:'ישראל ישראלי', accepted:true, test:true}, {}, () => '');
 }
 async function load() {
   try {
@@ -117,7 +117,7 @@ form.addEventListener('submit', async event => {
     form.hidden = true; el('pay').hidden = false; el('form-msg').textContent = '';
     el('purchase-direction').textContent = fields.business + ' · ' + el('what').textContent;
     el('pay-note').textContent = F.byCard ? 'הפרטים נשמרו. נשאר רק התשלום.' : 'הפרטים נשמרו. האישור הסופי לתשלום ניתן בחלון PayPal.';
-    F.renderCheckout({buttons:el('ppButtons'), msg:el('payMsg'), where:() => 'noa_three', order:own, amount:saved.amount, holder:fields.name, onComplete:() => location.reload()});
+    F.renderCheckout({buttons:el('ppButtons'), msg:el('payMsg'), where:() => 'noa_three', order:own, amount:saved.amount, holder:fields.name, accepted:true, onComplete:() => location.reload()});
     el('paytitle').scrollIntoView({block:'nearest'});
   } catch (e) {
     if (refused[e.message]) { stop(refused[e.message]); el('status').scrollIntoView({block:'center'}); }

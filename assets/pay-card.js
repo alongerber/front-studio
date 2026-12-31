@@ -36,7 +36,8 @@
   var PAGE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h5"/></svg>';
   var field = function (label, attrs, key) { return '<label>' + label + '<input id="fc-' + key + '" data-key="' + key + '" aria-describedby="fc-bad-' + key + '" ' + attrs + '><span class="fc-bad" id="fc-bad-' + key + '"></span></label>'; };
 
-  // ui: what renderCheckout got, and: price (text), look, brand, buyer (ask for a name and an address), test (nothing leaves the page),
+  // ui: what renderCheckout got, and: price (text), look, brand, buyer (ask for a name and an address),
+  // accepted (the page before this step already took the customer's tick on the terms; without it the tick is asked here), test (nothing leaves the page),
   // order() → {order_id, token}, say(text, cls), done(order), track(name, props), clicked()
   F.renderCard = function (ui, c) {
     var box = document.createElement('div');
@@ -57,10 +58,12 @@
         '</div>' +
         field('תעודת זהות של בעל הכרטיס', 'data-og="citizenid" inputmode="numeric" dir="ltr" autocomplete="off" maxlength="9"', 'id') +
         '<input type="hidden" data-og="cardnumber"><input type="hidden" data-og="expirationmonth"><input type="hidden" data-og="expirationyear">' +
+        (ui.accepted ? '' : '<label class="fc-tick"><input id="fc-terms" data-key="terms" type="checkbox" aria-describedby="fc-bad-terms"><span>קראתי ואישרתי את <a href="/terms" target="_blank" rel="noopener">התקנון ותנאי ההזמנה</a>.</span></label><span class="fc-bad" id="fc-bad-terms"></span>') +
         '<p class="fc-say og-errors" role="alert"></p>' +
         '<button class="fc-go" type="submit">לשלם ' + F.esc(ui.price) + '</button>' +
         '<ul class="fc-notes"><li>' + LOCK + '<span>פרטי הכרטיס עוברים ישירות לחברת הסליקה SUMIT. הם לא עוברים דרכנו ולא נשמרים אצלנו.</span></li>' +
         '<li>' + PAGE + '<span>המחיר כולל מע״מ. חשבונית מס/קבלה נשלחת לאימייל אחרי התשלום.</span></li></ul>' +
+        '<p class="fc-links"><a href="/about" target="_blank" rel="noopener">אודות פרונט</a><a href="/contact" target="_blank" rel="noopener">צור קשר</a></p>' +
       '</form>';
     ui.buttons.replaceChildren(box);
     var form = box.querySelector('form'), go = box.querySelector('.fc-go'), says = box.querySelector('.fc-say'), card = box.querySelector('.fc-card'), busy = false;
@@ -112,6 +115,7 @@
       need('exp', !!expiry(val('exp')), 'התוקף לא נכון או שעבר.');
       need('cvv', /^\d{3,4}$/.test(val('cvv')), 'חסרות הספרות שבגב הכרטיס.');
       need('id', idOk(val('id')), 'מספר תעודת הזהות לא נכון.');
+      if (!ui.accepted) need('terms', at('terms').checked, 'כדי לשלם צריך לסמן שקראתם ואישרתם את התקנון.');
       if (wrong.length) at(wrong[0]).focus();
       return !wrong.length;
     }
@@ -148,7 +152,7 @@
       ui.order().then(function (o) { own = o; return token(); }).then(function (t) {
         forget(); work(true, 'מבצעים את התשלום');
         sent = true;
-        return F.api('/api/sumit/charge', { order_id: own.order_id, token: own.token, card_token: t, buyer: buyer }, { timeout: 65000 });
+        return F.api('/api/sumit/charge', { order_id: own.order_id, token: own.token, card_token: t, buyer: buyer, accepted: true }, { timeout: 65000 });
       }).then(function (r) {
         if (r.paid || r.pending) return ui.done(own);
         work(false);
