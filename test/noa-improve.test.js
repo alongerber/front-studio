@@ -8,6 +8,9 @@ import { approvalKind, approvalHelp } from '../lib/noa-warm.js';
 import { pageText, pageStatus, pageVoice, scriptPlan, scriptShapes, scriptClosings } from '../lib/noa-page.js';
 import { scriptEnd } from '../lib/noa-warm.js';
 import { businessNamed, researchNote, researchMark, researchUnsure, researchNone, researchBrief } from '../lib/noa-research.js';
+import { readFileSync } from 'node:fs';
+import { noaEntry, statusChannel, statusOpening } from '../lib/noa-channel.js';
+import { statusNote } from '../lib/noa-page-text.js';
 import { funnelNumbers, funnelText, sendDailyFunnel } from '../lib/noa-daily.js';
 
 const site='היי נועה, הגעתי מהמודעה דרך האתר (ב). העסק שלי: מוסך האחים כהן';
@@ -165,6 +168,29 @@ test('one site, several businesses or nothing: Noa hears that it is uncertain, o
   assert.deepEqual(researchNote('{"match":"found","facts":"מאפייה בנשר https://x.co.il [מחקר] [קובץ]","sources":2}'),
     {match:'found',sources:2,text:'נמצא ב־2 מקורות: מאפייה בנשר'});
   assert.throws(()=>researchNote('אין לי תשובה'));
+});
+
+test('the short link of a WhatsApp status is a source of its own, and she is told where the customer came from',async()=>{
+  // The text the link types for the customer is the very line the code recognises.
+  const {redirects}=JSON.parse(readFileSync(new URL('../vercel.json',import.meta.url),'utf8'));
+  const link=new URL(redirects.find(r=>r.source==='/hi').destination);
+  assert.equal(link.origin+link.pathname,'https://wa.me/972559501280');
+  assert.equal(link.searchParams.get('text'),statusOpening+' ');
+  assert.deepEqual(noaEntry(statusOpening+' מוסך'),{prefix:statusOpening,channel:statusChannel});
+  model=()=>page({message:'היי, כאן נועה מ־FRONT. איך קוראים לעסק?'});
+  await say(statusOpening);
+  const read=()=>pageCalls.at(-1).messages, told=()=>read().filter(m=>m.role==='system').map(m=>m.content).join('\n');
+  assert.ok(told().includes(statusNote));
+  assert.equal(read().at(-1).content,'הגעתי מהסטטוס');
+  // The next message is an ordinary one: same source, same note, same chat.
+  await say('מוסך');
+  assert.ok(told().includes(statusNote));
+  assert.equal((await sql('SELECT noa_channel FROM wa_chats WHERE contact_id=$1',[a]))[0].noa_channel,statusChannel);
+  // Everyone else reads what they read before.
+  await say(site,b);
+  assert.ok(!told().includes('סטטוס בוואטסאפ'));
+  const text=funnelText(await funnelNumbers(),'31.12.2026');
+  assert.match(text,/\nסטטוס בוואטסאפ: כתבו 1, תסריט 0, אישרו 0\n/u);
 });
 
 test('the daily funnel email counts each step once per customer, and goes out through the owner route',async()=>{
