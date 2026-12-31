@@ -3,6 +3,8 @@ import { handle, json, httpError, sha256 } from '../lib/util.js';
 import { cfg } from '../lib/config.js';
 import { warmNoaReply, reviewWarmSalesReply } from '../lib/noa-agent.js';
 import { pageNoaEnabled, pageNoaReply } from '../lib/noa-page.js';
+import { statusNote } from '../lib/noa-page-text.js';
+import { noaEntry } from '../lib/noa-channel.js';
 import { noaTestSet } from '../lib/noa-test-set.js';
 import { isNoContact, isOptOut, handoffReason, isPlainYes, approvalKind, launchPriceText, approvedDraftCode, bareScript, scriptEnd } from '../lib/noa-warm.js';
 import { exampleCaption } from '../lib/noa-film-page.js';
@@ -29,8 +31,10 @@ function paced(reply, script, extra = {}) {
 
 // One sandbox turn. `brain` picks the engine: 'page', 'legacy', or the deployment's own setting.
 // `offer` picks what she sells: her own film, or 'scene', the film of the thief ad.
+// `from` = status: a customer of the short link in a WhatsApp status, as lib/whatsapp.js tells her.
+const arrived = value => value === 'status' ? statusNote : '';
 const offerName = value => value === 'scene' ? 'scene' : 'business';
-async function turn(history, brain, model, offer = 'business') {
+async function turn(history, brain, model, offer = 'business', from = null) {
   const latest = history.at(-1);
   if (!latest || latest.role !== 'user') throw httpError(400, 'no_message');
   if (isOptOut(latest.content)) return {reply:'הדגמה בלבד. בוואטסאפ בקשת הסרה עוצרת את המענה.', script:false};
@@ -58,7 +62,7 @@ async function turn(history, brain, model, offer = 'business') {
       if (found.text) latest.content += '\n' + researchMark + found.text;
       return found.text || null;
     } : null;
-    const result = await pageNoaReply(history, {draftCode:code, model, offer, lookUp});
+    const result = await pageNoaReply(history, {draftCode:code, model, offer, lookUp, note:arrived(from)});
     // The picture she would send, drawn here only to be measured.
     let card = null;
     if (result?.script && result.picture?.beats?.length && cardEnabled()) {
@@ -89,7 +93,7 @@ const modelName = value => typeof value === 'string' && /^[a-z0-9-]+\/[a-z0-9.-]
 export const POST = handle(async request => {
   if (process.env.VERCEL_ENV === 'production') throw httpError(404, 'not_found');
   const body = await request.json().catch(() => ({}));
-  const {reply, script, ...extra} = await turn(clean(body.history), body.brain, modelName(body.model), offerName(body.offer));
+  const {reply, script, ...extra} = await turn(clean(body.history), body.brain, modelName(body.model), offerName(body.offer), body.from);
   return paced(reply, script, extra);
 });
 
@@ -158,7 +162,7 @@ export const GET = handle(async request => {
     const draft = history.filter(t => t.role === 'assistant').findLast(t => t.content.includes(scriptEnd));
     if (message === '{silence}') {
       const started = Date.now();
-      const nudge = await pageNoaReply(history, {nudge:true, model:modelName(query.get('model')), offer:offerName(query.get('offer')),
+      const nudge = await pageNoaReply(history, {nudge:true, note:arrived(query.get('from')), model:modelName(query.get('model')), offer:offerName(query.get('offer')),
         draftCode:draft ? sha256(draft.content).slice(0, 10).toUpperCase() : null});
       if (nudge?.text) history.push({role:'assistant', content:nudge.text});
       turns.push({customer:'(עשר דקות בלי תשובה)', noa:nudge?.text || '', engine:nudge?.text ? 'page' : nudge?.skip ? 'closed' : 'none',
@@ -174,8 +178,11 @@ export const GET = handle(async request => {
       research = await researchNoteText(named);
       if (research.text) said += '\n' + researchMark + research.text;
     }
+    // On WhatsApp the opening line itself is not part of what she reads.
+    const entry = query.get('from') === 'status' ? noaEntry(said) : null;
+    if (entry) said = said.slice(entry.prefix.length).trim() || 'הגעתי מהסטטוס';
     history = clean([...history, {role:'user', content:said}]);
-    const {reply, usage, ...rest} = await turn(history, query.get('brain'), modelName(query.get('model')), offerName(query.get('offer')));
+    const {reply, usage, ...rest} = await turn(history, query.get('brain'), modelName(query.get('model')), offerName(query.get('offer')), query.get('from'));
     history.push({role:'assistant', content:reply});
     if (rest.example_film) history.push({role:'assistant', content:exampleCaption});
     turns.push({customer:said, noa:reply, ...rest, ...(named ? {research:research.text ? research.match : research.error} : {}),
