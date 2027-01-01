@@ -12,7 +12,7 @@ import { settleSumit } from '../../lib/sumit-check.js';
 import { sendInitiateCheckout } from '../../lib/meta.js';
 
 export const config = { maxDuration: 60 };
-const TERMS_VERSION = '2026-12-31';       // change it with the words in terms.html
+const TERMS_VERSION = '2027-01-01';       // change it with the words in terms.html
 const TRIES = 6;                          // refused cards on one order; after that a person helps
 
 // SUMIT's one-time token. A bare number is refused, so a card number can never pass for one.

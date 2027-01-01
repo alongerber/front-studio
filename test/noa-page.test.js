@@ -84,7 +84,7 @@ test('the page carries no tool flow, no owner name and no samples link, and name
   assert.ok(text.includes('שלחי את הקישור הזה כמו שהוא: https://front.test/noa?from=chat.'));
   assert.match(text,/את לא מציעה אותו מיוזמתך/u);
   // Cancellation is hers to answer: none after payment, and the reason is that the script is read before paying.
-  assert.match(text,/אחרי התשלום אין ביטול ואין החזר/u);
+  assert.match(text,/אחרי התשלום אין ביטול ואין החזר בגלל שינוי דעה/u);
   assert.match(text,/הוא לא משלם שקל לפני שקרא את התסריט/u);
   assert.doesNotMatch(text,/על החזר או על ביטול/u);
   // Delivery is what the terms say, and the facts behind the questions customers repeat are hers to answer.
@@ -96,7 +96,7 @@ test('the page carries no tool flow, no owner name and no samples link, and name
   assert.match(text,/את לא חוזרת על עצמך/u);
   // The terms page she links to says the same.
   const terms=readFileSync(new URL('../terms.html',import.meta.url),'utf8');
-  assert.match(terms,/אחרי התשלום אין ביטול ואין החזר/u);
+  assert.match(terms,/אחרי התשלום אין ביטול ואין החזר בגלל שינוי דעה/u);
   assert.doesNotMatch(terms,/מזכה בהחזר מלא/u);
 });
 
