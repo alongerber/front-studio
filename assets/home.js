@@ -182,14 +182,15 @@
       if ($('player').open) return;                                          // a film that is open keeps the sound and the screen
       if (playing && playing !== me) playing.v.pause(); playing = me;
       if (!v.getAttribute('src')) v.src = v.dataset.src;
-      var p = v.play(); if (p) p.catch(function () {});
+      var p = v.play(); if (p) p.catch(function (e) { if (e.name === 'NotAllowedError') { v.removeAttribute('src'); v.load(); calm(); } });
     };
     var still = new Image(); still.onload = function () { if (v.paused) glow(still); }; still.src = v.poster;
-    if (thrifty) { w.textContent = 'בכל סגנון'; cur = -1; }
+    function calm() { still.src = v.poster = '/assets/home/ready.jpg'; }      // the phone doesn't let the film start by itself (battery, settings): a picture that stands on its own, not the film's first frame
+    if (thrifty) { w.textContent = 'בכל סגנון'; cur = -1; calm(); }
     v.addEventListener('playing', loop); v.addEventListener('seeked', tick);
     v.addEventListener('play', function () { press(pp, true, 'עצירת הסרט', 'הפעלת הסרט'); });
     v.addEventListener('pause', function () { press(pp, false, 'עצירת הסרט', 'הפעלת הסרט'); });
-    v.addEventListener('error', function () { if (v.getAttribute('src')) { v.removeAttribute('src'); v.load(); me.stopped = true; w.textContent = 'בכל סגנון'; cur = -1; press(pp, false, 'עצירת הסרט', 'הפעלת הסרט'); glow(still); } });
+    v.addEventListener('error', function () { if (v.getAttribute('src')) { v.removeAttribute('src'); v.load(); me.stopped = true; w.textContent = 'בכל סגנון'; cur = -1; press(pp, false, 'עצירת הסרט', 'הפעלת הסרט'); calm(); } });
     pp.onclick = function () { if (v.paused) { me.stopped = false; me.play(); } else { me.stopped = true; v.pause(); } };
     new IntersectionObserver(function (es) { es.forEach(function (e) {
       me.seen = e.isIntersecting; if (!me.seen) v.pause(); else if (!me.stopped) me.play();
