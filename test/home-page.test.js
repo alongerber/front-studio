@@ -39,10 +39,14 @@ test('nothing on the page belongs to an ad, to a person or to a customer', () =>
 
 test('every file the page shows is in the site', () => {
   const files = [...(html + script).matchAll(/\/assets\/[\w./-]+\.(?:jpg|webp|mp4|js)/g)].map(x => x[0]);
-  // Four films are too big to keep here: the Vercel project front-films holds them and vercel.json passes them through.
+  // Five films are too big to keep here: the Vercel project front-films holds them and vercel.json passes them through.
   const films = JSON.parse(read('vercel.json')).rewrites.find(x => x.destination === 'https://front-films.vercel.app/:film.mp4').source.match(/\((.+)\)/)[1].split('|').map(f => `/assets/home/${f}.mp4`);
   const missing = [...new Set(files)].filter(f => !films.includes(f) && !existsSync(new URL('..' + f, import.meta.url)));
   assert.deepEqual(missing, []);
+  const clips = [...script.matchAll(/\bw: '([a-z]+)'/g)].map(x => x[1]);
+  assert.equal(clips.length, 8);
+  assert.equal(new Set(clips).size, 8);
+  assert.ok(JSON.parse(read('vercel.json')).rewrites.some(x => x.source === '/assets/home/w/:clip'), 'the short clips of the wall come from front-films too');
 });
 
 test('films wait for a press, and the film with an old price stops before it', () => {

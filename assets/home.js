@@ -104,9 +104,10 @@
       var s = src(); if (!s || !W) return;
       var sw = s.videoWidth || s.naturalWidth, sh = s.videoHeight || s.naturalHeight, w = cv.width, h = cv.height;
       var x = r.x * K, y = r.y * K, fw = r.w * K, fh = r.h * K, x2 = x + fw, y2 = y + fh;
-      read(s, sw, sh, now);
+      if (me.ratio > 1) { ground = [11, 11, 11]; if (tone !== 'dark') { root.classList.remove('orange', 'light'); root.classList.add(tone = 'dark'); } } else read(s, sw, sh, now);
       var a = 'rgb(' + ground.map(Math.round) + ')', shade = function (x) { return 'rgba(' + ground.map(Math.round) + ',' + x + ')'; };
       c.fillStyle = a; c.fillRect(0, 0, w, h);
+      if (me.ratio > 1) { c.drawImage(s, 0, 0, sw, sh, x, y, fw, fh); return; }           // a wide film stands in a dark room
       if (x2 < w) { c.drawImage(s, sw - 4, 0, 2, sh, x2 - 1, y, w - x2 + 1, fh); melt(0, x2 - 1, y, w - x2 + 1, fh, Math.min(1, (wide() ? 150 : 60) * K / (w - x2))); }
       if (x > 0) { c.drawImage(s, 2, 0, 2, sh, 0, y, x + 1, fh); melt(1, x + 1, y, -x - 1, fh, 1); }
       c.drawImage(s, 0, 0, sw, sh, x, y, fw, fh);
@@ -178,6 +179,7 @@
       (function step() { if (turn !== run || v.paused) return; tick(); v.requestVideoFrameCallback ? v.requestVideoFrameCallback(step) : requestAnimationFrame(step); })();
     }
     me.play = function () {
+      if ($('player').open) return;                                          // a film that is open keeps the sound and the screen
       if (playing && playing !== me) playing.v.pause(); playing = me;
       if (!v.getAttribute('src')) v.src = v.dataset.src;
       var p = v.play(); if (p) p.catch(function () {});
@@ -198,52 +200,95 @@
 
   relay = function () { show.lay(); slots.forEach(fit); fitBig(); };
 
-  /* the films: `end` stops before a closing card that shows an old price */
+  /* the films: `end` stops before a closing card that shows an old price. `w` is the short silent moment that plays on the wall. */
   var OWN = 'פרסומת שפרונט עשתה לעצמה', DEMO = 'הדגמה, לא עבודה של לקוח';
   var films = [
-    { word: 'עוגה?', src: '/assets/home/cake.mp4', still: '/assets/home/cake.jpg', t: 'היא לבד עם עוגת שוקולד.', by: OWN, sound: 1 },
-    { word: 'שרטוט?', src: '/assets/ex-architect.mp4', still: '/assets/ex-architect.webp', t: 'אדריכלית, ודף אחד על השולחן.', by: DEMO },
-    { word: 'חליפה?', src: '/assets/home/thief.mp4', still: '/assets/home/thief.jpg', t: 'גנב נתקע בחלון של חייט.', by: OWN, sound: 1, end: 27.2 },
-    { word: 'בושם?', src: '/assets/noa/film/perfume.mp4', still: '/assets/noa/film/perfume.webp', a: 4 / 5, t: 'בושם לגבר שיוקרה היא חלק ממנו.', by: DEMO, sound: 1 },
-    { word: 'הובלה?', src: '/assets/ex-moving.mp4', still: '/assets/ex-moving.webp', t: 'סלון שלם עובר דירה.', by: DEMO },
-    { word: 'ביצה?', src: '/assets/home/egg.mp4', still: '/assets/home/egg.jpg', t: 'ביצה אחת, על הראש של עצמה.', by: OWN, sound: 1 },
-    { word: 'קרואסון?', src: '/assets/ex-bakery.mp4', still: '/assets/ex-bakery.webp', t: 'פורץ מול כספת מלאה יהלומים.', by: DEMO }
+    { t: 'עוגת שוקולד', d: 'פרסומת שעושה חשק.', src: '/assets/home/cake.mp4', still: '/assets/home/cake.jpg', w: 'cake', by: OWN, sound: 1 },
+    { t: 'A&S Global', d: 'סרט תדמית באנגלית, בהצעת מחיר נפרדת.', src: '/assets/home/pipe.mp4', still: '/assets/home/pipe.jpg', w: 'pipe', a: 16 / 9, by: '', sound: 1 },
+    { t: 'חנות חליפות', d: 'פרסומת עם סיפור.', src: '/assets/home/thief.mp4', still: '/assets/home/thief.jpg', w: 'thief', by: OWN, sound: 1, end: 27.2 },
+    { t: 'אדריכלית', d: 'התוכנית קמה לחיים.', src: '/assets/ex-architect.mp4', still: '/assets/ex-architect.webp', w: 'architect', by: DEMO },
+    { t: 'פרונט', d: 'פרסומת שעוצרת את הגלילה.', src: '/assets/home/egg.mp4', still: '/assets/home/egg.jpg', w: 'egg', by: OWN, sound: 1 },
+    { t: 'בושם', d: 'סרט יוקרה.', src: '/assets/noa/film/perfume.mp4', still: '/assets/noa/film/perfume.webp', w: 'perfume', a: 4 / 5, by: DEMO, sound: 1 },
+    { t: 'חברת הובלות', d: 'סלון שלם עובר דירה.', src: '/assets/ex-moving.mp4', still: '/assets/ex-moving.webp', w: 'moving', by: DEMO },
+    { t: 'מאפייה', d: 'סרט מתח קצר.', src: '/assets/ex-bakery.mp4', still: '/assets/ex-bakery.webp', w: 'bakery', by: DEMO }
   ];
-  $('words').innerHTML = films.map(function (f, i) { return '<button type="button" aria-pressed="' + !i + '">' + f.word + '</button>'; }).join('');
-  var show = Stage($('films'), function (W, H, a, root) {
-    var words = $('words'), h, w, x; words.style.left = '';
-    if (wide(W)) {
-      h = H; w = h * a; if (w > W * .4) { w = W * .4; h = w / a; } x = 0;
-      words.style.left = (x + w + 34) + 'px'; ctlAt(root, 'left:' + (x + w + 22) + 'px;top:22px');
-      return { x: x, y: (H - h) / 2, w: w, h: h };
+  var player = $('player'), at = -1;
+  var show = Stage(player, function (W, H, a, root) {
+    var tell = root.querySelector('.tell'), h, w, x;
+    player.classList.toggle('flat', a > 1);
+    if (wide() && a <= 1) {
+      h = H; w = h * a; if (w > W * .5) { w = W * .5; h = w / a; }
+      ctlAt(root, 'left:' + (w + 22) + 'px;top:22px');
+      return { x: 0, y: (H - h) / 2, w: w, h: h };
     }
-    var room = H - root.querySelector('.tell').offsetHeight - 46;
-    w = Math.min(room * a, W - words.offsetWidth - 26); h = w / a;
-    ctlAt(root, 'right:10px;top:' + (Math.max(room, words.offsetHeight + 62) - 52) + 'px');
-    return { x: 0, y: h < room * .9 ? (room - h) / 2 : 0, w: w, h: h };                  // a shorter film stands in the middle
+    var room = H - tell.offsetHeight - 24;
+    w = Math.min(room * a, W); h = w / a; x = (W - w) / 2;
+    ctlAt(root, wide() ? 'left:10px;bottom:20px' : 'left:10px;top:12px');
+    return { x: x, y: h < room * .9 ? (room - h) / 2 : 0, w: w, h: h };                 // a shorter film stands in the middle
   });
-  var buttons = all('#words button'), at = -1;
   function pick(i, go) {
-    if (i === at) return; at = i; var f = films[i];
-    buttons.forEach(function (b, n) { b.setAttribute('aria-pressed', n === i); }); $('word').textContent = f.word;
+    at = i; var f = films[i];
     show.v.classList.add('shut');
     setTimeout(function () {
       if (at !== i) return;
-      $('capT').textContent = f.t; $('capB').textContent = f.by;
-      $('films').querySelector('.snd').hidden = !f.sound;
-      show.v.dataset.video = 'home_' + i; show.load(f.src, f.still, f.a || 9 / 16, f.end);
-      show.v.classList.remove('shut'); if (go && show.seen) { show.stopped = false; show.play(); }
+      $('plT').textContent = f.t; $('plD').textContent = f.d; $('plB').textContent = f.by;
+      player.querySelector('.snd').hidden = !f.sound;
+      show.v.dataset.video = 'home_' + f.w; show.load(f.src, f.still, f.a || 9 / 16, f.end);
+      show.v.classList.remove('shut'); if (go) { show.stopped = false; show.play(); }
     }, RM || !go ? 0 : 160);
   }
-  buttons.forEach(function (b, i) { b.onclick = function () { pick(i, true); }; });
-  show.onend = function () { if (show.seen) pick((at + 1) % films.length, true); };          // the next one follows by itself
-  /* on a phone a sideways swipe over the film also moves on */
-  var sx = null;
-  show.v.addEventListener('touchstart', function (e) { sx = e.touches[0].clientX; }, { passive: true });
-  show.v.addEventListener('touchend', function (e) {
-    var d = e.changedTouches[0].clientX - sx; if (Math.abs(d) > 50) { pick((at + (d > 0 ? 1 : films.length - 1)) % films.length, true); }
-  }, { passive: true });
-  pick(0, false);
+  show.onend = function () { if (player.open) pick((at + 1) % films.length, true); };        // the next one follows by itself
+  /* a sideways swipe or an arrow key moves on */
+  var sx = null, step = function (d) { pick((at + d + films.length) % films.length, true); };
+  player.addEventListener('touchstart', function (e) { sx = e.touches[0].clientX; }, { passive: true });
+  player.addEventListener('touchend', function (e) { var d = e.changedTouches[0].clientX - sx; if (Math.abs(d) > 50) step(d > 0 ? 1 : -1); }, { passive: true });
+  player.addEventListener('keydown', function (e) { if (e.key === 'ArrowLeft') step(1); else if (e.key === 'ArrowRight') step(-1); });
+  $('px').onclick = function () { player.close(); };
+  player.addEventListener('close', function () { show.stopped = true; show.v.pause(); light(at); });
+
+  /* the wall ── one film moves at a time; its name and what it is stand under the wall */
+  var wall = $('wall'), on = -1, shown = false, still = thrifty, held = false, wp = $('wallPz');
+  var tiles = films.map(function (f, i) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'tile t' + 'abcdefgh'[i]; b.style.gridArea = 'abcdefgh'[i];
+    b.setAttribute('aria-label', f.t + '. ' + f.d + ' ' + (f.by && f.by + '. ') + 'פתיחת הסרט');
+    b.innerHTML = '<img src="/assets/home/w/' + f.w + '.jpg" alt="" loading="lazy" decoding="async"><video muted playsinline preload="none" tabindex="-1" aria-hidden="true"></video><b aria-hidden="true">' + f.t.replace('&', '&amp;') + '</b>';
+    var v = b.querySelector('video'); v.muted = true;
+    v.addEventListener('playing', function () { if (on === i) b.classList.add('run'); });
+    v.addEventListener('ended', function () { if (held) { v.currentTime = 0; v.play(); } else if (on === i) light((i + 1) % films.length); });
+    v.addEventListener('error', function () { if (on === i && v.getAttribute('src')) setTimeout(function () { if (on === i && moves()) light((i + 1) % films.length); }, 2600); });
+    b.onclick = function () {
+      light(i); tiles[i].querySelector('video').pause(); show.stopped = false; player.showModal(); pick(i, false);
+      var snd = player.querySelector('.snd'); show.v.muted = !f.sound; press(snd, !!f.sound, 'השתקה', 'הפעלת קול');      // a press asks for the film, with its sound
+      setTimeout(function () { show.play(); }, 0);
+    };
+    b.addEventListener('pointerenter', function (e) { if (e.pointerType === 'mouse') { held = true; light(i); } });
+    b.addEventListener('pointerleave', function () { held = false; });
+    b.addEventListener('focus', function () { if (b.matches(':focus-visible')) light(i); });
+    wall.appendChild(b); return b;
+  });
+  function moves() { return shown && !still && !player.open && !document.hidden; }
+  function light(i) {
+    var f = films[i], v = tiles[i].querySelector('video');
+    if (i !== on) {
+      if (on >= 0) { var o = tiles[on]; o.querySelector('video').pause(); o.classList.remove('run'); }
+      on = i; tiles.forEach(function (b, n) { b.setAttribute('aria-current', n === i); });
+      $('capT').textContent = f.t; $('capD').textContent = f.d; $('capB').textContent = f.by;
+      if (v.getAttribute('src')) v.currentTime = 0;
+      var n = tiles[(i + 1) % films.length].querySelector('video'); if (moves() && !n.getAttribute('src')) { n.preload = 'auto'; n.src = '/assets/home/w/' + films[(i + 1) % films.length].w + '.mp4'; }
+    }
+    run();
+  }
+  function run() {
+    var go = moves(), v = tiles[on].querySelector('video'); wall.classList.toggle('live', !still);
+    press(wp, !still, 'עצירת הסרטים', 'הפעלת הסרטים');
+    if (!go) return v.pause();
+    if (!v.getAttribute('src')) v.src = '/assets/home/w/' + films[on].w + '.mp4';
+    var p = v.play(); if (p) p.catch(function () {});
+  }
+  wp.onclick = function () { still = !still; run(); };
+  new IntersectionObserver(function (es) { shown = es[es.length - 1].isIntersecting; run(); }, { threshold: .3 }).observe(wall);
+  document.addEventListener('visibilitychange', run);
+  light(0);
   setName(fields[0].value, null);
 
   /* the end of the sample script ── the word סוף is a hole in the dark. It grows with the scroll until the next part of the page fills the screen. */
