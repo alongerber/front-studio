@@ -303,7 +303,7 @@ function load(){
     var cc=d.contacts||{};
     $('contactCounts').innerHTML=[['בקשות חזרה',cc.callbacks],['בקשות שטרם טופלו',cc.open_callbacks],['פניות תמיכה',cc.support_requests],['בדיקות — בנפרד',cc.test_requests]].map(function(p){return '<div class="tile"><b>'+esc(p[1]==null?'—':p[1])+'</b><span>'+p[0]+'</span></div>';}).join('');
     var DN={page_shell:'HTML נטען',app_ready:'קוד האתר מוכן',page_visible:'הדף בחלון פעיל',whatsapp_click:'לחיצות לוואטסאפ — לא הודעות',agent_requested:'בקשת פתיחת צ׳אט',agent_ui_ready:'הצ׳אט מוכן לכתיבה',agent_load_failed:'כשל טעינת צ׳אט',agent_config_failed:'כשל הגדרת צ׳אט',agent_render_timeout:'הצ׳אט לא הוצג בזמן'};
-    var routes={site_ad:'מודעה לאתר',site_direct:'אתר ללא הפניה מזוהה',site_other:'הפניה אחרת לאתר',wa_ad:'מודעה ישירות לוואטסאפ',wa_direct:'וואטסאפ ללא מודעה מזוהה',wa_thief:'מודעת הגנב לוואטסאפ',unknown:'מקור לא ידוע'};
+    var routes={site_ad:'מודעה לאתר',site_direct:'אתר ללא הפניה מזוהה',site_other:'הפניה אחרת לאתר',wa_ad:'מודעה ישירות לוואטסאפ',wa_direct:'וואטסאפ ללא מודעה מזוהה',wa_status:'סטטוס בוואטסאפ (‎/hi)',wa_thief:'מודעת הגנב לוואטסאפ',unknown:'מקור לא ידוע'};
     var routeRows=Object.fromEntries((d.noa_routes||[]).map(function(r){return [r.channel,r];}));
     renderNoaMedia(d,routeRows);
     if(openNoa){openNoa=false;tab('measure');$('noa').scrollIntoView({block:'start'});}
@@ -331,8 +331,8 @@ function load(){
       return '<tr><td>'+esc(s.label)+'<div class="fbar"><i style="width:'+(top?Math.min(100,s.count/top*100):0)+'%"></i></div></td><td class="n">'+esc(s.count)+'</td><td class="n">'+(i?(same(s,prev)?rate(s.count,prev.count):other):'—')+'</td><td class="n">'+(i?(same(s,f[0])?rate(s.count,top):other):'—')+'</td><td class="muted">'+esc(s.source)+'</td></tr>';}).join('');
     $('fnote').textContent='שלבי האתר מבוססים על '+d.consenting_sessions+' ביקורים שהסכימו למדידה. בדיקות מסומנות הוחרגו: '+(d.excluded_tests.sessions||0)+' ביקורים ו־'+(d.excluded_tests.conversations||0)+' שיחות. הזמנות ותשלומים: ללא בדיקות מסומנות. שיעור מוצג רק בין שלבים מאותו מקור. "הודעה ראשונה" מגיעה מה-webhook של השיחה ולכן באיחור.';
     var o=d.orders;
-    kv($('orders'),[['הזמנות שנפתחו',esc(o.created)],['נוצר תשלום בפייפאל',rate(o.checkout_created,o.created)],['רכישות מאומתות',rate(o.paid,o.created)],
-      ['· פייפאל',esc(o.paid_paypal)],['· ביט (ידני)',esc(o.paid_bit)],['רכישה ישירה (בלי מיטל)',rate(o.paid_direct,o.paid)],
+    kv($('orders'),[['הזמנות שנפתחו',esc(o.created)],['נפתח תשלום',rate(o.checkout_created,o.created)],['רכישות מאומתות',rate(o.paid,o.created)],
+      ['· פייפאל',esc(o.paid_paypal)],['· כרטיס (SUMIT)',esc(o.paid_sumit)],['· ביט (ידני)',esc(o.paid_bit)],['רכישה ישירה (בלי מיטל)',rate(o.paid_direct,o.paid)],
       ['אפיון הושלם',rate(o.brief_done,o.paid)],['שולם, אפיון לא הושלם 24+ שעות','<span class="'+(o.brief_overdue?'warn':'')+'">'+esc(o.brief_overdue)+'</span>'],
       ['בבדיקה (pending)',esc(o.pending)],['נכשלו',esc(o.failed)],['הוחזרו',esc(o.refunded)]].concat(d.environment==='production'?[['הכנסה (אחרי החזרים)',esc(o.revenue)+' ₪']]:[['הכנסות','<span class="muted">אין — סביבת בדיקה, כל התשלומים כאן הם Sandbox</span>']]));
     var c=d.conversations;
@@ -373,8 +373,8 @@ function isTest(r,d){ return (r.environment||d.environment)!=='production'; }
 function payState(r){
   if(r.status==='refunded') return ['הוחזר','st-bad'];
   if(r.status==='partially_refunded') return ['החזר חלקי','st-wait'];
-  if(r.paid_at) return ['שולם · '+(r.paid_via==='bit_manual'?'ביט':'PayPal'),'st-ok'];
-  if(r.status==='pending') return ['ממתין לאישור ב-PayPal','st-wait'];
+  if(r.paid_at) return ['שולם · '+(r.paid_via==='bit_manual'?'ביט':r.paid_via==='sumit'?'כרטיס (SUMIT)':'PayPal'),'st-ok'];
+  if(r.status==='pending') return ['ממתין לאישור התשלום','st-wait'];
   if(r.status==='failed') return ['התשלום נכשל','st-bad'];
   return ['לא שולם','st-no'];
 }
@@ -390,7 +390,7 @@ function nextAction(r){
   var w=r.work||{}, h=r.paid_at?(Date.now()-new Date(r.paid_at))/36e5:0, late=!!w.overdue;
   if(r.status==='refunded') return {t:'אין — ההזמנה הוחזרה',task:false};
   if(!r.paid_at){
-    if(r.status==='pending') return {t:'לבדוק את התשלום ב-PayPal',task:true,pri:1};
+    if(r.status==='pending') return {t:'לבדוק את התשלום מול חברת הסליקה',task:true,pri:1};
     if(r.phone) return {t:'לא שילם · אפשר לפנות אליו אם רוצים',task:false};
     return {t:'אין — לא השאיר פרטים ולא שילם',task:false};
   }
@@ -408,7 +408,7 @@ function nextAction(r){
   if(w.delay_open) A={t:A.t+' (עיכוב לקוח פתוח)',task:A.task};
   return {t:A.t,task:A.task||late,pri:late?0:2,late:late};
 }
-function who(r){ return (r.product==='noa_590'?(Number(r.amount||590)===590?'נועה · 590 ₪ · ':'מודעת הגנב · '+Number(r.amount)+' ₪ · '):'')+esc(r.name||'בלי שם')+(r.business?' · '+esc(r.business):'')+(r.phone?' · <span dir="ltr">'+esc(r.phone)+'</span>':''); }
+function who(r){ return (r.product==='noa_three'?'שלושה סרטונים · '+Number(r.amount)+' ₪ · ':r.product==='noa_590'?(Number(r.amount||590)===590?'נועה · 590 ₪ · ':'מודעת הגנב · '+Number(r.amount)+' ₪ · '):'')+esc(r.name||'בלי שם')+(r.business?' · '+esc(r.business):'')+(r.phone?' · <span dir="ltr">'+esc(r.phone)+'</span>':''); }
 function stageCell(r){ var w=r.work; if(!w||!w.stage) return '<span class="st-no">—</span>';
   return esc(w.stage_label)+(w.stage_inferred?' <span class="muted">(מוסק)</span>':''); }
 function dueCell(r){ var w=r.work; if(!w||!w.due_current) return '—';
@@ -486,7 +486,7 @@ function openOrder(id){
       (test?'<p class="envbar">הזמנת בדיקה (סביבת '+esc(o.environment)+'). לא לקוח אמיתי, והסכום אינו הכנסה.</p>':'')+
       '<h2>הפעולה הבאה</h2><p style="font-weight:600;margin-bottom:12px">'+(na.late?'<span class="st-bad">באיחור · </span>':'')+esc(na.t)+'</p>'+
       '<div class="kv"><b>לקוח</b><span>'+esc(c.name||'—')+'</span><b>טלפון</b><span dir="ltr">'+esc(c.phone||'—')+'</span><b>אימייל</b><span dir="ltr">'+esc(c.email||'—')+'</span>'+
-      '<b>חבילה</b><span>'+esc(o.product==='noa_590'?'סרטון עם נועה':'הפקת FRONT')+' · '+esc(o.amount)+' ₪</span>'+
+      '<b>חבילה</b><span>'+esc(o.product==='noa_three'?'שלושה סרטונים עם נועה'+(b.three&&b.three.completes?', השלמה להזמנה '+b.three.completes:''):o.product==='noa_590'?'סרטון עם נועה':'הפקת FRONT')+' · '+esc(o.amount)+' ₪</span>'+
       '<b>תשלום</b><span class="'+p[1]+'">'+esc(p[0])+(o.paid_at?' · '+esc(dt(o.paid_at)):'')+'</span>'+
       '<b>אפיון</b><span class="'+bs[1]+'">'+esc(bs[0])+(o.brief_done_at?' · '+esc(dt(o.brief_done_at)):'')+'</span>'+
       '<b>נפתחה</b><span>'+esc(dt(o.created_at))+'</span></div>'+
@@ -533,8 +533,8 @@ function openOrder(id){
       '<h2 style="margin-top:16px">קישור המשך ללקוח</h2><p class="muted">קישור אישי להזמנה הזו בלבד, תקף '+esc(d.link_days||30)+' יום. הפקת קישור לא שולחת מייל, לא משנה תשלום, אפיון או שלב, ולא מבטלת את הקישור המקורי של הלקוח או קישורים קודמים. '+
         'קישורים שהופקו ופעילים: '+liveLinks.length+'.</p>'+
       '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px"><button class="p" id="lkGo">יצירת קישור המשך ללקוח</button>'+(liveLinks.length?'<button id="lkRev">ביטול הקישורים שהופקו</button>':'')+'<span class="muted" id="lkMsg" role="status"></span></div>'+
-      '<div id="lkOut" hidden style="margin-top:8px;display:grid;gap:6px"><input id="lkUrl" readonly dir="ltr"><div style="display:flex;gap:8px;align-items:center"><button id="lkCopy">העתקה</button><a id="lkOpen" target="_blank" rel="noopener noreferrer"><button type="button">פתיחה בחלון חדש</button></a><span class="muted" id="lkCopied" role="status"></span></div></div>'+
-      '<h2 style="margin-top:16px">'+(o.noa_draft_approved_at?'בריף ותסריט מאושר':'מה הלקוח סיפר (אפיון)')+'</h2><div class="kv">'+(Object.keys(b).length?Object.keys(b).filter(function(key){return !o.noa_draft_approved_at||key!=='promote'||b.promote!==b.approved_script;}).map(function(key){return '<b>'+esc(key==='approved_script'?'התסריט שאושר':BRIEF_LABEL[key]||key)+'</b><span style="white-space:pre-wrap">'+esc(b[key])+'</span>';}).join(''):'<span class="muted">עוד לא נשמרו פרטים</span>')+'</div>'+
+      '<div id="lkOut" hidden style="margin-top:8px;display:grid;gap:6px"><input id="lkUrl" readonly dir="ltr"><div style="display:flex;gap:8px;align-items:center"><button id="lkCopy">העתקה</button><a id="lkOpen" target="_blank" rel="noopener noreferrer"><button type="button">פתיחה בחלון חדש</button></a><span class="muted" id="lkCopied" role="status"></span></div><label id="lkThree" hidden><span></span><input readonly dir="ltr" onfocus="this.select()"></label></div>'+
+      '<h2 style="margin-top:16px">'+(o.noa_draft_approved_at?'בריף ותסריט מאושר':'מה הלקוח סיפר (אפיון)')+'</h2><div class="kv">'+(Object.keys(b).length?Object.keys(b).filter(function(key){return key!=='three'&&(!o.noa_draft_approved_at||key!=='promote'||b.promote!==b.approved_script);}).map(function(key){return '<b>'+esc(key==='approved_script'?'התסריט שאושר':BRIEF_LABEL[key]||key)+'</b><span style="white-space:pre-wrap">'+esc(b[key])+'</span>';}).join(''):'<span class="muted">עוד לא נשמרו פרטים</span>')+'</div>'+
       '<h2 style="margin-top:14px">שיחות עם מיטל</h2>'+(d.awaiting_conversation_data?'<p class="warn">ממתין לנתוני שיחה</p>':'')+(d.conversation_data_missing?'<p class="err">נפתחה שיחה אבל נתוני השיחה לא הגיעו מעל שעה. הפירוט באבחון הטכני.</p>':'')+
       (d.conversations.length?d.conversations.map(function(cv){
         return '<div style="margin-top:8px"><span class="muted">'+esc(dt(cv.started_at||cv.received_at))+' · '+esc(cv.duration_secs)+' שנ׳ · '+esc(cv.user_turns)+' הודעות לקוח</span>'+
@@ -617,6 +617,7 @@ function openOrder(id){
     if($('lkGo')) $('lkGo').onclick=function(){ var bt=this; bt.disabled=true; $('lkMsg').textContent='יוצר קישור…'; $('lkCopied').textContent='';
       api('/api/admin/manage',{action:'issue_link',order_id:o.order_id,request_id:(crypto.randomUUID?crypto.randomUUID():String(Date.now())+'-0000-4000-8000-000000000000')}).then(function(r){
         $('lkUrl').value=r.link; $('lkOpen').href=r.link; $('lkOut').hidden=false;
+        $('lkThree').hidden=!r.three; if(r.three){ $('lkThree').firstChild.textContent='להשלמה לשלושה סרטונים · '+Number(r.three.amount)+' ₪'; $('lkThree').lastChild.value=r.three.link; }
         $('lkMsg').textContent='נוצר קישור, תקף עד '+dt(r.expires_at)+'. הוא לא נשמר בשום מקום מלבד המסך הזה.'; bt.disabled=false;
       },function(e){ bt.disabled=false; $('lkMsg').textContent='לא נוצר קישור ('+e.message+').'; }); };
     if($('lkCopy')) $('lkCopy').onclick=function(){ var v=$('lkUrl').value;

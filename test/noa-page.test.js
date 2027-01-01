@@ -84,7 +84,7 @@ test('the page carries no tool flow, no owner name and no samples link, and name
   assert.ok(text.includes('שלחי את הקישור הזה כמו שהוא: https://front.test/noa?from=chat.'));
   assert.match(text,/את לא מציעה אותו מיוזמתך/u);
   // Cancellation is hers to answer: none after payment, and the reason is that the script is read before paying.
-  assert.match(text,/אחרי התשלום אין ביטול ואין החזר/u);
+  assert.match(text,/אחרי התשלום אין ביטול ואין החזר בגלל שינוי דעה/u);
   assert.match(text,/הוא לא משלם שקל לפני שקרא את התסריט/u);
   assert.doesNotMatch(text,/על החזר או על ביטול/u);
   // Delivery is what the terms say, and the facts behind the questions customers repeat are hers to answer.
@@ -96,7 +96,7 @@ test('the page carries no tool flow, no owner name and no samples link, and name
   assert.match(text,/את לא חוזרת על עצמך/u);
   // The terms page she links to says the same.
   const terms=readFileSync(new URL('../terms.html',import.meta.url),'utf8');
-  assert.match(terms,/אחרי התשלום אין ביטול ואין החזר/u);
+  assert.match(terms,/אחרי התשלום אין ביטול ואין החזר בגלל שינוי דעה/u);
   assert.doesNotMatch(terms,/מזכה בהחזר מלא/u);
 });
 
@@ -356,7 +356,7 @@ test('customer pages name the studio and never the owner, and asking for the stu
   const {readFileSync}=await import('node:fs');
   const read=file=>readFileSync(new URL('../'+file,import.meta.url),'utf8');
   for (const file of ['noa-order.html','noa.html','assets/front.js','assets/noa/show/order.js','assets/noa/show/portal.js',
-    'assets/noa/show/workshop.js','assets/noa/revenue-v17/landing.js','assets/noa/noa-v2.js','terms.html','privacy.html','index.html'])
+    'assets/noa/show/workshop.js','noa-3.html','assets/noa/show/three.js','assets/noa/revenue-v17/landing.js','assets/noa/noa-v2.js','terms.html','privacy.html','index.html'])
     assert.doesNotMatch(read(file).replaceAll('שאלון',''),/אלון|גרבר/u,file);
   // The portal's ready-made WhatsApp lines hand the chat to a person, as the lines with the name did.
   assert.equal(handoffReason('אשמח לדבר עם הסטודיו לגבי הזמנה FR-AB12-CD34'),'requested_human');

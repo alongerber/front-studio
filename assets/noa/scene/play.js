@@ -6,7 +6,7 @@ const included = scene => scene.noa
   ? ['נועה אומרת את המילים האלה מול המצלמה, עם כתוביות ומוזיקה.', scene.business + ' והלוגו שלכם בסוף.', 'קובץ לאורך, שעולה ישר מהטלפון לרילס, לטיקטוק ולסטורי.', 'סבב תיקונים אחד.']
   : ['הסצנה הזאת בתנועה, עם הדמויות, הקולות, המוזיקה והכתוביות.', scene.business + ' והלוגו שלכם בסוף.', 'קובץ לאורך, שעולה ישר מהטלפון לרילס, לטיקטוק ולסטורי.', 'סבב תיקונים אחד.'];
 
-export function play({scene, price, was, chat}, {act, onEnd = () => {}} = {}) {
+export function play({scene, price, was, chat, pay = 'בכרטיס אשראי או בפייפאל'}, {act, onEnd = () => {}} = {}) {
   const {business, title, closing, shots, noa} = scene;
   const long = business.length > 14 || business.split(' ').some(word => word.length > 7);
   // Reading time counts too: nobody is hurried past a line.
@@ -35,7 +35,7 @@ export function play({scene, price, was, chat}, {act, onEnd = () => {}} = {}) {
     node('p', 'sum', was && node('s', '', was + ' ₪'), Object.assign(node('bdi', '', price + ' ₪'), {dir:'rtl'})),
     node('p', 'sum-note', was ? 'מחיר השקה לעשרת העסקים הראשונים. מחיר סופי.' : 'מחיר סופי.'),
     node('p', 'calm', 'עד עכשיו לא שילמתם כלום. ' + (noa ? 'כל מילה כבר קראתם, ואלה המילים שנועה תגיד.' : 'את הסיפור כבר ראיתם, וזה הסיפור שמופק.')),
-    node('ol', 'steps', node('li', '', 'לוחצים ״מפיקים״.'), node('li', '', 'שם, מייל ותשלום בכרטיס אשראי או בפייפאל.'), node('li', '', 'הסרטון אצלכם עד 7 ימי עסקים. מכם לא צריך כלום.')),
+    node('ol', 'steps', node('li', '', 'לוחצים ״מפיקים״.'), node('li', '', 'שם, מייל ותשלום ' + pay + '.'), node('li', '', 'הסרטון אצלכם עד 7 ימי עסקים. מכם לא צריך כלום.')),
     node('p', 'fix', 'משהו לא יושב? ', Object.assign(node('a', '', 'כתבו לי מה'), {href:chat || 'https://wa.me/'}), ', ואני מתקנת לפני שמשלמים. לא אהבתם? לא משלמים, והתסריט נשאר שלכם.'));
   let at = 0;
   const script = node('details', 'script', node('summary', '', 'התסריט המלא, במילים'), ...shots.map(shot => {

@@ -16,7 +16,7 @@ await freshDb();
 const routes = {
   '/api/config': '../api/config.js', '/api/order': '../api/order.js', '/api/track': '../api/track.js', '/api/agent-link': '../api/agent-link.js',
   '/api/brief/note': '../api/brief/note.js', '/api/brief/contact': '../api/brief/contact.js', '/api/brief/finish': '../api/brief/finish.js',
-  '/api/paypal/create': '../api/paypal/create.js', '/api/paypal/capture': '../api/paypal/capture.js', '/api/paypal/webhook': '../api/paypal/webhook.js',
+  '/api/sumit/charge': '../api/sumit/charge.js', '/api/paypal/create': '../api/paypal/create.js', '/api/paypal/capture': '../api/paypal/capture.js', '/api/paypal/webhook': '../api/paypal/webhook.js',
   '/api/elevenlabs/webhook': '../api/elevenlabs/webhook.js', '/api/admin/summary': '../api/admin/summary.js', '/api/admin/order': '../api/admin/order.js',
   '/api/admin/verify-manual': '../api/admin/verify-manual.js', '/api/cron/meta-flush': '../api/cron/meta-flush.js',
   '/api/consent': '../api/consent.js', '/api/admin/recover': '../api/admin/recover.js', '/api/admin/login': '../api/admin/login.js', '/api/admin/paypal-check': '../api/admin/paypal-check.js', '/api/admin/paypal-connection': '../api/admin/paypal-connection.js', '/api/admin/manage': '../api/admin/manage.js', '/api/admin/orders': '../api/admin/orders.js', '/api/support': '../api/support.js', '/api/summary': '../api/summary.js',

@@ -1,11 +1,11 @@
 // Create the PayPal order for one of our orders. Amount and currency come from the server.
 import { q } from '../../lib/db.js';
 import { json, handle, readJson, httpError } from '../../lib/util.js';
-import { ownedOrder, serverEvent, rateLimit, briefMissing } from '../../lib/store.js';
+import { ownedOrder, serverEvent, rateLimit } from '../../lib/store.js';
 import { createPaypalOrder } from '../../lib/paypal.js';
-import { cfg, orderProduct } from '../../lib/config.js';
+import { cfg } from '../../lib/config.js';
 import { checkoutStatus } from '../../lib/readiness.js';
-import { noaPaymentBlock } from '../../lib/noa-checkout.js';
+import { payable } from '../../lib/checkout.js';
 import { sendInitiateCheckout } from '../../lib/meta.js';
 
 export const config = { maxDuration: 15 };
@@ -13,14 +13,10 @@ export const config = { maxDuration: 15 };
 export const POST = handle(async (request) => {
   const checkout = checkoutStatus();
   if (!checkout.open) throw httpError(409, checkout.reason);
+  if (cfg.sumit.chosen) throw httpError(409, 'other_provider');   // cards go through SUMIT now; an old tab opens nothing here
   const b = await readJson(request, 2 * 1024);
   const o = await ownedOrder(b.order_id, b.token);
-  const product = orderProduct(o);
-  if (!product) throw httpError(409, 'order_product_mismatch');
-  const blocked = await noaPaymentBlock(o);
-  if (blocked) throw httpError(409, blocked);
-  if (product.id === cfg.noa.id && (!o.contact?.name || !(o.noa_draft_approved_at ? o.contact?.email : o.contact?.phone) || briefMissing(o.brief).length)) throw httpError(409, 'brief_required');
-  if (o.paid_at) throw httpError(409, 'already_paid');
+  const product = await payable(o);
   await rateLimit('ppcreate:' + o.order_id, 10);
   // Re-use the PayPal order if we already created one and it was never paid.
   if (o.paypal_order_id) return json({ ok: true, id: o.paypal_order_id, reused: true });

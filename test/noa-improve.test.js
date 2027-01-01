@@ -8,6 +8,9 @@ import { approvalKind, approvalHelp } from '../lib/noa-warm.js';
 import { pageText, pageStatus, pageVoice, scriptPlan, scriptShapes, scriptClosings } from '../lib/noa-page.js';
 import { scriptEnd } from '../lib/noa-warm.js';
 import { businessNamed, researchNote, researchMark, researchUnsure, researchNone, researchBrief } from '../lib/noa-research.js';
+import { readFileSync } from 'node:fs';
+import { noaEntry, statusChannel, statusOpening } from '../lib/noa-channel.js';
+import { statusNote } from '../lib/noa-page-text.js';
 import { funnelNumbers, funnelText, sendDailyFunnel } from '../lib/noa-daily.js';
 
 const site='היי נועה, הגעתי מהמודעה דרך האתר (ב). העסק שלי: מוסך האחים כהן';
@@ -110,6 +113,39 @@ test('a natural yes right after the script sends the link, and so does the word 
   assert.equal(await links(),2);
 });
 
+test('NOA_CLEAR_YES: a yes in another language or a thumbs up alone sends the link right after the script, and only then',async()=>{
+  const clear=['Oui','oui!','OUI 👍','Oui merci',"D'accord",'Yes','yes, thanks','Да','نعم','👍','👍🏼','👍👍','👌','✅'];
+  const never=['','?','Oui?','👍?','oui mais c est cher','yes but later','no','non','non merci','not yes','👎','😂','❤️','🙏','ok','thanks','merci','כן אבל יקר','👍 אבל תשני את הסוף','[הודעה קולית] yes','[תמונה] 👍','לא 👍'];
+  // Off, the way it goes up: nothing changes.
+  for (const text of [...clear,...never]) assert.equal(approvalKind(text),null,text);
+  process.env.NOA_CLEAR_YES='true';
+  try {
+    for (const text of clear) assert.equal(approvalKind(text),'yes',text);
+    for (const text of never) assert.equal(approvalKind(text),null,text);
+    assert.equal(approvalKind('מאושר'),'explicit');
+    // No script yet: nothing to approve.
+    await say(site);
+    assert.doesNotMatch(await say('Oui'),paymentLink);
+    model=scripted;
+    await say('בעיקר מיזוג לפני הקיץ');
+    assert.match(await say('Oui'),paymentLink);
+    assert.equal(await links(),1);
+    model=()=>page({message:'מוסך האחים כהן. על מה הכי בא לך שיתקשרו יותר?'});
+    await say(site,b);
+    model=scripted;
+    await say('בעיקר מיזוג לפני הקיץ',b);
+    // After another answer of hers, a thumbs up may be about that answer. The word itself still approves.
+    model=()=>page({message:'590 ₪ זה פחות מיום עבודה אחד במוסך.'});
+    await say('יקר לי',b);
+    assert.doesNotMatch(await say('👍',b),paymentLink);
+    assert.equal(await links(),1);
+    model=scripted;
+    await say('תראי לי עוד אחד',b);
+    assert.match(await say('👍🏼',b),paymentLink);
+    assert.equal(await links(),2);
+  } finally { delete process.env.NOA_CLEAR_YES; }
+});
+
 test('the word approves nothing when there is no script, or when it comes with a condition',async()=>{
   await say(site);
   assert.doesNotMatch(await say('מאשר'),paymentLink);
@@ -165,6 +201,29 @@ test('one site, several businesses or nothing: Noa hears that it is uncertain, o
   assert.deepEqual(researchNote('{"match":"found","facts":"מאפייה בנשר https://x.co.il [מחקר] [קובץ]","sources":2}'),
     {match:'found',sources:2,text:'נמצא ב־2 מקורות: מאפייה בנשר'});
   assert.throws(()=>researchNote('אין לי תשובה'));
+});
+
+test('the short link of a WhatsApp status is a source of its own, and she is told where the customer came from',async()=>{
+  // The text the link types for the customer is the very line the code recognises.
+  const {redirects}=JSON.parse(readFileSync(new URL('../vercel.json',import.meta.url),'utf8'));
+  const link=new URL(redirects.find(r=>r.source==='/hi').destination);
+  assert.equal(link.origin+link.pathname,'https://wa.me/972559501280');
+  assert.equal(link.searchParams.get('text'),statusOpening+' ');
+  assert.deepEqual(noaEntry(statusOpening+' מוסך'),{prefix:statusOpening,channel:statusChannel});
+  model=()=>page({message:'היי, כאן נועה מ־FRONT. איך קוראים לעסק?'});
+  await say(statusOpening);
+  const read=()=>pageCalls.at(-1).messages, told=()=>read().filter(m=>m.role==='system').map(m=>m.content).join('\n');
+  assert.ok(told().includes(statusNote));
+  assert.equal(read().at(-1).content,'הגעתי מהסטטוס');
+  // The next message is an ordinary one: same source, same note, same chat.
+  await say('מוסך');
+  assert.ok(told().includes(statusNote));
+  assert.equal((await sql('SELECT noa_channel FROM wa_chats WHERE contact_id=$1',[a]))[0].noa_channel,statusChannel);
+  // Everyone else reads what they read before.
+  await say(site,b);
+  assert.ok(!told().includes('סטטוס בוואטסאפ'));
+  const text=funnelText(await funnelNumbers(),'31.12.2026');
+  assert.match(text,/\nסטטוס בוואטסאפ: כתבו 1, תסריט 0, אישרו 0, שילמו 0\n/u);
 });
 
 test('the daily funnel email counts each step once per customer, and goes out through the owner route',async()=>{

@@ -485,7 +485,7 @@ test('nothing on the way of the thief film leads to the site or shows its prices
   };
   const away = {'terms.html':'/?help=terms'};   // stays inside the part of the terms that is hidden from these customers
   for (const name of ['terms.html', 'privacy.html', 'accessibility.html']) for (const offer of ['scene', 'noa']) {
-    const left = run(name, '?from=film&offer=' + offer).filter(href => !/^https:\/\/wa\.me\/|^\/terms\?from=film&offer=/u.test(href) && href !== away[name] && !(offer === 'scene' && href === '/noa#cta'));
+    const left = run(name, '?from=film&offer=' + offer).filter(href => !/^https:\/\/wa\.me\/|^\/(terms|privacy)\?from=film&offer=/u.test(href) && href !== away[name] && !(offer === 'scene' && href === '/noa#cta'));
     assert.deepEqual(left, [], name + ' ' + offer);
   }
   // Whoever is on the site itself finds the pages as they were.

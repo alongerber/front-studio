@@ -16,6 +16,9 @@ export const GET = handle(async request => {
   site_version: cfg.siteVersion,
   paypal_client_id: cfg.paypal.clientId || null,      // client id is public by design; the secret never leaves the server
   paypal_env: cfg.paypal.env,
+  // Who clears the card. With SUMIT the page needs its public key; the private one never leaves the server.
+  payment_provider: cfg.sumit.chosen ? 'sumit' : 'paypal',
+  ...(cfg.sumit.on ? {sumit:{company_id:Number(cfg.sumit.companyId), public_key:cfg.sumit.publicKey}} : {}),
   test_mode: cfg.environment !== 'production',        // preview/test: no real money (no Bit, PayPal sandbox only)
   delivery_time: product.deliveryTime || cfg.deliveryTime || null,
   checkout_open: checkoutStatus().open,
