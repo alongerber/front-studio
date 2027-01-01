@@ -247,6 +247,7 @@ h1 .a>span{flex:none}
 footer{background:var(--bk);color:#bdb8ae;font-size:14.5px;padding:34px var(--g) calc(110px + env(safe-area-inset-bottom))}
 footer .w{max-width:1240px}footer nav{display:flex;flex-wrap:wrap;gap:0 20px;margin:12px 0}
 footer nav a{min-height:44px;display:inline-flex;align-items:center;text-underline-offset:4px}
+html:not(.pay-by-card) .by-card{display:none!important}
 footer .logo{width:104px;height:auto;color:var(--or)}
 
 .dock{position:fixed;z-index:45;inset:auto 12px calc(12px + env(safe-area-inset-bottom));transform:translateY(200%);visibility:hidden;transition:transform .25s}
@@ -353,7 +354,7 @@ footer .logo{width:104px;height:auto;color:var(--or)}
       <details><summary>ואם אין לי רעיון?</summary><p>לא צריך. מספיק שם העסק. הרעיון עלינו.</p></details>
       <details><summary>מה בדיוק בחינם?</summary><p>תסריט אחד שנכתב לעסק שלכם, ו־2 עד 4 תמונות שמראות איך הוא ייראה. בלי כרטיס אשראי ובלי התחייבות.</p></details>
       <details><summary>ומה אם לא אהבתי?</summary><p>אומרים מה לא יושב, ואנחנו משפרים. עדיין לא? לא ממשיכים, ולא שילמתם.</p></details>
-      <details><summary>מתי משלמים?</summary><p>רק אחרי שראיתם את התסריט ואישרתם אותו. ההפקה מתחילה עם התשלום, ולכן אחרי התשלום אין ביטול ואין החזר. זכויותיכם לפי הדין נשמרות. הפירוט ב<a href="/terms">תנאי ההזמנה</a>.</p></details>
+      <details><summary>מתי משלמים?</summary><p>רק אחרי שראיתם את התסריט ואישרתם אותו. ההפקה מתחילה עם התשלום, ולכן אחרי התשלום אין ביטול ואין החזר בגלל שינוי דעה. זכויותיכם לפי הדין נשמרות. הפירוט ב<a href="/terms">תנאי ההזמנה</a>.</p></details>
       <details><summary>מתי מקבלים את הסרט?</summary><p>עד 7 ימי עסקים. הספירה מתחילה ביום העסקים שאחרי התשלום. אם חסר לנו חומר מכם, היא עוצרת עד שהוא מגיע.</p></details>
       <details><summary>מה אפשר לתקן?</summary><p>אחרי המסירה יש סבב תיקונים אחד. שולחים את כל ההערות ביחד, תוך 72 שעות. טעות שלנו מתקנים בלי שזה ייחשב. סיפור אחר הוא סרט חדש.</p></details>
       <details><summary>זה AI?</summary><p>כן. התמונות והקולות נוצרים בבינה מלאכותית, והסיפור נכתב על העסק שלכם. בגלל זה אין יום צילום, וזאת גם הסיבה למחיר.</p></details>
@@ -370,7 +371,7 @@ footer .logo{width:104px;height:auto;color:var(--or)}
 <footer>
   <div class="w">
     <svg class="logo" viewBox="0 0 1365 517" role="img" aria-label="פרונט"><use href="#lg"/></svg>
-    <nav aria-label="קישורים נוספים"><a href="/?help=contact" data-contact="home">השארת פרטים</a><a href="#" data-support="home">עזרה בהזמנה</a><a href="/terms">תנאי ההזמנה</a><a href="/privacy">פרטיות</a><a href="/accessibility">נגישות</a><a href="#" data-consent-open>הגדרות מדידה</a></nav>
+    <nav aria-label="קישורים נוספים"><a href="/?help=contact" data-contact="home">השארת פרטים</a><a href="#" data-support="home">עזרה בהזמנה</a><a href="/terms">תנאי ההזמנה</a><a href="/privacy">פרטיות</a><a class="by-card" href="/about">אודות</a><a class="by-card" href="/contact">צור קשר</a><a href="/accessibility">נגישות</a><a href="#" data-consent-open>הגדרות מדידה</a></nav>
     <p>© 2026 פרונט</p>
     <p>לבדיקת תקינות נספרים אותות טעינה ולחיצות לוואטסאפ באופן מצטבר לפי סוג דפדפן ותג קמפיין מוכר, ללא מזהי מבקרים או תוכן שיחות. אלה אינם מבקרים ייחודיים או הודעות שנשלחו. מדידת פרסום וניתוח התנהגות מופעלים לפי בחירתכם בהגדרות המדידה.</p>
   </div>

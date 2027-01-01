@@ -331,8 +331,8 @@ function load(){
       return '<tr><td>'+esc(s.label)+'<div class="fbar"><i style="width:'+(top?Math.min(100,s.count/top*100):0)+'%"></i></div></td><td class="n">'+esc(s.count)+'</td><td class="n">'+(i?(same(s,prev)?rate(s.count,prev.count):other):'—')+'</td><td class="n">'+(i?(same(s,f[0])?rate(s.count,top):other):'—')+'</td><td class="muted">'+esc(s.source)+'</td></tr>';}).join('');
     $('fnote').textContent='שלבי האתר מבוססים על '+d.consenting_sessions+' ביקורים שהסכימו למדידה. בדיקות מסומנות הוחרגו: '+(d.excluded_tests.sessions||0)+' ביקורים ו־'+(d.excluded_tests.conversations||0)+' שיחות. הזמנות ותשלומים: ללא בדיקות מסומנות. שיעור מוצג רק בין שלבים מאותו מקור. "הודעה ראשונה" מגיעה מה-webhook של השיחה ולכן באיחור.';
     var o=d.orders;
-    kv($('orders'),[['הזמנות שנפתחו',esc(o.created)],['נוצר תשלום בפייפאל',rate(o.checkout_created,o.created)],['רכישות מאומתות',rate(o.paid,o.created)],
-      ['· פייפאל',esc(o.paid_paypal)],['· ביט (ידני)',esc(o.paid_bit)],['רכישה ישירה (בלי מיטל)',rate(o.paid_direct,o.paid)],
+    kv($('orders'),[['הזמנות שנפתחו',esc(o.created)],['נפתח תשלום',rate(o.checkout_created,o.created)],['רכישות מאומתות',rate(o.paid,o.created)],
+      ['· פייפאל',esc(o.paid_paypal)],['· כרטיס (SUMIT)',esc(o.paid_sumit)],['· ביט (ידני)',esc(o.paid_bit)],['רכישה ישירה (בלי מיטל)',rate(o.paid_direct,o.paid)],
       ['אפיון הושלם',rate(o.brief_done,o.paid)],['שולם, אפיון לא הושלם 24+ שעות','<span class="'+(o.brief_overdue?'warn':'')+'">'+esc(o.brief_overdue)+'</span>'],
       ['בבדיקה (pending)',esc(o.pending)],['נכשלו',esc(o.failed)],['הוחזרו',esc(o.refunded)]].concat(d.environment==='production'?[['הכנסה (אחרי החזרים)',esc(o.revenue)+' ₪']]:[['הכנסות','<span class="muted">אין — סביבת בדיקה, כל התשלומים כאן הם Sandbox</span>']]));
     var c=d.conversations;
@@ -373,8 +373,8 @@ function isTest(r,d){ return (r.environment||d.environment)!=='production'; }
 function payState(r){
   if(r.status==='refunded') return ['הוחזר','st-bad'];
   if(r.status==='partially_refunded') return ['החזר חלקי','st-wait'];
-  if(r.paid_at) return ['שולם · '+(r.paid_via==='bit_manual'?'ביט':'PayPal'),'st-ok'];
-  if(r.status==='pending') return ['ממתין לאישור ב-PayPal','st-wait'];
+  if(r.paid_at) return ['שולם · '+(r.paid_via==='bit_manual'?'ביט':r.paid_via==='sumit'?'כרטיס (SUMIT)':'PayPal'),'st-ok'];
+  if(r.status==='pending') return ['ממתין לאישור התשלום','st-wait'];
   if(r.status==='failed') return ['התשלום נכשל','st-bad'];
   return ['לא שולם','st-no'];
 }
@@ -390,7 +390,7 @@ function nextAction(r){
   var w=r.work||{}, h=r.paid_at?(Date.now()-new Date(r.paid_at))/36e5:0, late=!!w.overdue;
   if(r.status==='refunded') return {t:'אין — ההזמנה הוחזרה',task:false};
   if(!r.paid_at){
-    if(r.status==='pending') return {t:'לבדוק את התשלום ב-PayPal',task:true,pri:1};
+    if(r.status==='pending') return {t:'לבדוק את התשלום מול חברת הסליקה',task:true,pri:1};
     if(r.phone) return {t:'לא שילם · אפשר לפנות אליו אם רוצים',task:false};
     return {t:'אין — לא השאיר פרטים ולא שילם',task:false};
   }
