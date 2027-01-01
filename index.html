@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="front-build" content="v7.4.1-home">
+<meta name="front-build" content="v7.5.0-home">
 <!-- The price of a full film on this page. Change it here; assets/home.js puts it in every place that shows it. Only the share picture (assets/home/share-2.jpg) holds it too. -->
 <meta name="front-price" content="590">
 <title>פרונט | פרסומות וידאו לעסקים</title>
@@ -41,9 +41,7 @@ h2{font-size:clamp(54px,9vw,132px);text-wrap:balance}
 
 /* a stage: the film stands in it with no frame, and its edges run out over the whole screen (assets/home.js) */
 .stage{position:relative;height:100svh;min-height:560px;overflow:hidden;color:var(--wh)}
-.stage.light,.stage.orange{color:var(--bk)}.stage.light h1,.stage.light h2,.stage.orange h1,.stage.orange h2,.stage.light .words button,.stage.orange .words button{text-shadow:none!important}
-.stage.light .words button:not([aria-pressed=true]),.stage.orange .words button:not([aria-pressed=true]){color:var(--bk)}
-.stage.orange h2 span,.stage.orange .words [aria-pressed=true]{background:var(--bk);color:var(--wh)}
+.stage.light,.stage.orange{color:var(--bk)}
 .stage>canvas{position:absolute;inset:0;width:100%;height:100%;max-width:none}
 .film{position:absolute;object-fit:fill;max-width:none;transition:transform .16s ease-in}
 .film.shut{transform:scaleX(.004)}
@@ -122,33 +120,49 @@ h1 .a>span{flex:none}
   .box{height:78px;margin-top:26px;border-radius:18px;padding:7px;max-width:640px}.box input{font-size:25px;padding:0 20px}.box a{font-size:21px;padding:0 24px;border-radius:13px}
 }
 
-/* the films: the word chooses the film, the film fills the screen */
-.show{background:var(--bk)}
-.words{position:absolute;z-index:3;top:10px;right:var(--g);display:flex;flex-direction:column;align-items:flex-start}
-.words button{font-weight:900;font-stretch:62.5%;line-height:1;font-size:min(8.4vw,4.6svh,38px);min-height:44px;text-align:right;color:#e9e5dd;text-shadow:0 1px 3px rgba(0,0,0,.55),0 0 14px rgba(0,0,0,.6)}
-.words button[aria-pressed=true]{background:var(--or);color:var(--bk);padding:0 .2em;margin-right:-.2em;text-shadow:none}
+/* the films: one wall. The films light up one after the other, and the word in the headline goes with them; a press opens the film. */
+.folio{background:var(--bk);color:var(--wh);padding:26px 0 18px}
+.folio h2,.under,.folio .go{margin-inline:var(--g)}
+.folio h2{font-size:min(10.9vw,60px);text-wrap:wrap}.folio h2 i{font-style:normal;display:block;white-space:nowrap}
+.folio h2 span{display:inline-block;background:var(--or);color:var(--bk);padding:.04em .16em .1em}
+.wall{position:relative;display:grid;gap:5px;margin:16px 0 12px;grid-template:"a g h f" auto "b b b e" auto "c c d d" auto/minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)}
+.tile{position:relative;overflow:hidden;align-self:start;width:100%;background:#1a1a1a;aspect-ratio:9/16;border-radius:5px}
+.tile.tb{aspect-ratio:auto;align-self:stretch}.tile.tc,.tile.td{aspect-ratio:16/9}.tile.td img,.tile.td video{object-position:50% 66%}.tile.tc img,.tile.tc video{object-position:50% 36%}
+.tile img,.tile video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;max-width:none;transition:filter .3s}
+.tile video{opacity:0}.tile.run video{opacity:1}
+.tile b{position:absolute;right:5px;bottom:5px;font-weight:900;font-stretch:62.5%;font-size:19px;line-height:1;padding:.06em .18em .14em;text-shadow:0 1px 3px rgba(0,0,0,.7),0 0 12px rgba(0,0,0,.7)}
+.tile[aria-current=true] b{background:var(--or);color:var(--bk);text-shadow:none}
+.wall.live .tile:not([aria-current=true]) :is(img,video){filter:brightness(.72)}
+.tile:focus-visible{outline:3px solid var(--or);outline-offset:-3px;z-index:1}
+.under{display:flex;align-items:center;justify-content:space-between;gap:14px}
+#wallPz{flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;background:#242424;color:#f7f3eb}
+#wallPz svg{width:19px;height:19px;fill:currentColor}
+/* one film, open */
+#player{position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;border:0;background:var(--bk)}#player:not([open]){display:none}html:has(#player[open]){overflow:hidden}
+.px{position:absolute;z-index:4;top:12px;right:12px;width:48px;height:48px;border-radius:50%;background:rgba(11,11,11,.5);color:#f7f3eb;display:grid;place-items:center}
+.px svg{width:22px;height:22px;stroke:currentColor;stroke-width:2.6;fill:none}
 .tell{position:absolute;z-index:3;inset:auto var(--g) max(12px,env(safe-area-inset-bottom))}
-.show h2{font-size:min(10.9vw,6.4svh);text-wrap:wrap}.show h2 i{font-style:normal;display:block;white-space:nowrap}
-.show h2 span{display:inline-block;background:var(--or);color:var(--bk);padding:.04em .16em .1em}
 .cap{margin:10px 0 12px;line-height:1.35}.cap b{display:block;font-size:18px}.cap small{font-size:14.5px;opacity:.9}
 .go{display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;padding:0 22px;border-radius:14px;background:var(--or);color:var(--bk);font-weight:800;font-size:18px;text-decoration:none;box-shadow:0 0 0 3px var(--bk)}
 .go svg{width:24px;height:24px;fill:currentColor;flex:none}
 @media(min-width:560px) and (min-aspect-ratio:1/1){
-  .words{top:auto;bottom:34px;right:auto;left:0}
-  .words button{font-size:min(3.6vw,6.6svh);min-height:0;line-height:1.12}
+  .folio{display:grid;min-height:100svh;padding:28px 0;grid-template:". w" 1fr "t w" auto "c w" auto "k w" auto "z w" 1fr/minmax(0,1fr) auto;align-items:center}
+  .folio h2{grid-area:t;font-size:min(5.9vw,13svh)}.folio h2 span{display:table}
+  .under{grid-area:c}.folio .go{grid-area:k;place-self:start}
+  .wall{grid-area:w;margin:0 0 0 22px;gap:10px;width:min(61vw,(100svh - 56px)*1.43);grid-template:"a b b b c" auto "d e f g h" auto/minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)}
+  .tile{border-radius:8px}.tile.tc,.tile.td{aspect-ratio:9/16}.tile b{font-size:clamp(18px,1.9vw,30px);right:8px;bottom:8px}
   .tell{inset:auto;right:var(--g);top:50%;transform:translateY(-50%);width:min(33vw,620px)}
-  .show h2{font-size:min(7vw,14svh)}.show h2 span{display:table}
   .cap{margin:26px 0}.cap b{font-size:26px}.cap small{font-size:17px}
+  .flat .tell{inset:auto var(--g) 20px auto;transform:none;width:auto}.flat .cap{margin:0}.flat .cap b{font-size:22px}.flat .cap small{font-size:16px}
   .go{display:inline-flex;min-height:66px;font-size:clamp(17px,1.75vw,21px);padding:0 min(28px,1.7vw)}
 }
 
 /* a phone on its side */
 @media(min-width:560px) and (max-height:480px){
   .stage{min-height:300px}
-  .show h2{font-size:min(6vw,12svh)}
+  .folio{min-height:0;padding:12px 0}.tile b{font-size:15px;right:4px;bottom:4px}.wall{gap:5px}
   .box{height:54px;margin-top:10px;padding:5px;border-radius:14px}.box input{font-size:18px;padding:0 12px}.box a{font-size:16px;padding:0 14px}
   .cap{margin:10px 0}.cap b{font-size:17px}.cap small{font-size:14px}.go{min-height:50px;font-size:17px}
-  .words{bottom:8px}.words button{font-size:10.5svh}
 }
 
 /* start: the slate */
@@ -263,17 +277,19 @@ footer .logo{width:104px;height:auto;color:var(--or)}
   </form>
 </section>
 
-<section class="stage show" id="films" data-section="reel" aria-labelledby="filmsH">
-  <canvas aria-hidden="true"></canvas>
-  <video class="film" id="reel" muted playsinline preload="none" width="720" height="1280" aria-labelledby="capT"></video>
-  <div class="ctl"><button type="button" class="pz" aria-pressed="false" aria-label="הפעלת הסרט"><svg class="off" aria-hidden="true"><use href="#pl"/></svg><svg class="on" aria-hidden="true"><use href="#pz"/></svg></button><button type="button" class="snd" aria-pressed="false" aria-label="הפעלת קול"><svg class="off" aria-hidden="true"><use href="#s0"/></svg><svg class="on" aria-hidden="true"><use href="#s1"/></svg></button></div>
-  <div class="words" id="words" role="group" aria-label="בחירת סרט"></div>
-  <div class="tell">
-    <h2 id="filmsH"><i>מה כבר אפשר</i> <i>לעשות עם <span id="word">עוגה?</span></i></h2>
-    <p class="cap" aria-live="polite"><b id="capT"></b><small id="capB"></small></p>
-    <a class="go" data-wa data-cta="work" data-cta-target="whatsapp" rel="noreferrer" href="https://wa.me/972559501280?text=%D7%94%D7%99%D7%99%20%D7%A0%D7%95%D7%A2%D7%94%2C%20%D7%94%D7%92%D7%A2%D7%AA%D7%99%20%D7%9C%D7%90%D7%AA%D7%A8%20%D7%A9%D7%9C%D7%9A.%20%D7%94%D7%A2%D7%A1%D7%A7%20%D7%A9%D7%9C%D7%99%3A%20"><svg aria-hidden="true"><use href="#wa"/></svg>תסריט לעסק שלכם, בחינם</a>
-  </div>
+<section class="folio" id="films" data-section="reel" aria-labelledby="filmsH">
+  <h2 id="filmsH"><i>מה כבר אפשר</i> <i>לעשות עם <span id="word">עוגה?</span></i></h2>
+  <div class="wall" id="wall" role="group" aria-label="בחירת סרט"></div>
+  <div class="under"><p class="cap"><b id="capT"></b><small id="capB"></small></p><button type="button" id="wallPz" aria-pressed="false" aria-label="הפעלת הסרטים"><svg class="off" aria-hidden="true"><use href="#pl"/></svg><svg class="on" aria-hidden="true"><use href="#pz"/></svg></button></div>
+  <a class="go" data-wa data-cta="work" data-cta-target="whatsapp" rel="noreferrer" href="https://wa.me/972559501280?text=%D7%94%D7%99%D7%99%20%D7%A0%D7%95%D7%A2%D7%94%2C%20%D7%94%D7%92%D7%A2%D7%AA%D7%99%20%D7%9C%D7%90%D7%AA%D7%A8%20%D7%A9%D7%9C%D7%9A.%20%D7%94%D7%A2%D7%A1%D7%A7%20%D7%A9%D7%9C%D7%99%3A%20"><svg aria-hidden="true"><use href="#wa"/></svg>תסריט לעסק שלכם, בחינם</a>
 </section>
+<dialog class="stage show" id="player" aria-labelledby="plT">
+  <canvas aria-hidden="true"></canvas>
+  <video class="film" id="reel" muted playsinline preload="none" width="720" height="1280" aria-labelledby="plT"></video>
+  <div class="ctl"><button type="button" class="pz" aria-pressed="false" aria-label="הפעלת הסרט"><svg class="off" aria-hidden="true"><use href="#pl"/></svg><svg class="on" aria-hidden="true"><use href="#pz"/></svg></button><button type="button" class="snd" aria-pressed="false" aria-label="הפעלת קול"><svg class="off" aria-hidden="true"><use href="#s0"/></svg><svg class="on" aria-hidden="true"><use href="#s1"/></svg></button></div>
+  <button type="button" class="px" id="px" autofocus aria-label="סגירת הסרט"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
+  <div class="tell"><p class="cap"><b id="plT"></b><small id="plB"></small></p></div>
+</dialog>
 <div data-consent-slot></div>
 
 <section id="sample" data-section="sample" aria-labelledby="sampleH">
@@ -349,7 +365,7 @@ footer .logo{width:104px;height:auto;color:var(--or)}
 
 <div class="dock" id="dock"><a data-wa data-cta="dock" data-cta-target="whatsapp" rel="noreferrer" href="https://wa.me/972559501280?text=%D7%94%D7%99%D7%99%20%D7%A0%D7%95%D7%A2%D7%94%2C%20%D7%94%D7%92%D7%A2%D7%AA%D7%99%20%D7%9C%D7%90%D7%AA%D7%A8%20%D7%A9%D7%9C%D7%9A.%20%D7%94%D7%A2%D7%A1%D7%A7%20%D7%A9%D7%9C%D7%99%3A%20"><svg aria-hidden="true"><use href="#wa"/></svg><span id="dockT">שלחו את שם העסק</span></a></div>
 
-<script src="/assets/home.js?v=7.4.1"></script>
+<script src="/assets/home.js?v=7.5.0"></script>
 <script src="/assets/diagnostics.js?v=6.0.0"></script>
 <script src="/assets/front.js?v=7.0.0"></script>
 <script src="/assets/home-shared.js?v=7.0.0"></script>
