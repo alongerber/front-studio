@@ -193,8 +193,12 @@
   ],
   "rewrites": [
     {
-      "source": "/assets/home/:film(cake|egg|thief|open).mp4",
+      "source": "/assets/home/:film(cake|egg|thief|open|pipe).mp4",
       "destination": "https://front-films.vercel.app/:film.mp4"
+    },
+    {
+      "source": "/assets/home/w/:clip",
+      "destination": "https://front-films.vercel.app/w/:clip"
     },
     {
       "source": "/film",
