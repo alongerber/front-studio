@@ -223,7 +223,7 @@ test('the short link of a WhatsApp status is a source of its own, and she is tol
   await say(site,b);
   assert.ok(!told().includes('סטטוס בוואטסאפ'));
   const text=funnelText(await funnelNumbers(),'31.12.2026');
-  assert.match(text,/\nסטטוס בוואטסאפ: כתבו 1, תסריט 0, אישרו 0\n/u);
+  assert.match(text,/\nסטטוס בוואטסאפ: כתבו 1, תסריט 0, אישרו 0, שילמו 0\n/u);
 });
 
 test('the daily funnel email counts each step once per customer, and goes out through the owner route',async()=>{
@@ -238,7 +238,7 @@ test('the daily funnel email counts each step once per customer, and goes out th
   assert.deepEqual([numbers.channels[0].wrote_day,numbers.channels[0].scripts_day,numbers.channels[0].approved_day,numbers.paid_day],[2,1,1,0]);
   const text=funnelText(numbers,'25.12.2026');
   assert.ok(text.startsWith('דוח יומי של נועה, 25.12.2026\n\n24 השעות האחרונות\nכתבו: 2\nקיבלו תסריט: 1 (50%)\nאישרו תסריט: 1 (50%)\nשילמו: 0 (0%)\nלידים רציניים: 0'),text);
-  assert.match(text,/לפי מקור, 7 ימים\n[^\n]+: כתבו 2, תסריט 1, אישרו 1\n/u);
+  assert.match(text,/לפי מקור, 7 ימים\n[^\n]+: כתבו 2, תסריט 1, אישרו 1, שילמו 0\n/u);
   assert.ok(!text.includes(a) && !text.includes('מוסך'));
   const before=made.length;
   assert.deepEqual(await sendDailyFunnel(new Date('2026-12-26T05:37:00Z')),{ok:true,state:'sent'});
