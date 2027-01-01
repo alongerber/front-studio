@@ -11,11 +11,13 @@
   var noaOrder = noaThree || (document.body && document.body.dataset.offer === 'noa-order');
   var noaLanding = document.body && document.body.dataset.offer === 'noa';
   var noaOffer = noaOrder || noaLanding;
+  // The home page states its price in <meta name="front-price"> and nowhere else.
+  var homePrice = document.querySelector('meta[name="front-price"]'), home = homePrice ? Number(homePrice.content) : 0;
   var entryParams = new URLSearchParams(location.search);
   var noaTest = noaOffer && (entryParams.get('test') === '1' || entryParams.get('utm_source') === 'qa');
   var CFG = F.CFG = {
     pixel: '', clarity: noaLanding ? 'znr64nlhwh' : 'xdrn5fa9p1', agent: '',   // pixel and agent are set only by the server (/api/config)
-    version: meta ? meta.content : 'v5', wa: '', price: noaThree ? 1490 : noaOffer ? 590 : 1290, product: noaThree ? 'noa_three' : noaOffer ? 'noa_590' : 'ad_1290'
+    version: meta ? meta.content : 'v5', wa: '', price: noaThree ? 1490 : home ? home : noaOffer ? 590 : 1290, product: noaThree ? 'noa_three' : noaOffer || home ? 'noa_590' : 'ad_1290'
   };
 
   /* ── small utils ── */
