@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="front-build" content="v7.5.0-home">
+<meta name="front-build" content="v7.6.0-home">
 <!-- The price of a full film on this page. Change it here; assets/home.js puts it in every place that shows it. Only the share picture (assets/home/share-2.jpg) holds it too. -->
 <meta name="front-price" content="590">
 <title>פרונט | פרסומות וידאו לעסקים</title>
@@ -120,7 +120,7 @@ h1 .a>span{flex:none}
   .box{height:78px;margin-top:26px;border-radius:18px;padding:7px;max-width:640px}.box input{font-size:25px;padding:0 20px}.box a{font-size:21px;padding:0 24px;border-radius:13px}
 }
 
-/* the films: one wall. The films light up one after the other, and the word in the headline goes with them; a press opens the film. */
+/* the films: one wall. The films light up one after the other, and the lines under the wall go with them; a press opens the film. */
 .folio{background:var(--bk);color:var(--wh);padding:26px 0 18px}
 .folio h2,.under,.folio .go{margin-inline:var(--g)}
 .folio h2{font-size:min(10.9vw,60px);text-wrap:wrap}.folio h2 i{font-style:normal;display:block;white-space:nowrap}
@@ -130,10 +130,11 @@ h1 .a>span{flex:none}
 .tile.tb{aspect-ratio:auto;align-self:stretch}.tile.tc,.tile.td{aspect-ratio:16/9}.tile.td img,.tile.td video{object-position:50% 66%}.tile.tc img,.tile.tc video{object-position:50% 36%}
 .tile img,.tile video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;max-width:none;transition:filter .3s}
 .tile video{opacity:0}.tile.run video{opacity:1}
-.tile b{position:absolute;right:5px;bottom:5px;font-weight:900;font-stretch:62.5%;font-size:19px;line-height:1;padding:.06em .18em .14em;text-shadow:0 1px 3px rgba(0,0,0,.7),0 0 12px rgba(0,0,0,.7)}
+.tile b{position:absolute;right:5px;bottom:5px;font-weight:900;font-stretch:62.5%;font-size:min(4.1vw,19px);white-space:nowrap;line-height:1;padding:.06em .18em .14em;text-shadow:0 1px 3px rgba(0,0,0,.7),0 0 12px rgba(0,0,0,.7)}
 .tile[aria-current=true] b{background:var(--or);color:var(--bk);text-shadow:none}
 .wall.live .tile:not([aria-current=true]) :is(img,video){filter:brightness(.72)}
 .tile:focus-visible{outline:3px solid var(--or);outline-offset:-3px;z-index:1}
+.cap span{display:block;font-size:17px;line-height:1.3}.cap small:empty{display:none}.under .cap{min-height:76px}
 .under{display:flex;align-items:center;justify-content:space-between;gap:14px}
 #wallPz{flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:50%;background:#242424;color:#f7f3eb}
 #wallPz svg{width:19px;height:19px;fill:currentColor}
@@ -147,7 +148,7 @@ h1 .a>span{flex:none}
 .go svg{width:24px;height:24px;fill:currentColor;flex:none}
 @media(min-width:560px) and (min-aspect-ratio:1/1){
   .folio{display:grid;min-height:100svh;padding:28px 0;grid-template:". w" 1fr "t w" auto "c w" auto "k w" auto "z w" 1fr/minmax(0,1fr) auto;align-items:center}
-  .folio h2{grid-area:t;font-size:min(5.9vw,13svh)}.folio h2 span{display:table}
+  .folio h2{grid-area:t;font-size:min(5vw,12svh)}
   .under{grid-area:c}.folio .go{grid-area:k;place-self:start}
   .wall{grid-area:w;margin:0 0 0 22px;gap:10px;width:min(61vw,(100svh - 56px)*1.43);grid-template:"a b b b c" auto "d e f g h" auto/minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)}
   .tile{border-radius:8px}.tile.tc,.tile.td{aspect-ratio:9/16}.tile b{font-size:clamp(18px,1.9vw,30px);right:8px;bottom:8px}
@@ -160,7 +161,7 @@ h1 .a>span{flex:none}
 /* a phone on its side */
 @media(min-width:560px) and (max-height:480px){
   .stage{min-height:300px}
-  .folio{min-height:0;padding:12px 0}.tile b{font-size:15px;right:4px;bottom:4px}.wall{gap:5px}
+  .folio{min-height:0;padding:12px 0}.tile b{font-size:13.5px;right:4px;bottom:4px}.wall{gap:5px}
   .box{height:54px;margin-top:10px;padding:5px;border-radius:14px}.box input{font-size:18px;padding:0 12px}.box a{font-size:16px;padding:0 14px}
   .cap{margin:10px 0}.cap b{font-size:17px}.cap small{font-size:14px}.go{min-height:50px;font-size:17px}
 }
@@ -202,13 +203,13 @@ h1 .a>span{flex:none}
 .line li{border-top:16px solid var(--or);padding:14px 0 38px}
 .line .pay{border-color:var(--bk)}
 .line small{display:block;font-size:17px;font-weight:800}
-.line b{display:block;font-size:min(14vw,86px);font-weight:900;font-stretch:62.5%;line-height:.98;margin:2px 0 10px;white-space:nowrap}
+.line b{display:block;font-size:min(14vw,86px);font-weight:900;font-stretch:62.5%;line-height:.98;margin:2px 0 10px;text-wrap:balance}
 .line span{display:block;font-size:18px;line-height:1.42;max-width:26em}
 .line i{font-style:normal}
 @media(min-width:1000px){
   .line{display:grid;grid-template-columns:repeat(3,1fr)}
   .line li{padding:20px 0 0 30px}
-  .line b{font-size:min(4.4vw,92px)}.line small{font-size:20px}.line span{font-size:19px}
+  .line b{font-size:min(3.35vw,70px);white-space:nowrap}.line small{font-size:20px}.line span{font-size:19px}
 }
 
 /* price, as closing credits */
@@ -278,9 +279,9 @@ footer .logo{width:104px;height:auto;color:var(--or)}
 </section>
 
 <section class="folio" id="films" data-section="reel" aria-labelledby="filmsH">
-  <h2 id="filmsH"><i>מה כבר אפשר</i> <i>לעשות עם <span id="word">עוגה?</span></i></h2>
+  <h2 id="filmsH"><i>שמונה סרטים.</i> <i><span>אפס ימי צילום.</span></i></h2>
   <div class="wall" id="wall" role="group" aria-label="בחירת סרט"></div>
-  <div class="under"><p class="cap"><b id="capT"></b><small id="capB"></small></p><button type="button" id="wallPz" aria-pressed="false" aria-label="הפעלת הסרטים"><svg class="off" aria-hidden="true"><use href="#pl"/></svg><svg class="on" aria-hidden="true"><use href="#pz"/></svg></button></div>
+  <div class="under"><p class="cap"><b id="capT"></b><span id="capD"></span><small id="capB"></small></p><button type="button" id="wallPz" aria-pressed="false" aria-label="הפעלת הסרטים"><svg class="off" aria-hidden="true"><use href="#pl"/></svg><svg class="on" aria-hidden="true"><use href="#pz"/></svg></button></div>
   <a class="go" data-wa data-cta="work" data-cta-target="whatsapp" rel="noreferrer" href="https://wa.me/972559501280?text=%D7%94%D7%99%D7%99%20%D7%A0%D7%95%D7%A2%D7%94%2C%20%D7%94%D7%92%D7%A2%D7%AA%D7%99%20%D7%9C%D7%90%D7%AA%D7%A8%20%D7%A9%D7%9C%D7%9A.%20%D7%94%D7%A2%D7%A1%D7%A7%20%D7%A9%D7%9C%D7%99%3A%20"><svg aria-hidden="true"><use href="#wa"/></svg>תסריט לעסק שלכם, בחינם</a>
 </section>
 <dialog class="stage show" id="player" aria-labelledby="plT">
@@ -288,14 +289,14 @@ footer .logo{width:104px;height:auto;color:var(--or)}
   <video class="film" id="reel" muted playsinline preload="none" width="720" height="1280" aria-labelledby="plT"></video>
   <div class="ctl"><button type="button" class="pz" aria-pressed="false" aria-label="הפעלת הסרט"><svg class="off" aria-hidden="true"><use href="#pl"/></svg><svg class="on" aria-hidden="true"><use href="#pz"/></svg></button><button type="button" class="snd" aria-pressed="false" aria-label="הפעלת קול"><svg class="off" aria-hidden="true"><use href="#s0"/></svg><svg class="on" aria-hidden="true"><use href="#s1"/></svg></button></div>
   <button type="button" class="px" id="px" autofocus aria-label="סגירת הסרט"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button>
-  <div class="tell"><p class="cap"><b id="plT"></b><small id="plB"></small></p></div>
+  <div class="tell"><p class="cap"><b id="plT"></b><span id="plD"></span><small id="plB"></small></p></div>
 </dialog>
 <div data-consent-slot></div>
 
 <section id="sample" data-section="sample" aria-labelledby="sampleH">
 <div class="slate"><div class="clap"></div><div class="clap"></div><div class="in"><h2 id="sampleH">תסריט לדוגמה</h2>
 <dl class="fc"><div><dt>העסק</dt><dd>חנות חליפות</dd></div><div><dt>הבעיה</dt><dd>ארבעה ימים לא נכנס לקוח</dd></div><div><dt>הסרט</dt><dd>״הגנב״</dd></div></dl>
-<p class="told">כתבנו וגם הפקנו, כדי להראות איך זה עובד. החייט הוא דמות, לא לקוח.</p></div></div>
+<p class="told">ככה נראה תסריט שתקבלו, וזה הסרט שיצא ממנו. החייט הוא דמות, לא לקוח.</p></div></div>
 <div class="two" id="two"><div class="hd"><span>מה כתבנו</span><b>מה יצא</b></div>
 <div class="sc"><div><h3>1. חנות חליפות. לילה.</h3>חלון סגור. שקט.<q><em>על המסך</em>ארבעה ימים לא נכנס לקוח.</q></div><figure><img src="/assets/home/s-window.jpg" width="720" height="1280" loading="lazy" alt="חלון סגור של חנות חליפות, לילה"></figure></div>
 <div class="sc"><div><h3>2. החלון נפתח.</h3>גנב מכניס רגל אחת, ונתקע מול חייט שמחכה לו עם קפה וביסקוויט.<q><em>החייט</em>פעם ראשונה אצלנו?</q></div><figure><img src="/assets/home/s-coffee.jpg" width="720" height="1280" loading="lazy" alt="החייט מגיש קפה לגנב שנתקע בחלון"></figure></div>
@@ -308,24 +309,24 @@ footer .logo{width:104px;height:auto;color:var(--or)}
 <section class="next" id="way" data-section="steps" aria-labelledby="wayH">
   <h2 id="wayH"><span>קודם רואים.</span> <span>אחר כך משלמים.</span></h2>
   <ol class="line">
-    <li><small>בחינם</small><b>שולחים שם.</b><span>בוואטסאפ, לנועה, הסוכנת של פרונט. היא בינה מלאכותית, ומאחוריה עומד בן אדם.</span></li>
-    <li><small>בחינם</small><b>מקבלים תסריט.</b><span>נועה לומדת מה אתם מוכרים ולמי. חוזר סיפור שנכתב לכם, עם תמונות של הרגעים המרכזיים. לא יושב? משפרים.</span></li>
+    <li><small>בחינם</small><b>שולחים את שם העסק.</b><span>בוואטסאפ, לנועה, הסוכנת של פרונט. היא בינה מלאכותית, ומאחוריה עומד בן אדם.</span></li>
+    <li><small>בחינם</small><b>מקבלים תסריט.</b><span>נועה לומדת מה אתם מוכרים ולמי. חוזר סיפור שנכתב לכם, עם תמונות של הרגעים המרכזיים. לא אהבתם? מתקנים.</span></li>
     <li class="pay"><small>רק עכשיו משלמים</small><b>אהבתם? <i data-price>590</i>&nbsp;₪.</b><span>הפקה מלאה, ועד 7 ימי עסקים הסרט אצלכם, מוכן לפרסום. לא אהבתם? לא שילמתם.</span></li>
   </ol>
 </section>
 </div>
 
 <section class="or pad roll" id="price" data-section="offer" aria-labelledby="priceH">
-  <h2 id="priceH" style="font-size:inherit;font-stretch:100%;line-height:1.3"><span class="star" style="display:block">בתפקיד הראשי</span> <span class="lead x who" data-name style="font-stretch:62.5%">העסק שלכם</span></h2>
+  <h2 id="priceH" style="font-size:inherit;font-stretch:100%;line-height:1.3"><span class="lead x" style="font-stretch:62.5%">מה כלול במחיר</span></h2>
   <dl>
-    <dt>רעיון ותסריט</dt><dd>רק בשבילכם</dd>
+    <dt>רעיון ותסריט</dt><dd>נכתבים לעסק שלכם</dd>
     <dt>אורך</dt><dd>כ־40 שניות</dd>
     <dt>דמויות וקריינות</dt><dd>לפי הסיפור</dd>
     <dt>עריכה וכתוביות</dt><dd>בפנים</dd>
     <dt>מוזיקה ברישיון</dt><dd>בפנים</dd>
     <dt>הלוגו שלכם</dt><dd>בפנים</dd>
     <dt>סבב תיקונים</dt><dd>אחד, אחרי המסירה</dd>
-    <dt>מצטלמים מהעסק</dt><dd>אף אחד</dd>
+    <dt>יום צילום</dt><dd>לא צריך</dd>
   </dl>
   <p class="x sum"><span data-price>590</span><small> ₪</small></p>
   <p class="fine">תקציב פרסום וניהול קמפיין לא כלולים.</p>
@@ -333,7 +334,7 @@ footer .logo{width:104px;height:auto;color:var(--or)}
 </section>
 
 <section class="pad ask" id="faq" data-section="faq" aria-labelledby="faqH">
-  <h2 id="faqH">רגע, שאלה</h2>
+  <h2 id="faqH">שאלות לפני שמתחילים</h2>
   <div class="faq">
       <details><summary>צריך להצטלם?</summary><p>לא. גם לא צריך לסדר את העסק או לסגור אותו ליום צילום.</p></details>
       <details><summary>אפשר סרט בלי מישהו שמדבר למצלמה?</summary><p>כן. זה יכול להיות סיפור, מוצר מקרוב או קריינות בלבד. הרעיון קובע.</p></details>
@@ -344,12 +345,12 @@ footer .logo{width:104px;height:auto;color:var(--or)}
       <details><summary>מתי מקבלים את הסרט?</summary><p>עד 7 ימי עסקים. הספירה מתחילה ביום העסקים שאחרי התשלום. אם חסר לנו חומר מכם, היא עוצרת עד שהוא מגיע.</p></details>
       <details><summary>מה אפשר לתקן?</summary><p>אחרי המסירה יש סבב תיקונים אחד. שולחים את כל ההערות ביחד, תוך 72 שעות. טעות שלנו מתקנים בלי שזה ייחשב. סיפור אחר הוא סרט חדש.</p></details>
       <details><summary>זה AI?</summary><p>כן. התמונות והקולות נוצרים בבינה מלאכותית, והסיפור נכתב על העסק שלכם. בגלל זה אין יום צילום, וזאת גם הסיבה למחיר.</p></details>
-      <details><summary>זה יביא לי לקוחות?</summary><p>לזה אף אחד לא יכול להתחייב, וגם אנחנו לא. אנחנו עושים סרט שקשה לדלג עליו.</p></details>
+      <details><summary>זה יביא לי לקוחות?</summary><p>אף אחד לא יכול להבטיח לקוחות, וגם אנחנו לא. מה שאנחנו כן מבטיחים: לא משלמים לפני שאהבתם את התסריט.</p></details>
     </div>
 </section>
 
 <section class="or pad fin" data-section="final">
-  <h2><span>תנו לנו את שם העסק.</span> <span>את השאר תנו לנו להוכיח.</span></h2>
+  <h2><span>שלחו את שם העסק.</span> <span>תקבלו תסריט, בחינם.</span></h2>
   <form class="box" data-clarity-mask="true"><input id="n2" data-field type="text" maxlength="32" autocomplete="organization" enterkeyhint="send" placeholder="שם העסק" aria-label="שם העסק שלכם"><a data-wa data-cta="final" data-cta-target="whatsapp" rel="noreferrer" href="https://wa.me/972559501280?text=%D7%94%D7%99%D7%99%20%D7%A0%D7%95%D7%A2%D7%94%2C%20%D7%94%D7%92%D7%A2%D7%AA%D7%99%20%D7%9C%D7%90%D7%AA%D7%A8%20%D7%A9%D7%9C%D7%9A.%20%D7%94%D7%A2%D7%A1%D7%A7%20%D7%A9%D7%9C%D7%99%3A%20"><svg aria-hidden="true"><use href="#wa"/></svg>שליחה בוואטסאפ</a></form>
 </section>
 </main>
@@ -365,7 +366,7 @@ footer .logo{width:104px;height:auto;color:var(--or)}
 
 <div class="dock" id="dock"><a data-wa data-cta="dock" data-cta-target="whatsapp" rel="noreferrer" href="https://wa.me/972559501280?text=%D7%94%D7%99%D7%99%20%D7%A0%D7%95%D7%A2%D7%94%2C%20%D7%94%D7%92%D7%A2%D7%AA%D7%99%20%D7%9C%D7%90%D7%AA%D7%A8%20%D7%A9%D7%9C%D7%9A.%20%D7%94%D7%A2%D7%A1%D7%A7%20%D7%A9%D7%9C%D7%99%3A%20"><svg aria-hidden="true"><use href="#wa"/></svg><span id="dockT">שלחו את שם העסק</span></a></div>
 
-<script src="/assets/home.js?v=7.5.0"></script>
+<script src="/assets/home.js?v=7.6.0"></script>
 <script src="/assets/diagnostics.js?v=6.0.0"></script>
 <script src="/assets/front.js?v=7.0.0"></script>
 <script src="/assets/home-shared.js?v=7.0.0"></script>

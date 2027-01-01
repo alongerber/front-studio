@@ -203,14 +203,14 @@
   /* the films: `end` stops before a closing card that shows an old price. `w` is the short silent moment that plays on the wall. */
   var OWN = 'פרסומת שפרונט עשתה לעצמה', DEMO = 'הדגמה, לא עבודה של לקוח';
   var films = [
-    { word: 'עוגה?', src: '/assets/home/cake.mp4', still: '/assets/home/cake.jpg', w: 'cake', t: 'היא לבד עם עוגת שוקולד.', by: OWN, sound: 1 },
-    { word: 'צינור?', src: '/assets/home/pipe.mp4', still: '/assets/home/pipe.jpg', w: 'pipe', a: 16 / 9, t: 'צינור גז, מלב הים ועד החוף.', by: 'סרט תדמית ל־A&S Global, באנגלית', sound: 1 },
-    { word: 'חליפה?', src: '/assets/home/thief.mp4', still: '/assets/home/thief.jpg', w: 'thief', t: 'גנב נתקע בחלון של חייט.', by: OWN, sound: 1, end: 27.2 },
-    { word: 'שרטוט?', src: '/assets/ex-architect.mp4', still: '/assets/ex-architect.webp', w: 'architect', t: 'אדריכלית, ודף אחד על השולחן.', by: DEMO },
-    { word: 'ביצה?', src: '/assets/home/egg.mp4', still: '/assets/home/egg.jpg', w: 'egg', t: 'ביצה אחת, על הראש של עצמה.', by: OWN, sound: 1 },
-    { word: 'בושם?', src: '/assets/noa/film/perfume.mp4', still: '/assets/noa/film/perfume.webp', w: 'perfume', a: 4 / 5, t: 'בושם לגבר שיוקרה היא חלק ממנו.', by: DEMO, sound: 1 },
-    { word: 'הובלה?', src: '/assets/ex-moving.mp4', still: '/assets/ex-moving.webp', w: 'moving', t: 'סלון שלם עובר דירה.', by: DEMO },
-    { word: 'קרואסון?', src: '/assets/ex-bakery.mp4', still: '/assets/ex-bakery.webp', w: 'bakery', t: 'פורץ מול כספת מלאה יהלומים.', by: DEMO }
+    { t: 'עוגת שוקולד', d: 'פרסומת שעושה חשק.', src: '/assets/home/cake.mp4', still: '/assets/home/cake.jpg', w: 'cake', by: OWN, sound: 1 },
+    { t: 'A&S Global', d: 'סרט תדמית באנגלית, בהצעת מחיר נפרדת.', src: '/assets/home/pipe.mp4', still: '/assets/home/pipe.jpg', w: 'pipe', a: 16 / 9, by: '', sound: 1 },
+    { t: 'חנות חליפות', d: 'פרסומת עם סיפור.', src: '/assets/home/thief.mp4', still: '/assets/home/thief.jpg', w: 'thief', by: OWN, sound: 1, end: 27.2 },
+    { t: 'אדריכלית', d: 'התוכנית קמה לחיים.', src: '/assets/ex-architect.mp4', still: '/assets/ex-architect.webp', w: 'architect', by: DEMO },
+    { t: 'פרונט', d: 'פרסומת שעוצרת את הגלילה.', src: '/assets/home/egg.mp4', still: '/assets/home/egg.jpg', w: 'egg', by: OWN, sound: 1 },
+    { t: 'בושם', d: 'סרט יוקרה.', src: '/assets/noa/film/perfume.mp4', still: '/assets/noa/film/perfume.webp', w: 'perfume', a: 4 / 5, by: DEMO, sound: 1 },
+    { t: 'חברת הובלות', d: 'סלון שלם עובר דירה.', src: '/assets/ex-moving.mp4', still: '/assets/ex-moving.webp', w: 'moving', by: DEMO },
+    { t: 'מאפייה', d: 'סרט מתח קצר.', src: '/assets/ex-bakery.mp4', still: '/assets/ex-bakery.webp', w: 'bakery', by: DEMO }
   ];
   var player = $('player'), at = -1;
   var show = Stage(player, function (W, H, a, root) {
@@ -231,7 +231,7 @@
     show.v.classList.add('shut');
     setTimeout(function () {
       if (at !== i) return;
-      $('plT').textContent = f.t; $('plB').textContent = f.by;
+      $('plT').textContent = f.t; $('plD').textContent = f.d; $('plB').textContent = f.by;
       player.querySelector('.snd').hidden = !f.sound;
       show.v.dataset.video = 'home_' + f.w; show.load(f.src, f.still, f.a || 9 / 16, f.end);
       show.v.classList.remove('shut'); if (go) { show.stopped = false; show.play(); }
@@ -246,12 +246,12 @@
   $('px').onclick = function () { player.close(); };
   player.addEventListener('close', function () { show.stopped = true; show.v.pause(); light(at); });
 
-  /* the wall ── one film moves at a time; its word takes the headline and its name stands under the wall */
+  /* the wall ── one film moves at a time; its name and what it is stand under the wall */
   var wall = $('wall'), on = -1, shown = false, still = thrifty, held = false, wp = $('wallPz');
   var tiles = films.map(function (f, i) {
     var b = document.createElement('button'); b.type = 'button'; b.className = 'tile t' + 'abcdefgh'[i]; b.style.gridArea = 'abcdefgh'[i];
-    b.setAttribute('aria-label', f.t + ' ' + f.by + '. פתיחת הסרט');
-    b.innerHTML = '<img src="/assets/home/w/' + f.w + '.jpg" alt="" loading="lazy" decoding="async"><video muted playsinline preload="none" tabindex="-1" aria-hidden="true"></video><b aria-hidden="true">' + f.word + '</b>';
+    b.setAttribute('aria-label', f.t + '. ' + f.d + ' ' + (f.by && f.by + '. ') + 'פתיחת הסרט');
+    b.innerHTML = '<img src="/assets/home/w/' + f.w + '.jpg" alt="" loading="lazy" decoding="async"><video muted playsinline preload="none" tabindex="-1" aria-hidden="true"></video><b aria-hidden="true">' + f.t.replace('&', '&amp;') + '</b>';
     var v = b.querySelector('video'); v.muted = true;
     v.addEventListener('playing', function () { if (on === i) b.classList.add('run'); });
     v.addEventListener('ended', function () { if (held) { v.currentTime = 0; v.play(); } else if (on === i) light((i + 1) % films.length); });
@@ -272,7 +272,7 @@
     if (i !== on) {
       if (on >= 0) { var o = tiles[on]; o.querySelector('video').pause(); o.classList.remove('run'); }
       on = i; tiles.forEach(function (b, n) { b.setAttribute('aria-current', n === i); });
-      $('word').textContent = f.word; $('capT').textContent = f.t; $('capB').textContent = f.by;
+      $('capT').textContent = f.t; $('capD').textContent = f.d; $('capB').textContent = f.by;
       if (v.getAttribute('src')) v.currentTime = 0;
       var n = tiles[(i + 1) % films.length].querySelector('video'); if (moves() && !n.getAttribute('src')) { n.preload = 'auto'; n.src = '/assets/home/w/' + films[(i + 1) % films.length].w + '.mp4'; }
     }
