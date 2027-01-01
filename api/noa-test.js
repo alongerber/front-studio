@@ -3,10 +3,11 @@ import { handle, json, httpError, sha256 } from '../lib/util.js';
 import { cfg } from '../lib/config.js';
 import { payWords } from '../lib/pay-words.js';
 import { warmNoaReply, reviewWarmSalesReply } from '../lib/noa-agent.js';
-import { pageNoaEnabled, pageNoaReply } from '../lib/noa-page.js';
+import { pageNoaEnabled, pageNoaReply, approvalOpen } from '../lib/noa-page.js';
 import { statusNote } from '../lib/noa-page-text.js';
 import { noaEntry } from '../lib/noa-channel.js';
 import { noaTestSet } from '../lib/noa-test-set.js';
+import { roastPriceText, roastApprovedText } from '../lib/noa-roast-text.js';
 import { isNoContact, isOptOut, handoffReason, isPlainYes, approvalKind, launchPriceText, approvedDraftCode, bareScript, scriptEnd } from '../lib/noa-warm.js';
 import { exampleCaption } from '../lib/noa-film-page.js';
 import { addressLine, customerIs, readScene, sceneAfterLink, sceneApproved, scenePrice } from '../lib/noa-scene.js';
@@ -31,23 +32,24 @@ function paced(reply, script, extra = {}) {
 }
 
 // One sandbox turn. `brain` picks the engine: 'page', 'legacy', or the deployment's own setting.
-// `offer` picks what she sells: her own film, or 'scene', the film of the thief ad.
+// `offer` picks what she sells: her own film, 'scene', the film of the thief ad, or 'roast', the groom roast.
 // `from` = status: a customer of the short link in a WhatsApp status, as lib/whatsapp.js tells her.
 const arrived = value => value === 'status' ? statusNote : '';
-const offerName = value => value === 'scene' ? 'scene' : 'business';
+const offerName = value => ['scene','roast'].includes(value) ? value : 'business';
 async function turn(history, brain, model, offer = 'business', from = null) {
   const latest = history.at(-1);
   if (!latest || latest.role !== 'user') throw httpError(400, 'no_message');
   if (isOptOut(latest.content)) return {reply:'הדגמה בלבד. בוואטסאפ בקשת הסרה עוצרת את המענה.', script:false};
   if (handoffReason(latest.content)) return {reply:'הדגמה בלבד. בוואטסאפ הבקשה נשמרת לטיפול בכתב.', script:false};
   if (isNoContact(latest.content)) return {reply:'עוצרת כאן. אם תרצה לחזור לזה בהמשך, אני פה.', script:false};
-  if (offer === 'scene' || brain === 'page' || (brain !== 'legacy' && pageNoaEnabled())) {
+  if (offer !== 'business' || brain === 'page' || (brain !== 'legacy' && pageNoaEnabled())) {
     // The sandbox has no stored drafts: a page draft is the message that carries the script marker.
     const sent = history.filter(t => t.role === 'assistant');
     const draft = sent.findLast(t => t.content.includes(scriptEnd));
     const code = draft ? sha256(draft.content).slice(0, 10).toUpperCase() : null;
     const lastIsDraft = !!draft && draft === sent.at(-1);
-    if (code && (approvedDraftCode(latest.content) === code || approvalKind(latest.content) === 'explicit' || (lastIsDraft && approvalKind(latest.content)))) {
+    if (code && approvalOpen(history, offer) && (approvedDraftCode(latest.content) === code || approvalKind(latest.content) === 'explicit' || (lastIsDraft && approvalKind(latest.content)))) {
+      if (offer === 'roast') return {reply:roastPriceText + '.\n' + cfg.siteUrl + '/noa-order#w=sandbox&offer=roast\n' + roastApprovedText, script:false, engine:'code'};
       if (closeEnabled()) {
         const words = await linkWords(history, {offer, address:offer === 'scene' ? addressLine(customerIs(history)).replace(/ מילת האישור:.*$/u, '') : 'בלשון שהלקוח כתב בה על עצמו. כשלא ברור, בלשון זכר.'});
         if (words) return {reply:words + '\n\n' + (offer === 'scene' ? scenePrice() + ' ₪, מחיר סופי' : launchPriceText) + payWords(', בכרטיס אשראי או בפייפאל') + '.\nמוכן עד 7 ימי עסקים, כולל סבב תיקונים אחד.\n' + cfg.siteUrl + '/noa-order#w=sandbox' + (offer === 'scene' ? '&offer=scene' : ''), script:false, engine:'link words'};
@@ -57,7 +59,7 @@ async function turn(history, brain, model, offer = 'business', from = null) {
     const started = Date.now();
     // As on WhatsApp: when she asks for a search it runs, and its line goes under the customer's last words.
     let looked = null;
-    const lookUp = offer !== 'scene' && researchEnabled() && !latest.content.includes(researchMark) ? async asked => {
+    const lookUp = offer === 'business' && researchEnabled() && !latest.content.includes(researchMark) ? async asked => {
       const found = await researchNoteText(asked);
       looked = {asked, ...(found.text ? {match:found.match, note:found.text} : {error:found.error})};
       if (found.text) latest.content += '\n' + researchMark + found.text;
@@ -75,7 +77,7 @@ async function turn(history, brain, model, offer = 'business', from = null) {
       ...(looked ? {looked} : {}), ...(result.screen?.length ? {screen:result.screen} : {}), ...(card ? {card} : {}), ...(result.review.film ? {film:result.review.film} : {}),
       ms:Date.now() - started, ...(code ? {draft_code:code} : {}), ...(result.scene ? {scene:result.scene} : {}), ...(result.example ? {example_film:true} : {}), ...(result.ownerNote ? {owner_note:result.ownerNote} : {})};
     // The older engine knows only her own film: no answer is better than an answer about another offer.
-    if (offer === 'scene') return {reply:'', script:false, engine:'none'};
+    if (offer !== 'business') return {reply:'', script:false, engine:'none'};
   }
   const state = warmState(history);
   if (isPlainYes(latest.content) && state.brief.lastDraft >= 0 && state.brief.lastDraft === state.history.length - 2)

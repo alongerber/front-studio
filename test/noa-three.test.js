@@ -68,8 +68,8 @@ test('whoever paid for one film pays 900, once', async () => {
 });
 
 test('the rest is offered only after a standing payment for one film of Noa at her price', async () => {
-  for (const [i, given] of [{status:'refunded'}, {status:'partially_refunded'}, {status:'created'}, {amount:390, channel:'wa_thief'}].entries()) {
-    const own = await first({id:'FR-ABCD-234' + (i + 6), ...given});
+  for (const [i, given] of [{status:'refunded'}, {status:'partially_refunded'}, {status:'created'}, {amount:390, channel:'wa_thief'}, {channel:'wa_roast'}].entries()) {
+    const own = await first({id:'FR-ABCD-234' + '6789A'[i], ...given});
     assert.equal((await look(own)).data.error, 'first_order_unavailable');
     assert.equal((await start({first:own})).data.error, 'first_order_unavailable');
   }
@@ -105,11 +105,12 @@ test('details can be corrected on the same order, and an unpaid order is never r
 });
 
 test('the dashboard link of a paid film also opens the rest of the price; other orders get no such link', async () => {
-  const one = await first(), thief = await first({id:'FR-ABCD-2399', amount:390, channel:'wa_thief'});
+  const one = await first(), thief = await first({id:'FR-ABCD-2399', amount:390, channel:'wa_thief'}), roast = await first({id:'FR-ABCD-2398', channel:'wa_roast'});
   const made = await issueLink(one.order_id, uuid4(), 'admin');
   assert.match(made.link, /\/noa-order#o=/u);
   assert.equal(made.three.amount, '900.00');
   const token = made.three.link.match(/\/noa-3#o=FR-ABCD-2345&t=(.+)$/u)[1];
   assert.equal((await look({order_id:one.order_id, token})).data.rest.amount, '900.00');
   assert.equal((await issueLink(thief.order_id, uuid4(), 'admin')).three, undefined);
+  assert.equal((await issueLink(roast.order_id, uuid4(), 'admin')).three, undefined);
 });

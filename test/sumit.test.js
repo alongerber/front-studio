@@ -70,6 +70,12 @@ test('the words follow whoever clears the payment', () => {
   assert.doesNotMatch(payWords('בכרטיס אשראי או בחשבון פייפאל, בעמוד המאובטח של פייפאל'), /פייפאל/);
 });
 
+test('the receipt of a roast is made out to whoever orders it, never to the groom', async () => {
+  const own = await order({id:'FR-ABCD-2348', channel:'wa_roast'});
+  assert.equal((await pay(own)).data.paid, true);
+  assert.equal(mock.sumit.charges.at(-1).Customer.Name, 'דנה');
+});
+
 test('every product is charged its own sum, whatever the browser says, and gets a document', async () => {
   const list = [[{}, 590], [{id:'FR-ABCD-2346', amount:390, channel:'wa_thief'}, 390], [{id:'FR-ABCD-2347', product:cfg.product.id, amount:1290}, 1290]];
   for (const [given, sum] of list) {
