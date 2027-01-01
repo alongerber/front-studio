@@ -198,6 +198,14 @@
     addEventListener('resize', fitBig);
   })();
 
+  /* the arrow under the opening ── a press goes down to the films; the first scroll, by any means, takes it away */
+  (function () {
+    var more = $('more'); if (!more) return;                                // an older copy of the page, while a new version goes up
+    var gone = function () { if (scrollY < 8) return; removeEventListener('scroll', gone); more.classList.add('off'); };
+    more.onclick = function (e) { e.preventDefault(); $('films').scrollIntoView({ behavior: RM ? 'auto' : 'smooth' }); };
+    addEventListener('scroll', gone, { passive: true }); gone();
+  })();
+
   relay = function () { show.lay(); slots.forEach(fit); fitBig(); };
 
   /* the films: `end` stops before a closing card that shows an old price. `w` is the short silent moment that plays on the wall. */
