@@ -26,8 +26,8 @@
     var pill = $('payPill');
     pill.classList.remove('ok', 'warn');
     if (o.paid) { pill.textContent = o.paid_via === 'bit_manual' ? 'התשלום בביט אושר' : 'התשלום התקבל'; pill.classList.add('ok'); $('h1').textContent = 'התשלום התקבל.'; $('nopay').hidden = true; }
-    else if (o.status === 'pending') { pill.textContent = 'התשלום בבדיקה אצל פייפאל'; pill.classList.add('warn'); $('nopay').hidden = false;
-      $('nopayTxt').textContent = 'פייפאל עדיין בודקים את התשלום. ברגע שיאשרו, זה יופיע כאן. בינתיים אפשר להתחיל באפיון.'; }
+    else if (o.status === 'pending') { pill.textContent = F.byCard ? 'התשלום בבדיקה' : 'התשלום בבדיקה אצל פייפאל'; pill.classList.add('warn'); $('nopay').hidden = false;
+      $('nopayTxt').textContent = F.byCard ? 'אנחנו מוודאים את התשלום מול חברת הסליקה. אין צורך לשלם שוב. ברגע שיאושר, זה יופיע כאן.' : 'פייפאל עדיין בודקים את התשלום. ברגע שיאשרו, זה יופיע כאן. בינתיים אפשר להתחיל באפיון.'; }
     else if (o.status === 'refunded') { pill.textContent = 'התשלום הוחזר'; pill.classList.add('warn'); $('nopay').hidden = true; $('h1').textContent = 'התשלום הוחזר.'; }
     else { pill.textContent = 'עדיין לא התקבל תשלום'; pill.classList.add('warn'); $('nopay').hidden = false; $('h1').textContent = 'ההזמנה נפתחה.'; }
     renderKnown(); showContact(); if (o.brief_done) showFinished(); sendState();

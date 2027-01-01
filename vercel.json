@@ -126,6 +126,15 @@
       ]
     },
     {
+      "source": "/assets/home/(.*)\\.mp4",
+      "headers": [
+        {
+          "key": "x-vercel-enable-rewrite-caching",
+          "value": "1"
+        }
+      ]
+    },
+    {
       "source": "/assets/(.*)\\.js",
       "headers": [
         {
@@ -183,6 +192,14 @@
     }
   ],
   "rewrites": [
+    {
+      "source": "/assets/home/:film(cake|egg|thief|open|pipe).mp4",
+      "destination": "https://front-films.vercel.app/:film.mp4"
+    },
+    {
+      "source": "/assets/home/w/:clip",
+      "destination": "https://front-films.vercel.app/w/:clip"
+    },
     {
       "source": "/film",
       "destination": "/api/noa/film"

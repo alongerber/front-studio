@@ -59,7 +59,7 @@ document.querySelectorAll('.q > button').forEach(function(b){
 (function(){
   var F=window.FRONT, sheet=document.getElementById('pay'), where='offer', lastFocus=null;
   function open(w){ where=w||'offer'; lastFocus=document.activeElement; sheet.hidden=false; document.body.style.overflow='hidden';
-    F.renderCheckout({buttons:document.getElementById('ppButtons'), msg:document.getElementById('payMsg'), delivery:document.getElementById('payDelivery'), where:function(){return where;}});
+    F.renderCheckout({buttons:document.getElementById('ppButtons'), msg:document.getElementById('payMsg'), delivery:document.getElementById('payDelivery'), buyer:true, where:function(){return where;}});
     document.getElementById('payX').focus(); }
   function close(){ sheet.hidden=true; document.body.style.overflow=''; if(lastFocus&&lastFocus.focus) lastFocus.focus(); }
   F.openCheckoutSheet=open;
@@ -102,8 +102,8 @@ document.querySelectorAll('.q > button').forEach(function(b){
       try{ open('agent'); }catch(e){}
       if(sheet.hidden||!sheet.getClientRects().length) return 'NOT OPENED: the payment window could not be shown on this screen. Do not say it opened. Say there is a display problem: the order button on the page opens the same payment window, and the help form is at the bottom of the page.';
       return F.live
-        ? 'OPENED: payment options are shown on screen ('+(F.bitEnabled?'PayPal or Bit':'PayPal')+'). The customer must click to pay. Opening the window is not a payment.'
-        : 'OPENED: TEST ENVIRONMENT, only a PayPal sandbox test payment is shown, no real money. Do not mention Bit. The customer must click to pay. Opening the window is not a payment.';
+        ? 'OPENED: payment options are shown on screen ('+(F.byCard?'credit card':'PayPal')+(F.bitEnabled?' or Bit':'')+'). The customer must click to pay. Opening the window is not a payment.'
+        : 'OPENED: TEST ENVIRONMENT, only a '+(F.byCard?'':'PayPal sandbox ')+'test payment is shown, no real money. Do not mention Bit. The customer must click to pay. Opening the window is not a payment.';
     });
   }
   // Another business mid-chat: the agent asks first, then calls this with the customer's answer.

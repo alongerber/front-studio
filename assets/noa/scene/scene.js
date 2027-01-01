@@ -25,7 +25,7 @@ async function draw(data) {
   document.title = business + ' · התסריט';
   // With pictures of their own film, the customer watches it. The older sample keeps its older page.
   if (framed && (!sample || query.has('watch'))) {
-    const {play} = await import('/assets/noa/scene/play.js?v=1');
+    const {play} = await import('/assets/noa/scene/play.js?v=2');
     el('approve').firstElementChild.textContent = 'מפיקים';
     el('act-price').textContent = data.price + ' ₪';
     el('state').replaceChildren();
@@ -33,6 +33,7 @@ async function draw(data) {
     play({...data, chat}, {act:el('act')});
     return;
   }
+  if (data.pay) el('pay-by').textContent = data.pay;
   el('business').textContent = business;
   el('business').classList.toggle('long', business.length > 14 || business.split(' ').some(word => word.length > 7));
   el('title').textContent = '״' + title + '״';

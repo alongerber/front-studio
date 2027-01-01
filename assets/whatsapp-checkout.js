@@ -13,6 +13,6 @@
     if(order.refunded){state.textContent='הזמנה זו הוחזרה. פנו לעזרה לפני ביצוע הזמנה נוספת.';return;}
     if(order.status==='pending'){state.textContent='התשלום ממתין לאישור. אין לשלם שוב. אפשר לבדוק את ההזמנה בקישור למטה.';document.getElementById('paid').hidden=false;document.getElementById('resume').href=r.resume_url;return;}
     document.getElementById('checkout').hidden=false;
-    F.renderCheckout({buttons:document.getElementById('ppButtons'),msg:document.getElementById('payMsg'),where:function(){return 'whatsapp_checkout';}});
+    F.renderCheckout({buttons:document.getElementById('ppButtons'),msg:document.getElementById('payMsg'),look:'paper',buyer:!(order.contact&&order.contact.name&&order.contact.email),where:function(){return 'whatsapp_checkout';}});
   }).catch(function(e){state.className='err';state.textContent=e.status===404?'הקישור פג או אינו תקין. אפשר לבקש קישור חדש בוואטסאפ.':'לא הצלחנו לטעון את ההזמנה. רעננו את הדף; אין צורך לשלם שוב אם כבר אישרתם תשלום.';});
 })();

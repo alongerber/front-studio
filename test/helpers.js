@@ -50,6 +50,7 @@ export const mock = {
     this.calls = []; this.pp = new Map(); this.n = 0;
     this.metaFail = false; this.makeFail = false; this.payee = 'MERCH1'; this.amount = '1290.00'; this.captureStatus = 'COMPLETED';
     this.webhooks = []; this.whEvents = []; this.authFail = false; this.eventsReject = null;
+    this.sumit = { mode: 'ok', payments: [], charges: [], amount: null, listFail: false };
   },
   approve(id) { this.pp.get(id).status = 'APPROVED'; },
   count(re) { return this.calls.filter(c => re.test(c.url)).length; },
@@ -107,6 +108,20 @@ globalThis.fetch = async (input, init = {}) => {
         supplementary_data: { related_ids: { order_id: o.id } } }] };
       return res(201, o);
     }
+  }
+  if (u.hostname === 'api.sumit.co.il') {
+    const s = mock.sumit, b = JSON.parse(body);
+    if (u.pathname === '/billing/payments/charge/') {
+      s.charges.push(b);
+      if (s.mode === 'lost') throw new Error('socket hang up');                                    // never reached them
+      if (s.mode === 'error') return res(200, { Status: 1, UserErrorMessage: 'הכרטיס נחסם', Data: null });
+      const payment = { ID: 7000 + s.charges.length, ValidPayment: s.mode !== 'declined', Status: s.mode === 'declined' ? '033' : '000', StatusDescription: s.mode === 'declined' ? 'כרטיס לא תקין' : 'אושר',
+        Date: new Date().toISOString(), Amount: s.amount ?? b.Items[0].UnitPrice, Currency: 0, AuthNumber: '0123456', PaymentMethod: { CreditCard_LastDigits: '4242', CreditCard_CitizenID: '123456782', CreditCard_Token: 'secret-token' } };
+      if (payment.ValidPayment) s.payments.push(payment);
+      if (s.mode === 'cut') throw new Error('socket hang up');                                     // charged, but the answer was lost
+      return res(200, { Status: 0, Data: { Payment: payment, DocumentID: payment.ValidPayment ? 9000 + s.charges.length : null, DocumentNumber: payment.ValidPayment ? 40001 : null } });
+    }
+    if (u.pathname === '/billing/payments/list/') return s.listFail ? res(500, {}) : res(200, { Status: 0, Data: { Payments: s.payments, HasNextPage: false } });
   }
   if (u.hostname === 'graph.facebook.com') {
     if (mock.metaFail === 'throw') throw new Error('network down');
